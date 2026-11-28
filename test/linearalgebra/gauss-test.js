@@ -29,6 +29,11 @@ suite.addBatch({
       assert.epsilon(tol, result[0], 2);
       assert.epsilon(tol, result[1], 1);
     },
+    'gauss elimination keeps a negative pivot above a zero': function(jStat) {
+      var A = [[-2, 0], [0, 1]];
+      var B = [[-4], [3]];
+      assert.deepEqual(jStat.gauss_elimination(A, B), [2, 3]);
+    },
     //Sanity check, should not do anything if already solved
     'gauss elimination example 3': function(jStat) {
       var A = jStat.identity(4);
