@@ -223,7 +223,7 @@ jStat.extend({
       pivot = a[i][i];
       j = i;
       for (k = i + 1; k < m; k++) {
-        if (pivot < Math.abs(a[k][i])) {
+        if (Math.abs(pivot) < Math.abs(a[k][i])) {
           pivot = a[k][i];
           j = k;
         }
