@@ -684,8 +684,8 @@ jStat.extend({
       b = jStat.multiply(jStat.multiply(jStat.inv(s), a), s);
       a = b;
       condition = 0;
-      for (i = 1; i < n; i++) {
-        for (j = 1; j < n; j++) {
+      for (i = 0; i < n; i++) {
+        for (j = 0; j < n; j++) {
           if (i != j && Math.abs(a[i][j]) > 0.001) {
             condition = 1;
           }
