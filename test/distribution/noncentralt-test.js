@@ -9,6 +9,30 @@ suite.addBatch({
     'topic': function() {
       return jStat;
     },
+    // References from integrating the normal/chi-square definition at 80 digits.
+    'includes the significant mass at large noncentralities': function(jStat) {
+      assert.epsilon(1e-8, jStat.noncentralt.cdf(30, 10, 30),
+                     0.44144845871683327229);
+      assert.epsilon(1e-8, jStat.noncentralt.cdf(40, 10, 40),
+                     0.44103535095081136139);
+    },
+    'reflects large negative noncentralities': function(jStat) {
+      assert.epsilon(1e-8, jStat.noncentralt.cdf(-30, 10, -30),
+                     1 - 0.44144845871683327229);
+      assert.epsilon(1e-8, jStat.noncentralt.cdf(-40, 10, -40),
+                     1 - 0.44103535095081136139);
+    },
+    'keeps large-noncentrality CDFs monotone and bounded': function(jStat) {
+      [30, 40, -30, -40].forEach(function(ncp) {
+        var previous = 0;
+        for (var x = -100; x <= 100; x += 5) {
+          var value = jStat.noncentralt.cdf(x, 10, ncp);
+          assert.ok(value >= previous - 1e-10);
+          assert.ok(value >= 0 && value <= 1);
+          previous = value;
+        }
+      });
+    },
     //Checked against R pt(x,df,ncp)
     'check cdf calculation': function(jStat) {
       var tol = 0.0000001;
