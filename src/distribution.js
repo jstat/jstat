@@ -481,7 +481,6 @@ jStat.extend(jStat.noncentralt, {
 
   cdf: function cdf(x, dof, ncp) {
     var tol = 1e-14;
-    var min_iterations = 200;
 
     if (Math.abs(ncp) < tol)  // ncp approx 0; use student-t
       return jStat.studentt.cdf(x, dof);
@@ -494,26 +493,65 @@ jStat.extend(jStat.noncentralt, {
     }
 
     var prob = jStat.normal.cdf(-ncp, 0, 1);
-    var value = tol + 1;
-    // use value at last two steps to determine convergence
-    var lastvalue = value;
     var y = x * x / (x * x + dof);
-    var j = 0;
-    var p = Math.exp(-ncp * ncp / 2);
-    var q = Math.exp(-ncp * ncp / 2 - 0.5 * Math.log(2) -
-                     jStat.gammaln(3 / 2)) * ncp;
-    while (j < min_iterations || lastvalue > tol || value > tol) {
-      lastvalue = value;
-      if (j > 0) {
-        p *= (ncp * ncp) / (2 * j);
-        q *= (ncp * ncp) / (2 * (j + 1 / 2));
-      }
-      value = p * jStat.beta.cdf(y, j + 0.5, dof / 2) +
-          q * jStat.beta.cdf(y, j+1, dof/2);
-      prob += 0.5 * value;
-      j++;
+    var lambda = ncp * ncp / 2;
+    var mode = Math.floor(lambda);
+    // Non-finite parameters or indices that cannot advance cannot seed a series.
+    if (!isFinite(lambda) || mode + 1 === mode)
+      return NaN;
+
+    // Start near the largest weights: exp(-lambda) can underflow at j = 0.
+    var logWeight = -lambda + mode * Math.log(lambda);
+    var pMode = Math.exp(logWeight - jStat.gammaln(mode + 1));
+    var qMode = Math.exp(logWeight + Math.log(Math.abs(ncp)) -
+                        0.5 * Math.log(2) - jStat.gammaln(mode + 1.5));
+    if (ncp < 0)
+      qMode = -qMode;
+
+    function term(j, p, q) {
+      return 0.5 * (p * jStat.beta.cdf(y, j + 0.5, dof / 2) +
+                    q * jStat.beta.cdf(y, j + 1, dof / 2));
     }
 
+    prob += term(mode, pMode, qMode);
+    var p = pMode;
+    var q = qMode;
+    var j = mode;
+    var pRatio;
+    var qRatio;
+
+    // Each beta factor is in [0, 1]. Beyond the mode, decreasing weight
+    // ratios bound the omitted coefficient mass by geometric series.
+    while (j > 0) {
+      pRatio = j / lambda;
+      qRatio = (j + 0.5) / lambda;
+      if (pRatio < 1 && qRatio < 1 &&
+          0.5 * (p * pRatio / (1 - pRatio) +
+                 Math.abs(q) * qRatio / (1 - qRatio)) < tol)
+        break;
+      p *= pRatio;
+      q *= qRatio;
+      j--;
+      prob += term(j, p, q);
+    }
+
+    p = pMode;
+    q = qMode;
+    j = mode;
+    while (true) {
+      pRatio = lambda / (j + 1);
+      qRatio = lambda / (j + 1.5);
+      if (0.5 * (p * pRatio / (1 - pRatio) +
+                 Math.abs(q) * qRatio / (1 - qRatio)) < tol)
+        break;
+      p *= pRatio;
+      q *= qRatio;
+      j++;
+      prob += term(j, p, q);
+    }
+
+    // Cancellation for negative ncp can leave roundoff outside [0, 1].
+    prob = Math.max(0, Math.min(1, prob));
     return flip ? (1 - prob) : prob;
   }
 });
