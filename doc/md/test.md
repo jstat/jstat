@@ -208,3 +208,7 @@ between two proportions. `p1` is the sample proportion for
 the first sample, whereas `p2` is the sample proportion for
 the second sample. Similiarly, `n1` is the sample size of the
 first sample and `n2` is the sample size for the second sample.
+
+Both difference-of-proportions methods accept sample proportions from 0 to 1,
+inclusive. If both proportions are 0, or both are 1, the pooled standard error
+is zero and the methods return `NaN`.
