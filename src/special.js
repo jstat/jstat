@@ -300,8 +300,8 @@ jStat.gammapinv = function gammapinv(p, a) {
 };
 
 
-// Returns the error function erf(x)
-jStat.erf = function erf(x) {
+// Evaluate erfc for a nonnegative argument without subtracting from one.
+function erfcPositive(x) {
   var cof = [-1.3026537197817094, 6.4196979235649026e-1, 1.9476473204185836e-2,
              -9.561514786808631e-3, -9.46595344482036e-4, 3.66839497852761e-4,
              4.2523324806907e-5, -2.0278578112534e-5, -1.624290004647e-6,
@@ -313,15 +313,9 @@ jStat.erf = function erf(x) {
              -1.523e-15, -9.4e-17, 1.21e-16,
              -2.8e-17];
   var j = cof.length - 1;
-  var isneg = false;
   var d = 0;
   var dd = 0;
-  var t, ty, tmp, res;
-
-  if (x < 0) {
-    x = -x;
-    isneg = true;
-  }
+  var t, ty, tmp;
 
   t = 2 / (2 + x);
   ty = 4 * t - 2;
@@ -332,14 +326,21 @@ jStat.erf = function erf(x) {
     dd = tmp;
   }
 
-  res = t * Math.exp(-x * x + 0.5 * (cof[0] + ty * d) - dd);
-  return isneg ? res - 1 : 1 - res;
+  return t * Math.exp(-x * x + 0.5 * (cof[0] + ty * d) - dd);
+}
+
+
+// Returns the error function erf(x)
+jStat.erf = function erf(x) {
+  var res = erfcPositive(Math.abs(x));
+  return x < 0 ? res - 1 : 1 - res;
 };
 
 
-// Returns the complmentary error function erfc(x)
+// Returns the complementary error function erfc(x)
 jStat.erfc = function erfc(x) {
-  return 1 - jStat.erf(x);
+  var res = erfcPositive(Math.abs(x));
+  return x < 0 ? 2 - res : res;
 };
 
 
