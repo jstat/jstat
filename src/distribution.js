@@ -1006,7 +1006,12 @@ jStat.extend(jStat.poisson, {
       return 0;
     }
 
-    return Math.pow(l, k) * Math.exp(-l) / jStat.factorial(k);
+    if (l === 0) {
+      return k === 0 ? 1 : 0;
+    }
+
+    // Avoid overflowing the power and factorial before their ratio is taken.
+    return Math.exp(k * Math.log(l) - l - jStat.loggam(k + 1));
   },
 
   cdf: function cdf(x, l) {
@@ -1016,7 +1021,8 @@ jStat.extend(jStat.poisson, {
     for (; k <= x; k++) {
       sumarr.push(jStat.poisson.pdf(k, l));
     }
-    return jStat.sum(sumarr);
+    // Summation roundoff may put the total just above one.
+    return Math.min(jStat.sum(sumarr), 1);
   },
 
   mean : function(l) {
