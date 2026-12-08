@@ -374,6 +374,9 @@ jStat.ibetainv = function ibetainv(p, a, b) {
     return 0;
   if (p >= 1)
     return 1;
+  // Symmetry gives the exact median; iteration can lose accuracy for small shapes.
+  if (p === 0.5 && a === b && a > 0 && isFinite(a))
+    return 0.5;
   if (a >= 1 && b >= 1) {
     pp = (p < 0.5) ? p : 1 - p;
     t = Math.sqrt(-2 * Math.log(pp));
