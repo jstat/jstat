@@ -270,8 +270,10 @@ jStat.gammapinv = function gammapinv(p, a) {
     x = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
     if (p < 0.5)
       x = -x;
-    x = Math.max(1e-3,
-                 a * Math.pow(1 - 1 / (9 * a) - x / (3 * Math.sqrt(a)), 3));
+    x = a * Math.pow(1 - 1 / (9 * a) - x / (3 * Math.sqrt(a)), 3);
+    // P(a, x) <= x^a / Gamma(a + 1), so its inverse is at least this large.
+    // Use this lower bound when the normal approximation starts too close to zero.
+    x = Math.max(x, Math.exp((Math.log(p) + gln + Math.log(a)) / a));
   } else {
     t = 1 - a * (0.253 + a * 0.12);
     if (p < t)
