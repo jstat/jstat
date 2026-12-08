@@ -58,6 +58,13 @@ suite.addBatch({
     //   qbeta(0.5, 5, 10)
     //   qbeta(0.5, 2.05, 2)
     //   qbeta(0.5, 3, 3)
+    'symmetric beta medians are exactly one half': function(jStat) {
+      [0.000001, 0.01, 0.1, 0.5, 1, 3, 100, 10000, 1e100].forEach(function(shape) {
+        assert.strictEqual(jStat.ibetainv(0.5, shape, shape), 0.5);
+        assert.strictEqual(jStat.beta.inv(0.5, shape, shape), 0.5);
+        assert.strictEqual(jStat.beta.median(shape, shape), 0.5);
+      });
+    },
     'check median calculation': function(jStat) {
       var tol = 0.0000001;
       assert.epsilon(tol, jStat.beta.median(5, 10), 0.3257511553);
