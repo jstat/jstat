@@ -263,11 +263,11 @@ jStat.extend(jStat.exponential, {
   },
 
   cdf: function cdf(x, rate) {
-    return x < 0 ? 0 : 1 - Math.exp(-rate * x);
+    return x < 0 ? 0 : -Math.expm1(-rate * x);
   },
 
   inv: function(p, rate) {
-    return -Math.log(1 - p) / rate;
+    return -Math.log1p(-p) / rate;
   },
 
   mean : function(rate) {
@@ -387,11 +387,11 @@ jStat.extend(jStat.kumaraswamy, {
       return 0;
     else if (x > 1)
       return 1;
-    return (1 - Math.pow(1 - Math.pow(x, alpha), beta));
+    return -Math.expm1(beta * Math.log1p(-Math.pow(x, alpha)));
   },
 
   inv: function inv(p, alpha, beta) {
-    return Math.pow(1 - Math.pow(1 - p, 1 / beta), 1 / alpha);
+    return Math.pow(-Math.expm1(Math.log1p(-p) / beta), 1 / alpha);
   },
 
   mean : function(alpha, beta) {
@@ -651,11 +651,11 @@ jStat.extend(jStat.weibull, {
   },
 
   cdf: function cdf(x, scale, shape) {
-    return x < 0 ? 0 : 1 - Math.exp(-Math.pow((x / scale), shape));
+    return x < 0 ? 0 : -Math.expm1(-Math.pow((x / scale), shape));
   },
 
   inv: function(p, scale, shape) {
-    return scale * Math.pow(-Math.log(1 - p), 1 / shape);
+    return scale * Math.pow(-Math.log1p(-p), 1 / shape);
   },
 
   mean : function(scale, shape) {
