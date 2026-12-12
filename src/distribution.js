@@ -707,7 +707,7 @@ jStat.extend(jStat.uniform, {
   },
 
   median: function median(a, b) {
-    return jStat.mean(a, b);
+    return jStat.uniform.mean(a, b);
   },
 
   mode: function mode(/*a, b*/) {
