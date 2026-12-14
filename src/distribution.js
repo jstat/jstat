@@ -582,7 +582,7 @@ jStat.extend(jStat.pareto, {
   },
 
   median: function median(scale, shape) {
-    return scale * (shape * Math.SQRT2);
+    return scale * Math.pow(2, 1 / shape);
   },
 
   mode: function mode(scale/*, shape*/) {
