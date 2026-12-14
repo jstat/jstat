@@ -2348,7 +2348,7 @@ jStat.extend(jStat.pareto, {
   mean: function mean(scale, shape) {
     if (shape <= 1)
       return undefined;
-    return (shape * Math.pow(scale, shape)) / (shape - 1);
+    return (shape * scale) / (shape - 1);
   },
 
   median: function median(scale, shape) {
