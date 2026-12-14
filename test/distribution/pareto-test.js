@@ -83,6 +83,21 @@ suite.addBatch({
       assert.epsilon(tol, jStat.pareto.cdf(10, 2, 2), 0.96);
     }
   },
+  'pareto median': {
+    'topic': function() {
+      return jStat;
+    },
+    // median = scale * 2^(1/shape); equals inv(0.5, scale, shape)
+    'check median calculation': function(jStat) {
+      var tol = 0.0000001;
+      assert.epsilon(tol, jStat.pareto.median(1, 1), 2);
+      assert.epsilon(tol, jStat.pareto.median(1, 2), 1.414213562);
+      assert.epsilon(tol, jStat.pareto.median(1, 10), 1.071773463);
+      assert.epsilon(tol, jStat.pareto.median(2, 2), 2.828427125);
+      assert.epsilon(tol, jStat.pareto.median(3, 4),
+                     jStat.pareto.inv(0.5, 3, 4));
+    }
+  },
 });
 
 suite.export(module);
