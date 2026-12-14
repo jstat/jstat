@@ -83,6 +83,20 @@ suite.addBatch({
       assert.epsilon(tol, jStat.pareto.cdf(10, 2, 2), 0.96);
     }
   },
+  'pareto mean': {
+    'topic': function() {
+      return jStat;
+    },
+    // mean = shape * scale / (shape - 1) for shape > 1
+    'check mean calculation': function(jStat) {
+      var tol = 0.0000001;
+      assert.epsilon(tol, jStat.pareto.mean(1, 2), 2);
+      assert.epsilon(tol, jStat.pareto.mean(2, 2), 4);
+      assert.epsilon(tol, jStat.pareto.mean(2, 3), 3);
+      assert.epsilon(tol, jStat.pareto.mean(0.5, 2), 1);
+      assert.equal(jStat.pareto.mean(2, 1), undefined);
+    }
+  },
 });
 
 suite.export(module);
