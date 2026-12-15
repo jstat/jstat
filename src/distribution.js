@@ -756,9 +756,14 @@ function betinc(x, a, b, eps) {
 // extend uniform function with static methods
 jStat.extend(jStat.binomial, {
   pdf: function pdf(k, n, p) {
-    return (p === 0 || p === 1) ?
-      ((n * p) === k ? 1 : 0) :
-      jStat.combination(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
+    if (p === 0 || p === 1)
+      return n * p === k ? 1 : 0;
+    // Keep large combinations in log space until the probability factors
+    // have been applied, rather than exponentiating the coefficient alone.
+    if (n > 170)
+      return Math.exp(jStat.combinationln(n, k) +
+                      k * Math.log(p) + (n - k) * Math.log1p(-p));
+    return jStat.combination(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
   },
 
   cdf: function cdf(x, n, p) {
@@ -798,6 +803,11 @@ jStat.extend(jStat.negbin, {
       return false;
     if (k < 0)
       return 0;
+    if (p === 0 || p === 1)
+      return p === 1 && k === 0 ? 1 : 0;
+    if (k + r - 1 > 170)
+      return Math.exp(jStat.combinationln(k + r - 1, r - 1) +
+                      k * Math.log1p(-p) + r * Math.log(p));
     return jStat.combination(k + r - 1, r - 1) *
         Math.pow(1 - p, k) * Math.pow(p, r);
   },
