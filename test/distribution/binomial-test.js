@@ -9,6 +9,12 @@ suite.addBatch({
     'topic': function() {
       return jStat;
     },
+    'keeps large binomial probabilities finite': function(jStat) {
+      assert.epsilon(1e-10, jStat.binomial.pdf(5000, 10000, 0.5),
+                     0.00797864613938215);
+      assert.equal(jStat.binomial.pdf(10000, 10000, 1), 1);
+      assert.equal(jStat.binomial.pdf(0, 10000, 0), 1);
+    },
     //checked against R's dbinom(k, n, p)
     'check pdf calculation': function(jStat) {
       var tol = 0.0000001;
