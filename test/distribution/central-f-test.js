@@ -55,6 +55,18 @@ suite.addBatch({
 
       assert.epsilon(tol, jStat.centralF.pdf(10, 300, 10), 8.304129e-05);
     },
+    'invert the upper tail without rounding the beta quantile to one': function(jStat) {
+      var p = 1 - 1e-9;
+      // F(1, 1) is the square of a standard Cauchy variable.
+      var expected = 1 / Math.pow(Math.tan((1 - p) * Math.PI / 2), 2);
+      assert.epsilon(1e-8, jStat.centralF.inv(p, 1, 1) / expected, 1);
+    },
+    'invert both tails with two degrees of freedom': function(jStat) {
+      assert.epsilon(1e-9, jStat.centralF.inv(1 - 1e-12, 2, 30), 79.643741252294);
+      assert.epsilon(1e-12, jStat.centralF.inv(1e-12, 30, 2), 0.01255593643439);
+      assert.strictEqual(jStat.centralF.inv(0, 2, 30), 0);
+      assert.strictEqual(jStat.centralF.inv(1, 30, 2), Infinity);
+    },
     // Check against R's pf(q, df1, df2, ncp, lower.tail = TRUE, log.p = FALSE):
     //    options(digits=10)
     //    pf(0.2, 1, 3)
