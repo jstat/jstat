@@ -16,6 +16,12 @@ suite.addBatch({
                                        [0.25, 0.5, 0.75]),
                                        [1.9375, 3.5, 5.0625]);
     },
+    'return the only observation for every requested quantile': function(jStat) {
+      assert.deepEqual(jStat.quantiles([7], [0, 0.5, 1]), [7, 7, 7]);
+    },
+    'return no values when no quantiles are requested': function(jStat) {
+      assert.deepEqual(jStat.quantiles([1, 2, 3], []), []);
+    },
     'quantiles from instance': function(jStat) {
       assert.deepEqual(jStat([1, 2, 3, 4, 5, 6]).quantiles([0.25, 0.5, 0.75]),
                        [1.9375, 3.5, 5.0625]);

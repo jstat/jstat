@@ -304,7 +304,7 @@ jStat.quartiles = function quartiles(arr) {
 // implementation by Pierre GF Gerard-Marchant.
 jStat.quantiles = function quantiles(arr, quantilesArray, alphap, betap) {
   var sortedArray = arr.slice().sort(ascNum);
-  var quantileVals = [quantilesArray.length];
+  var quantileVals = new Array(quantilesArray.length);
   var n = arr.length;
   var i, p, m, aleph, k, gamma;
 
@@ -314,6 +314,10 @@ jStat.quantiles = function quantiles(arr, quantilesArray, alphap, betap) {
     betap = 3 / 8;
 
   for (i = 0; i < quantilesArray.length; i++) {
+    if (n === 1) {
+      quantileVals[i] = sortedArray[0];
+      continue;
+    }
     p = quantilesArray[i];
     m = alphap + p * (1 - alphap - betap);
     aleph = n * p + m;
