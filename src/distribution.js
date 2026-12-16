@@ -153,6 +153,20 @@ jStat.extend(jStat.centralF, {
   },
 
   inv: function inv(x, df1, df2) {
+    if (x <= 0) return 0;
+    if (x >= 1) return Infinity;
+
+    // A beta shape of one gives a closed form for the F quantile.
+    if (df1 === 2)
+      return (df2 / 2) * Math.expm1(-2 * Math.log1p(-x) / df2);
+    if (df2 === 2)
+      return 2 / (df1 * Math.expm1(-2 * Math.log(x) / df1));
+
+    // Invert the smaller tail so the upper quantile need not round to one.
+    if (x > 0.5) {
+      var t = jStat.ibetainv(1 - x, df2 / 2, df1 / 2);
+      return df2 * (1 - t) / (df1 * t);
+    }
     return df2 / (df1 * (1 / jStat.ibetainv(x, df1 / 2, df2 / 2) - 1));
   },
 
