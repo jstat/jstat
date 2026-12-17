@@ -193,6 +193,13 @@ jStat.extend(jStat.cauchy, {
   },
 
   inv: function(p, local, scale) {
+    // Use the cotangent identity near the poles of tan.
+    if (p === 0 && scale > 0) return -Infinity;
+    if (p === 1 && scale > 0) return Infinity;
+    if (p > 0 && p < 0.25)
+      return local - scale / Math.tan(Math.PI * p);
+    if (p > 0.75 && p < 1)
+      return local + scale / Math.tan(Math.PI * (1 - p));
     return local + scale * Math.tan(Math.PI * (p - 0.5));
   },
 
