@@ -41,6 +41,25 @@ suite.addBatch({
             assert.epsilon(tol, cdf(0, 1, 2), (Math.atan(-0.5) / Math.PI) + 0.5);
             assert.epsilon(tol, cdf(1, 0, 0.5), (Math.atan(2) / Math.PI) + 0.5);
         },
+        'invert the Cauchy tails': function(jStat) {
+            var inv = jStat.cauchy.inv;
+            // At these probabilities the leading 1/(pi*p) term is
+            // accurate to better than double precision.
+            var p = 1e-12;
+            var q = 1 - p;
+            assert.epsilon(1e-14, inv(p, 0, 1) * Math.PI * p, -1);
+            assert.epsilon(1e-14, inv(q, 0, 1) * Math.PI * (1 - q), 1);
+            assert.epsilon(1e-14, inv(1e-18, 0, 1) * Math.PI * 1e-18, -1);
+        },
+        'respect location and scale across the distribution': function(jStat) {
+            var inv = jStat.cauchy.inv;
+            assert.strictEqual(inv(0, 3, 2), -Infinity);
+            assert.epsilon(tol, inv(0.125, 3, 2), 3 - 2 * (1 + Math.sqrt(2)));
+            assert.strictEqual(inv(0.5, 3, 2), 3);
+            assert.epsilon(tol, inv(0.875, 3, 2), 3 + 2 * (1 + Math.sqrt(2)));
+            assert.strictEqual(inv(-0, 3, 2), -Infinity);
+            assert.strictEqual(inv(1, 3, 2), Infinity);
+        },
         'median': function(jStat) {
             var median = jStat.cauchy.median;
 
