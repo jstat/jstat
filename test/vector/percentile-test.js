@@ -10,6 +10,13 @@ suite.addBatch({
     'topic': function() {
       return jStat;
     },
+    'interpolates between the final two values': function(jStat) {
+      assert.epsilon(1e-9, jStat.percentile([100, 200, 10000], 0.95), 9020);
+      assert.equal(jStat.percentile([10, 90], 0.5), 50);
+    },
+    'interpolates in the final exclusive interval': function(jStat) {
+      assert.equal(jStat.percentile([1, 2, 4, 8], 0.7, true), 6);
+    },
     '30th percentile of the list in the range': function(jStat) {
       assert.deepEqual(jStat.percentile([1, 2, 3, 4], 0.3), 1.9);
     },

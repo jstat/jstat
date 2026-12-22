@@ -332,7 +332,7 @@ jStat.percentile = function percentile(arr, k, exclusive) {
   var realIndex = k * (_arr.length + (exclusive ? 1 : -1)) + (exclusive ? 0 : 1);
   var index = parseInt(realIndex);
   var frac = realIndex - index;
-  if (index + 1 < _arr.length) {
+  if (index < _arr.length) {
     return _arr[index - 1] + frac * (_arr[index] - _arr[index - 1]);
   } else {
     return _arr[index - 1];
