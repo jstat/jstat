@@ -172,4 +172,20 @@ suite.addBatch({
   }
 });
 
+suite.addBatch({
+  'triangular variance': {
+    'topic': function() {
+      return jStat.triangular.variance;
+    },
+    'is unchanged when the distribution is shifted': function(variance) {
+      var offset = 1e10;
+      assert.epsilon(1e-14, variance(offset, offset + 2, offset + 1), 1 / 6);
+      assert.epsilon(1e-14, variance(1, 5, 2), 13 / 18);
+    },
+    'can be finite even when the squared width overflows': function(variance) {
+      assert.epsilon(1e-14, variance(0, 2e154, 1e154) / 1e308, 1 / 6);
+    }
+  }
+});
+
 suite.export(module);

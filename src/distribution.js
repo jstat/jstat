@@ -1142,7 +1142,12 @@ jStat.extend(jStat.triangular, {
   },
 
   variance: function variance(a, b, c) {
-    return (a * a + b * b + c * c - a * b - a * c - b * c) / 18;
+    // Use pairwise differences to avoid cancellation after a large shift.
+    // Divide by 6 before squaring so the intermediate squares stay in range.
+    var ab = (a - b) / 6;
+    var ac = (a - c) / 6;
+    var bc = (b - c) / 6;
+    return ab * ab + ac * ac + bc * bc;
   }
 });
 
