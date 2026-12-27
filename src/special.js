@@ -68,7 +68,7 @@ jStat.gammafn = function gammafn(x) {
            -134659.9598649693, -115132.2596755535];
   var fact = false;
   var n = 0;
-  var xden = 0;
+  var xden = 1;
   var xnum = 0;
   var y = x;
   var i, z, yi, res;
