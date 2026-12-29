@@ -131,6 +131,19 @@ jStat.extend({
     if (isNaN(p)) p = 2;
     // check if multi-dimensional array, and make vector correction
     if (isUsable(arr[0])) arr = arr[0];
+    if (p === 2) {
+      // Scale before squaring to avoid intermediate overflow and underflow.
+      var scale = 0;
+      for (; i < arr.length; i++) {
+        scale = Math.max(scale, Math.abs(arr[i]));
+      }
+      if (scale === 0 || !isFinite(scale)) return scale;
+      for (i = 0; i < arr.length; i++) {
+        var x = arr[i] / scale;
+        nnorm += x * x;
+      }
+      return scale * Math.sqrt(nnorm);
+    }
     // vector norm
     for (; i < arr.length; i++) {
       nnorm += Math.pow(Math.abs(arr[i]), p);
