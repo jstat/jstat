@@ -463,6 +463,63 @@ jStat.extend(jStat.lognormal, {
 
 // extend noncentralt function with static methods
 jStat.extend(jStat.noncentralt, {
+  inv: function inv(p, dof, ncp) {
+    if (!Number.isFinite(p) || p < 0 || p > 1 ||
+        !Number.isFinite(dof) || dof <= 0 || !Number.isFinite(ncp))
+      return NaN;
+    if (p === 0 || p === 1)
+      return p === 0 ? -Infinity : Infinity;
+    if (Math.abs(ncp) < 1e-14)
+      return jStat.studentt.inv(p, dof);
+
+    // F(0) = Phi(-ncp). Reflect negative quantiles so we only search x > 0.
+    var zero = jStat.normal.cdf(-ncp, 0, 1);
+    if (p === zero)
+      return 0;
+    var flip = p < zero;
+    if (flip) {
+      p = 1 - p;
+      if (p === 1)
+        return NaN;  // The reflected probability lost all tail precision.
+      ncp = -ncp;
+    }
+
+    // Grow the bracket for heavy tails. Once x^2 + dof rounds to x^2,
+    // the beta argument in cdf has saturated and cannot locate a root.
+    var lo = 0;
+    var hi = Math.max(1, ncp);
+    var prob;
+    while (true) {
+      if (hi * hi + dof === hi * hi)
+        return NaN;
+      prob = jStat.noncentralt.cdf(hi, dof, ncp);
+      if (!Number.isFinite(prob))
+        return NaN;
+      if (prob >= p)
+        break;
+      lo = hi;
+      hi *= 2;
+    }
+
+    // Bisect without relying on the density being nonzero in the tails.
+    for (var i = 0; i < 64; i++) {
+      var mid = lo + (hi - lo) / 2;
+      prob = jStat.noncentralt.cdf(mid, dof, ncp);
+      if (!Number.isFinite(prob))
+        return NaN;
+      if (prob === p || hi - lo <= 1e-12 * Math.max(1, mid)) {
+        if (Math.abs(prob - p) > 1e-7)
+          return NaN;
+        return flip ? -mid : mid;
+      }
+      if (prob < p)
+        lo = mid;
+      else
+        hi = mid;
+    }
+    return NaN;
+  },
+
   pdf: function pdf(x, dof, ncp) {
     var tol = 1e-14;
     if (Math.abs(ncp) < tol)  // ncp approx 0; use student-t

@@ -306,6 +306,20 @@ Returns a random number whose distribution is the Log-normal distribution with p
 
 Returns the value of the variance for the Log-normal distribution with paramters `mu` (mean of the Normal distribution) and `sigma` (standard deviation of the Normal distribution).
 
+### jStat.noncentralt( dof, ncp )
+
+#### jStat.noncentralt.inv( p, dof, ncp )
+
+Returns the quantile at probability `p` of the noncentral Student's t
+distribution with positive degrees of freedom `dof` and noncentrality
+parameter `ncp`. For example, `jStat.noncentralt(8, 2).inv(0.95)` is
+approximately `4.562464`.
+
+The endpoints `0` and `1` give `-Infinity` and `Infinity`. Invalid parameters
+give `NaN`. For nonzero noncentrality the search uses the existing CDF, so
+accuracy degrades in extreme tails and at large absolute noncentralities.
+The method returns `NaN` if it cannot bracket or resolve the quantile.
+
 ### jStat.normal( mean, std )
 
 #### jStat.normal.pdf( x, mean, std )
