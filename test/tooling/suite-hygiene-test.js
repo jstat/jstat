@@ -48,8 +48,6 @@ const FORBIDDEN_LOAD_RULES = Object.freeze([
   }),
 ]);
 
-const STUB_EXEC_IMPORT_RE = new RegExp(`\\b(?:${REQ}\\s*\\(|${IMP}\\s+(?:[^\\n;]+)|${IMP}\\s*\\()`);
-
 const ALLOWED_SUPPORT_FILES = new Set([
   'test/helpers.js',
   'test/helpers-gate.js',
@@ -63,13 +61,6 @@ const ALLOWED_SUPPORT_FILES = new Set([
 ]);
 
 const ALLOWED_EXPECTATIONS_RE = /^test\/v2-fixes\/expectations\/[^/]+\.js$/;
-
-// Optional-if-present stubs pending post-M01 promotion cleanup (JSTAT-CF-005).
-const OPTIONAL_DEFERRED_STUBS = new Set([
-  'test/run.js',
-  `test/${ENV_BASENAME}${JS_EXT}`,
-  'test/test/anovafscore.js',
-]);
 
 function compareLex(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -104,12 +95,6 @@ function readJsEntries(testDir, rootDir) {
   }));
 }
 
-function stripJsComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '');
-}
-
 function findForbiddenLegacyLoads(entries) {
   const findings = [];
   for (const entry of entries) {
@@ -130,26 +115,12 @@ function isAllowedTestJsPath(relPath) {
   return (
     relPath.endsWith('-test.js') ||
     ALLOWED_SUPPORT_FILES.has(relPath) ||
-    ALLOWED_EXPECTATIONS_RE.test(relPath) ||
-    OPTIONAL_DEFERRED_STUBS.has(relPath)
+    ALLOWED_EXPECTATIONS_RE.test(relPath)
   );
 }
 
 function findDisallowedJsPaths(relPaths) {
   return relPaths.filter((relPath) => !isAllowedTestJsPath(relPath)).sort(compareLex);
-}
-
-function findActiveDeferredStubs(entries) {
-  const offending = [];
-  for (const entry of entries) {
-    if (!OPTIONAL_DEFERRED_STUBS.has(entry.path)) {
-      continue;
-    }
-    if (STUB_EXEC_IMPORT_RE.test(stripJsComments(entry.content))) {
-      offending.push(entry.path);
-    }
-  }
-  return offending.sort(compareLex);
 }
 
 describe('test suite hygiene', () => {
@@ -181,15 +152,6 @@ describe('test suite hygiene', () => {
       disallowed,
       [],
       `Disallowed non-*-test.js modules: ${disallowed.join(', ')}`
-    );
-  });
-
-  test('present JSTAT-CF-005 deferred stubs contain no executable module loads', () => {
-    const activeStubs = findActiveDeferredStubs(workspaceEntries);
-    assert.deepEqual(
-      activeStubs,
-      [],
-      `Deferred stubs must not load modules: ${activeStubs.join(', ')}`
     );
   });
 
@@ -236,7 +198,7 @@ describe('test suite hygiene', () => {
     assert.deepEqual(findForbiddenLegacyLoads(safeFixtures), []);
   });
 
-  test('rejects unallowlisted non-*-test.js filenames and active deferred stubs', () => {
+  test('rejects unallowlisted non-*-test.js filenames including retired legacy stubs', () => {
     const disallowed = findDisallowedJsPaths([
       'test/helpers.js',
       'test/fixtures/jstat-1.9.6.js',
@@ -247,23 +209,22 @@ describe('test suite hygiene', () => {
       'test/v2-fixes/expectations/vector.js',
       'test/vector/orphan.js',
       'test/v2-fixes/expectations/nested/bad.js',
+      'test/run.js',
+      `test/${ENV_BASENAME}${JS_EXT}`,
+      'test/test/anovafscore.js',
     ]);
     assert.deepEqual(disallowed, [
+      `test/${ENV_BASENAME}${JS_EXT}`,
       'test/fixtures/nested/jstat-1.9.6.js',
       'test/fixtures/unapproved.js',
+      'test/run.js',
+      'test/test/anovafscore.js',
       'test/v2-fixes/expectations/nested/bad.js',
       'test/vector/orphan.js',
     ]);
-
-    const active = findActiveDeferredStubs([
-      { path: 'test/run.js', content: `'use strict';\n${REQ}('./helpers.js');\n` },
-      { path: `test/${ENV_BASENAME}${JS_EXT}`, content: `'use strict';\n// stub only\n` },
-      { path: 'test/helpers.js', content: `'use strict';\n${REQ}('node:path');\n` },
-    ]);
-    assert.deepEqual(active, ['test/run.js']);
   });
 
-  test('remains green after post-M01 removal of optional deferred stubs and ignores non-JS files', () => {
+  test('ignores non-JS files during test discovery', () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'jstat-hygiene-'));
     try {
       const testRoot = path.join(tmpRoot, 'test');
@@ -279,7 +240,6 @@ describe('test suite hygiene', () => {
       assert.deepEqual(findDisallowedJsPaths(discovered), []);
       const entries = readJsEntries(testRoot, tmpRoot);
       assert.deepEqual(findForbiddenLegacyLoads(entries), []);
-      assert.deepEqual(findActiveDeferredStubs(entries), []);
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
