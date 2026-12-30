@@ -1,6 +1,7 @@
 dist/docs
 node_modules
-package-lock.json
+.build-staging/
+coverage/
 .idea
 .factory/
 core.[0-9]*

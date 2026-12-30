@@ -1,0 +1,13 @@
+dist/
+.build-staging/
+coverage/
+build/
+doc/
+docs/
+.factory/
+node_modules/
+package-lock.json
+README.md
+src/*.js
+test/**/*.js
+test/index.html

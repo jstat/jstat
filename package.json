@@ -20,9 +20,27 @@
     "url": "http://github.com/jstat/jstat.git"
   },
   "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^12.1.2",
+    "eslint": "^9.25.0",
+    "eslint-config-prettier": "^10.1.2",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "rollup": "^4.40.0",
+    "rollup-plugin-dts": "^6.2.1",
+    "tslib": "^2.8.1",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
     "uglify-js": "^3.6.7"
   },
   "scripts": {
-    "test": "node --test \"test/**/*-test.js\""
+    "build": "rollup -c",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "test": "node --test \"test/**/*-test.js\" \"test/unit/**/*-test.mjs\"",
+    "typecheck": "tsc --noEmit"
   }
 }
