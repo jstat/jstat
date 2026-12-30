@@ -254,7 +254,7 @@ describe('lockfile, config hygiene, and legacy src/*.js removal', () => {
     assert.equal(prettierIgnore.includes('src/*.js'), false);
   });
 
-  test('.gitignore and .factory/config.json retain lockfile and staging contracts', () => {
+  test('.gitignore retains lockfile, staging, and local .factory ignore contracts', () => {
     const lines = fs
       .readFileSync(path.join(ROOT_DIR, '.gitignore'), 'utf8')
       .split(/\r?\n/)
@@ -266,18 +266,26 @@ describe('lockfile, config hygiene, and legacy src/*.js removal', () => {
     assert.equal(lines.includes('coverage/'), true);
     assert.equal(lines.includes('node_modules'), true);
     assert.equal(lines.includes('dist/docs'), true);
+    assert.equal(lines.includes('.factory/'), true);
 
     if (fs.existsSync(path.join(ROOT_DIR, '.git'))) {
       const lockIgnore = spawnSync('git', ['check-ignore', '-q', 'package-lock.json'], {
         cwd: ROOT_DIR,
       });
       assert.equal(lockIgnore.status, 1);
+
+      const factoryIgnore = spawnSync('git', ['check-ignore', '-q', '.factory/config.json'], {
+        cwd: ROOT_DIR,
+      });
+      assert.equal(factoryIgnore.status, 0);
     }
 
-    const config = readJson('.factory/config.json');
-    assert.deepEqual(config.worktree.setup, ['npm ci']);
-    assert.equal(config.stack, 'ts-esm');
-    assert.equal(config.verification.inner.test_cmd, 'npm test');
+    if (fs.existsSync(path.join(ROOT_DIR, '.factory', 'config.json'))) {
+      const config = readJson('.factory/config.json');
+      assert.deepEqual(config.worktree.setup, ['npm ci']);
+      assert.equal(config.stack, 'ts-esm');
+      assert.equal(config.verification.inner.test_cmd, 'npm test');
+    }
   });
 });
 
