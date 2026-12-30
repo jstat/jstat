@@ -1,84 +1,249 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.distribution');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  jStat,
+  assertApproxEqual,
+  assertApproxDeepEqual,
+  withSeededRandom,
+} = require('../helpers.js');
 
-var tol = 0.0000001;
+describe('jStat.laplace', () => {
+  describe('static pdf', () => {
+    test('matches closed-form pdf values, invalid scale handling, and tail decay', () => {
+      // Closed form: f(x; mu, b) = exp(-|x - mu| / b) / (2 * b) for b > 0, else 0
+      const tol = 1e-7;
+      const { pdf } = jStat.laplace;
 
-suite.addBatch({
-    'laplace pdf': {
-        'topic': function () {
-            return jStat;
-        },
-        'check pdf calculation': function(jStat) {
-            var pdf = jStat.laplace.pdf;
+      assertApproxEqual(pdf(0, 0, 1), 0.5, tol);
+      assertApproxEqual(pdf(2, 0, 1), 0.5 * Math.exp(-2), tol);
 
-            assert.epsilon(tol, pdf(0, 0, 1), 0.5);
-            assert.epsilon(tol, pdf(2, 0, 1), 0.5 * Math.exp(-2));
+      // Location parameter
+      assertApproxEqual(pdf(0, 1, 1), 0.5 * Math.exp(-1), tol);
+      assertApproxEqual(pdf(0, 3, 1), 0.5 * Math.exp(-3), tol);
+      assertApproxEqual(pdf(0, -3, 1), 0.5 * Math.exp(-3), tol);
 
-            //Mean parameter
-            assert.epsilon(tol, pdf(0, 1, 1), 0.5 * Math.exp(-1));
-            assert.epsilon(tol, pdf(0, 3, 1), 0.5 * Math.exp(-3));
-            assert.epsilon(tol, pdf(0, -3, 1), 0.5 * Math.exp(-3));
+      // Scale parameter
+      assertApproxEqual(pdf(0, 0, 5), 0.1, tol);
 
-            //Shape parameter
-            assert.epsilon(tol, pdf(0, 0, 5), 0.1);
+      // Zero for invalid non-positive scale
+      assert.equal(pdf(0, 0, 0), 0);
+      assert.equal(pdf(0, 0, -3), 0);
 
-            //Zero for invalid parameters
-            assert.epsilon(tol, pdf(0, 0, 0), 0);
-            assert.epsilon(tol, pdf(0, 0, -3), 0);
+      // Large parameters
+      assertApproxEqual(pdf(0, 400, 500), 0.001 * Math.exp(-0.8), tol);
 
-            //Large values
-            assert.epsilon(tol, pdf(0, 400, 500), 0.001 * Math.exp(-0.8));
-        },
-        'check cdf calculation': function(jStat) {
-            var cdf = jStat.laplace.cdf;
+      // Tail limits on full real-line support (-Infinity, Infinity)
+      assert.equal(pdf(-Infinity, 0, 1), 0);
+      assert.equal(pdf(Infinity, 0, 1), 0);
+    });
+  });
 
-            assert.epsilon(tol, cdf(0, 0, 1), 0.5);
-            assert.epsilon(tol, cdf(1, 0, 1), 1 - (0.5 * Math.exp(-1)));
+  describe('static cdf', () => {
+    test('matches closed-form cdf values, invalid scale handling, and tail limits', () => {
+      // Closed form: F(x; mu, b) = 0.5 * exp((x - mu)/b) for x < mu,
+      //              1 - 0.5 * exp(-(x - mu)/b) for x >= mu (0 for b <= 0)
+      const tol = 1e-7;
+      const { cdf } = jStat.laplace;
 
-            //Mean parameter
-            assert.epsilon(tol, cdf(0, 2, 1), 0.5 * Math.exp(-2));
-            assert.epsilon(tol, cdf(3, 2, 1), 1 - (0.5 * Math.exp(-1)));
+      assertApproxEqual(cdf(0, 0, 1), 0.5, tol);
+      assertApproxEqual(cdf(1, 0, 1), 1 - 0.5 * Math.exp(-1), tol);
 
-            //Shape parameter
-            assert.epsilon(tol, cdf(0, 0, 3), 0.5);
-            assert.epsilon(tol, cdf(3, 0, 3), 1 - (0.5 * Math.exp(-1)));
-            assert.epsilon(tol, cdf(-2, 0, 4), 0.5 * Math.exp(-0.5));
+      // Location parameter
+      assertApproxEqual(cdf(0, 2, 1), 0.5 * Math.exp(-2), tol);
+      assertApproxEqual(cdf(3, 2, 1), 1 - 0.5 * Math.exp(-1), tol);
 
-            //Zero returned for invalid parameters
-            assert.epsilon(tol, cdf(1, 1, 0), 0);
-            assert.epsilon(tol, cdf(1, 1, -2), 0);
-        },
-        'mean': function(jStat) {
-            var mean = jStat.laplace.mean;
+      // Scale parameter
+      assertApproxEqual(cdf(0, 0, 3), 0.5, tol);
+      assertApproxEqual(cdf(3, 0, 3), 1 - 0.5 * Math.exp(-1), tol);
+      assertApproxEqual(cdf(-2, 0, 4), 0.5 * Math.exp(-0.5), tol);
 
-            assert.epsilon(tol, mean(0, 2), 0);
-            assert.epsilon(tol, mean(1, 2), 1);
-            assert.epsilon(tol, mean(-5, 3), -5);
-        },
-        'median': function(jStat) {
-            var median = jStat.laplace.median;
+      // Zero for invalid non-positive scale
+      assert.equal(cdf(1, 1, 0), 0);
+      assert.equal(cdf(1, 1, -2), 0);
 
-            assert.epsilon(tol, median(0, 2), 0);
-            assert.epsilon(tol, median(1, 2), 1);
-            assert.epsilon(tol, median(-5, 3), -5);
-        },
-        'mode': function(jStat) {
-            var mode = jStat.laplace.mode;
+      // Tail limits
+      assert.equal(cdf(-Infinity, 0, 1), 0);
+      assert.equal(cdf(Infinity, 0, 1), 1);
+    });
 
-            assert.epsilon(tol, mode(0, 2), 0);
-            assert.epsilon(tol, mode(1, 2), 1);
-            assert.epsilon(tol, mode(-5, 3), -5);
-        },
-        'variance': function(jStat) {
-            var variance = jStat.laplace.variance;
-
-            assert.epsilon(tol, variance(0, 2), 2 * 2 * 2);
-            assert.epsilon(tol, variance(0, 0.25), 2 * 0.25 * 0.25);
+    test('is strictly increasing across the real line and bounded in [0, 1]', () => {
+      const grid = [-10, -3, -1, 0, 1, 3, 10];
+      for (const params of [[0, 1], [2, 1.5]]) {
+        let prev = -1;
+        for (const x of grid) {
+          const val = jStat.laplace.cdf(x, ...params);
+          assert.ok(val >= 0 && val <= 1, `cdf(${x}) out of [0, 1]: ${val}`);
+          assert.ok(val > prev, `expected strictly increasing cdf at x=${x}: ${val} <= ${prev}`);
+          prev = val;
         }
-    }
-});
+      }
+    });
+  });
 
-suite.export(module);
+  describe('static moments', () => {
+    test('matches closed forms for mean, median, mode, and variance', () => {
+      // Closed forms: mean = median = mode = mu, variance = 2 * b^2
+      const locationCases = [
+        [0, 2, 0],
+        [1, 2, 1],
+        [-5, 3, -5],
+      ];
+      for (const [mu, b, expected] of locationCases) {
+        assert.equal(jStat.laplace.mean(mu, b), expected);
+        assert.equal(jStat.laplace.median(mu, b), expected);
+        assert.equal(jStat.laplace.mode(mu, b), expected);
+      }
+
+      assertApproxEqual(jStat.laplace.variance(0, 2), 8, 1e-12);
+      assertApproxEqual(jStat.laplace.variance(0, 0.25), 0.125, 1e-12);
+    });
+  });
+
+  describe('static sample', () => {
+    test('is repeatable for a fixed seed and differs across seeds', () => {
+      const drawBatch = () => Array.from({ length: 8 }, () => jStat.laplace.sample(-2, 1.5));
+      const first = withSeededRandom(103, drawBatch);
+      const second = withSeededRandom(103, drawBatch);
+      const other = withSeededRandom(204, drawBatch);
+
+      assert.deepEqual(first, second);
+      assert.notDeepEqual(first, other);
+    });
+
+    test('matches theoretical mean within 5 CLT standard errors', () => {
+      const n = 10000;
+      const mu = -2;
+      const b = 1.5;
+      const expectedVariance = 2 * b * b;
+      // 5 * SE(sample mean) = 5 * sqrt(variance / n); P(|Z| > 5) < 6e-7
+      const tol = 5 * Math.sqrt(expectedVariance / n);
+
+      const sampleMean = withSeededRandom(103, () => {
+        let sum = 0;
+        for (let i = 0; i < n; i += 1) {
+          const x = jStat.laplace.sample(mu, b);
+          assert.ok(Number.isFinite(x), `expected finite sample, got ${x}`);
+          sum += x;
+        }
+        return sum / n;
+      });
+
+      assertApproxEqual(sampleMean, mu, tol);
+    });
+  });
+
+  describe('instance and data-bound forms', () => {
+    const mu = 1;
+    const b = 2;
+    const vec = [-3, 0, 1, 5];
+    const mat = [[-3, 0], [1, 5]];
+
+    test('constructs with and without new and matches static scalars and moments', () => {
+      const d1 = jStat.laplace(mu, b);
+      const d2 = new jStat.laplace(mu, b);
+
+      assert.ok(d1 instanceof jStat.laplace);
+      assert.ok(d2 instanceof jStat.laplace);
+
+      for (const x of vec) {
+        assert.equal(typeof d1.pdf(x), 'number');
+        assertApproxEqual(d1.pdf(x), jStat.laplace.pdf(x, mu, b), 0);
+        assertApproxEqual(d2.pdf(x), jStat.laplace.pdf(x, mu, b), 0);
+
+        assert.equal(typeof d1.cdf(x), 'number');
+        assertApproxEqual(d1.cdf(x), jStat.laplace.cdf(x, mu, b), 0);
+        assertApproxEqual(d2.cdf(x), jStat.laplace.cdf(x, mu, b), 0);
+      }
+
+      for (const method of ['mean', 'median', 'mode', 'variance']) {
+        assert.equal(d1[method](), jStat.laplace[method](mu, b));
+        assert.equal(d2[method](), jStat.laplace[method](mu, b));
+      }
+    });
+
+    test('maps pdf and cdf over vectors and matrices returning jStat instances', () => {
+      const d1 = jStat.laplace(mu, b);
+      const d2 = new jStat.laplace(mu, b);
+
+      const pdfVecRes = d1.pdf(vec);
+      const pdfMatRes = d2.pdf(mat);
+      assert.ok(pdfVecRes instanceof jStat);
+      assert.ok(pdfMatRes instanceof jStat);
+      assertApproxDeepEqual(pdfVecRes.toArray(), vec.map((x) => jStat.laplace.pdf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        pdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.pdf(x, mu, b))),
+        1e-12
+      );
+
+      const cdfVecRes = d1.cdf(vec);
+      const cdfMatRes = d2.cdf(mat);
+      assert.ok(cdfVecRes instanceof jStat);
+      assert.ok(cdfMatRes instanceof jStat);
+      assertApproxDeepEqual(cdfVecRes.toArray(), vec.map((x) => jStat.laplace.cdf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        cdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.cdf(x, mu, b))),
+        1e-12
+      );
+    });
+
+    test('uses bound jStat data when x is omitted and preserves explicit 0 override', () => {
+      const boundVec = jStat(vec).laplace(mu, b);
+      const boundMat = jStat(mat).laplace(mu, b);
+
+      const cdfVec = boundVec.cdf();
+      const cdfMat = boundMat.cdf();
+      assert.ok(cdfVec instanceof jStat);
+      assert.ok(cdfMat instanceof jStat);
+      assertApproxDeepEqual(cdfVec.toArray(), vec.map((x) => jStat.laplace.cdf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        cdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.cdf(x, mu, b))),
+        1e-12
+      );
+
+      const pdfVec = boundVec.pdf();
+      const pdfMat = boundMat.pdf();
+      assert.ok(pdfVec instanceof jStat);
+      assert.ok(pdfMat instanceof jStat);
+      assertApproxDeepEqual(pdfVec.toArray(), vec.map((x) => jStat.laplace.pdf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        pdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.pdf(x, mu, b))),
+        1e-12
+      );
+
+      assert.equal(typeof boundVec.cdf(0), 'number');
+      assertApproxEqual(boundVec.cdf(0), jStat.laplace.cdf(0, mu, b), 0);
+      assert.equal(typeof boundVec.pdf(0), 'number');
+      assertApproxEqual(boundVec.pdf(0), jStat.laplace.pdf(0, mu, b), 0);
+    });
+
+    test('samples scalar numbers and fills vectors and matrices in place', () => {
+      const d1 = jStat.laplace(mu, b);
+      const d2 = new jStat.laplace(mu, b);
+
+      const scalar = withSeededRandom(307, () => d1.sample());
+      assert.equal(typeof scalar, 'number');
+      assert.ok(Number.isFinite(scalar));
+
+      const expectedVec = withSeededRandom(308, () => [d1.sample(), d1.sample(), d1.sample()]);
+      const vecBuf = [0, 0, 0];
+      const vecRet = withSeededRandom(308, () => d2.sample(vecBuf));
+      assert.equal(vecRet, vecBuf);
+      assert.deepEqual(vecBuf, expectedVec);
+
+      const expectedMat = withSeededRandom(309, () => [
+        [d1.sample(), d1.sample()],
+        [d1.sample(), d1.sample()],
+      ]);
+      const matBuf = [[0, 0], [0, 0]];
+      const matRet = withSeededRandom(309, () => d2.sample(matBuf));
+      assert.equal(matRet, matBuf);
+      assert.deepEqual(matBuf, expectedMat);
+    });
+  });
+});
