@@ -11,7 +11,8 @@ import {
 } from '../../src/core/distributions/continuous-location/laplace-studentt-noncentralt.ts';
 
 const require = createRequire(import.meta.url);
-const { jStat, assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
+const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');

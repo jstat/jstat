@@ -15,11 +15,11 @@ import * as distributionsIndex from '../../src/core/distributions/index.ts';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const CORE_DIR = path.join(ROOT_DIR, 'src', 'core');
-const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const FIXTURES_DIR = path.join(ROOT_DIR, 'test', 'fixtures');
 const INDEX_PATH = path.join(CORE_DIR, 'distributions', 'index.ts');
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const {
   EXPECTED_DISTRIBUTION_COUNT,
   EXPECTED_DISTRIBUTION_NAMES,
@@ -144,12 +144,12 @@ const NON_SAMPLER_DISTRIBUTIONS = [
   'tukey',
 ];
 
-const DIST_BASELINES = {
-  'jstat.js': {
+const ORACLE_BASELINES = {
+  'jstat-1.9.6.js': {
     size: 129959,
     sha256: '0f259c0087245bbac00916bd961216d727fb253bd00b0cd410c99768d2a881b4',
   },
-  'jstat.min.js': {
+  'jstat-1.9.6.min.js': {
     size: 73407,
     sha256: 'e478a6ab6324e735d927529b5e97506df97dd3a4ced8c744c8e00b90da95dcc0',
   },
@@ -161,12 +161,12 @@ const ORIG_JSTAT_RANDOM = jStat._random_fn;
 after(() => {
   assert.strictEqual(Math.random, ORIG_MATH_RANDOM, 'Math.random must remain unchanged');
   assert.strictEqual(jStat._random_fn, ORIG_JSTAT_RANDOM, 'jStat._random_fn must remain unchanged');
-  for (const [fileName, baseline] of Object.entries(DIST_BASELINES)) {
-    const filePath = path.join(DIST_DIR, fileName);
+  for (const [fileName, baseline] of Object.entries(ORACLE_BASELINES)) {
+    const filePath = path.join(FIXTURES_DIR, fileName);
     assert.strictEqual(
       sha256File(filePath),
       baseline.sha256,
-      `dist/${fileName} digest must remain untouched`
+      `test/fixtures/${fileName} digest must remain untouched`
     );
   }
 });
@@ -774,12 +774,15 @@ describe('M03 pure-leaf DAG isolation and frozen 1.x oracle integrity', () => {
     assert.deepStrictEqual(findGraphCycles(acyclicDiamond), []);
   });
 
-  test('preserves frozen 1.x oracle bundles dist/jstat.js and dist/jstat.min.js untouched', () => {
-    assert.deepStrictEqual(fs.readdirSync(DIST_DIR).sort(compareLex), ['jstat.js', 'jstat.min.js']);
-    for (const [fileName, baseline] of Object.entries(DIST_BASELINES)) {
-      const filePath = path.join(DIST_DIR, fileName);
-      assert.strictEqual(fs.statSync(filePath).size, baseline.size, `dist/${fileName} byte size`);
-      assert.strictEqual(sha256File(filePath), baseline.sha256, `dist/${fileName} sha256`);
+  test('preserves frozen 1.x oracle fixtures jstat-1.9.6.js and jstat-1.9.6.min.js', () => {
+    for (const [fileName, baseline] of Object.entries(ORACLE_BASELINES)) {
+      const filePath = path.join(FIXTURES_DIR, fileName);
+      assert.strictEqual(
+        fs.statSync(filePath).size,
+        baseline.size,
+        `test/fixtures/${fileName} byte size`
+      );
+      assert.strictEqual(sha256File(filePath), baseline.sha256, `test/fixtures/${fileName} sha256`);
     }
   });
 });

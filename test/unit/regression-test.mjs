@@ -21,7 +21,8 @@ import {
 } from '../../src/core/regression.ts';
 
 const require = createRequire(import.meta.url);
-const { jStat, assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
+const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 const regressionExpectations = require('../v2-fixes/expectations/regression.js');
 
 // Exact hand-derived 8-observation integer dataset from test/regression/regression-test.js

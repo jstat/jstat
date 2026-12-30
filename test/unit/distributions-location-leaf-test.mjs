@@ -11,8 +11,8 @@ import {
 } from '../../src/core/distributions/continuous-location/normal-lognormal-cauchy.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertApproxEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
@@ -692,7 +692,9 @@ describe('deterministic seeded sampling, poisoned Math.random, and empirical mom
         const rng = createSeededRandom(seed);
         return Array.from({ length: 20 }, () => drawCore(rng));
       });
-      const legacyDraws = withSeededRandom(seed, () => Array.from({ length: 20 }, drawLegacy));
+      const legacyDraws = withOracleSeededRandom(seed, () =>
+        Array.from({ length: 20 }, drawLegacy)
+      );
 
       for (let i = 0; i < 20; i += 1) {
         assertObjectIsParity(coreDraws[i], legacyDraws[i], `${name}.sample draw[${i}]`);

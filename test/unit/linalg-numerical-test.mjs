@@ -14,7 +14,7 @@ import {
 } from '../../src/core/linalg/numerical.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const linearAlgebraSpecs = require('../v2-fixes/expectations/linearalgebra.js');

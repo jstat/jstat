@@ -6,7 +6,7 @@ import * as utilsModule from '../../src/core/utils.ts';
 import { calcRdx, isArray, isFunction, isNumber, toVector } from '../../src/core/utils.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 
 function sampleDeclaration() {
   return 1;

@@ -18,7 +18,7 @@ import {
 } from '../../src/core/vector/dispersion.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 
 const TOL = 1e-12;

@@ -14,8 +14,8 @@ import {
 } from '../../src/core/matrix/create.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { createSeededRandom } = require('../helpers.js');
 
 const EXPECTED_EXPORTS = [
   'arange',
@@ -248,15 +248,15 @@ describe('rand (REQ-036 / ADR-006 / AC-06)', () => {
   test('matches 1.x dist/jstat.js bit-for-bit across square and rectangular seeded draws', () => {
     assert.deepEqual(
       rand(3, createSeededRandom(42)),
-      withSeededRandom(42, () => jStat.rand(3))
+      withOracleSeededRandom(42, () => jStat.rand(3))
     );
     assert.deepEqual(
       rand(2, 3, createSeededRandom(42)),
-      withSeededRandom(42, () => jStat.rand(2, 3))
+      withOracleSeededRandom(42, () => jStat.rand(2, 3))
     );
     assert.deepEqual(
       rand(3, 2, createSeededRandom(12345)),
-      withSeededRandom(12345, () => jStat.rand(3, 2))
+      withOracleSeededRandom(12345, () => jStat.rand(3, 2))
     );
 
     const sequence = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
@@ -311,7 +311,7 @@ describe('rand (REQ-036 / ADR-006 / AC-06)', () => {
     for (const nonFiniteCol of NON_FINITE_COLS) {
       assert.deepEqual(
         rand(2, nonFiniteCol, createSeededRandom(55)),
-        withSeededRandom(55, () => jStat.rand(2, nonFiniteCol)),
+        withOracleSeededRandom(55, () => jStat.rand(2, nonFiniteCol)),
         `rand(2, ${String(nonFiniteCol)}, rng)`
       );
     }

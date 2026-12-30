@@ -9,14 +9,9 @@ import {
 } from '../../src/core/distributions/continuous-bounded/beta-kumaraswamy-pareto.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
-const {
-  assertApproxEqual,
-  assertRelativeEqual,
-  createSeededRandom,
-  withSeededRandom,
-} = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const distributionSpecs = require('../v2-fixes/expectations/distributions.js');
 
@@ -502,7 +497,7 @@ describe('pure-core beta.sample determinism, 1.x draw-order parity & CLT checks'
     ];
 
     const legacyRuns = shapes.map(([a, b], idx) =>
-      withSeededRandom(`beta-parity-${idx}`, () =>
+      withOracleSeededRandom(`beta-parity-${idx}`, () =>
         Array.from({ length: 15 }, () => jStat.beta.sample(a, b))
       )
     );

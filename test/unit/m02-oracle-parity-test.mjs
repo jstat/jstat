@@ -22,8 +22,8 @@ const DIST_JS_PATH = path.join(ROOT_DIR, 'dist', 'jstat.js');
 const DIST_MIN_PATH = path.join(ROOT_DIR, 'dist', 'jstat.min.js');
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertRelativeEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 
 const EXPECTED_UTILS_EXPORTS = 'calcRdx isArray isFunction isNumber toVector'.split(' ');
 const EXPECTED_MATRIX_EXPORTS = (
@@ -571,7 +571,7 @@ async function verifyRuntimeStagingEntry(stagingDir, spec) {
 function assertSeededParity(seed, label, coreRun, v1Run) {
   assertBitIdentical(
     withPoisonedMathRandomSync(() => coreRun(createSeededRandom(seed))),
-    withSeededRandom(seed, v1Run),
+    withOracleSeededRandom(seed, v1Run),
     label
   );
 }
