@@ -53,22 +53,25 @@ function randgScalar(shape: number, rng: Rng): number {
   return Math.pow(u, 1 / oalph) * a1 * v;
 }
 
-/**
- * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
- * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
- */
-export function randn(rng: Rng): number;
-export function randn(n: number, rng: Rng): Matrix;
-export function randn(n: number, m: number, rng: Rng): Matrix;
-export function randn(nOrRng: number | Rng, mOrRng?: number | Rng, rng?: Rng): number | Matrix {
+function dispatchRandn(
+  nOrRng: number | Rng | undefined,
+  mOrRng: number | Rng | undefined,
+  rng: number | Rng | undefined
+): number | Matrix {
   if (isRng(nOrRng)) {
     return randnScalar(nOrRng);
   }
   if (isRng(mOrRng)) {
+    if (typeof nOrRng !== 'number') {
+      throw new RangeError('Invalid array length');
+    }
     const sampler = mOrRng;
     return create(nOrRng, nOrRng, () => randnScalar(sampler));
   }
   if (isRng(rng)) {
+    if (typeof nOrRng !== 'number') {
+      throw new RangeError('Invalid array length');
+    }
     const sampler = rng;
     const cols = mOrRng === undefined ? nOrRng : mOrRng;
     return create(nOrRng, cols, () => randnScalar(sampler));
@@ -76,20 +79,11 @@ export function randn(nOrRng: number | Rng, mOrRng?: number | Rng, rng?: Rng): n
   throw new TypeError('rng must be a function');
 }
 
-/**
- * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
- * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
- * Falsy or `undefined` `shape` defaults to `1`.
- */
-export function randg(rng: Rng): number;
-export function randg(shape: number | undefined, rng: Rng): number;
-export function randg(shape: number | undefined, n: number, rng: Rng): Matrix;
-export function randg(shape: number | undefined, n: number, m: number, rng: Rng): Matrix;
-export function randg(
-  shapeOrRng: number | undefined | Rng,
-  nOrRng?: number | Rng,
-  mOrRng?: number | Rng,
-  rng?: Rng
+function dispatchRandg(
+  shapeOrRng: number | Rng | undefined,
+  nOrRng: number | Rng | undefined,
+  mOrRng: number | Rng | undefined,
+  rng: number | Rng | undefined
 ): number | Matrix {
   if (isRng(shapeOrRng)) {
     return randgScalar(1, shapeOrRng);
@@ -115,4 +109,41 @@ export function randg(
     return create(nOrRng, cols, () => randgScalar(effectiveShape, sampler));
   }
   throw new TypeError('rng must be a function');
+}
+
+/**
+ * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
+ * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
+ */
+export function randn<
+  TArgs extends
+    | readonly [rng: Rng]
+    | readonly [n: number, rng: Rng]
+    | readonly [n: number, m: number | undefined, rng: Rng],
+>(...args: TArgs): TArgs extends readonly [Rng] ? number : Matrix {
+  const values: readonly (number | Rng | undefined)[] = args;
+  return dispatchRandn(values[0], values[1], values[2]) as TArgs extends readonly [Rng]
+    ? number
+    : Matrix;
+}
+
+/**
+ * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
+ * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
+ * Falsy or `undefined` `shape` defaults to `1`.
+ */
+export function randg<
+  TArgs extends
+    | readonly [rng: Rng]
+    | readonly [shape: number | undefined, rng: Rng]
+    | readonly [shape: number | undefined, n: number, rng: Rng]
+    | readonly [shape: number | undefined, n: number, m: number | undefined, rng: Rng],
+>(
+  ...args: TArgs
+): TArgs extends readonly [Rng] | readonly [number | undefined, Rng] ? number : Matrix {
+  const values: readonly (number | Rng | undefined)[] = args;
+  return dispatchRandg(values[0], values[1], values[2], values[3]) as TArgs extends
+    readonly [Rng] | readonly [number | undefined, Rng]
+    ? number
+    : Matrix;
 }
