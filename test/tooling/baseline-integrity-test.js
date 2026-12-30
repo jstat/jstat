@@ -145,9 +145,56 @@ describe('baseline integrity and Makefile safety', () => {
         `clean recipe must not remove $(DIST_DIR): ${line}`
       );
       assert.equal(
+        /\brm\b[^\n]*jstat\.(?:(?:min|cjs)\.js|esm\.mjs|d\.(?:ts|mts|cts))/.test(line),
+        false,
+        `clean recipe must not remove committed bundles: ${line}`
+      );
+      assert.equal(
         /\brm\b[^\n]*jstat(?:\.min)?\.js/.test(line),
         false,
         `clean recipe must not remove committed bundles: ${line}`
+      );
+    }
+  });
+
+  test('Makefile v2 core target delegates directly to npm run build with no legacy prerequisites', () => {
+    const coreTarget = extractMakefileTarget(makefileText, 'core');
+    assert.ok(coreTarget, 'core target must exist');
+    assert.deepEqual(coreTarget.prereqs, []);
+    assert.ok(
+      coreTarget.recipe.some((line) => /^\t@?npm\s+run\s+build\s*$/.test(line)),
+      'core recipe must invoke npm run build'
+    );
+  });
+
+  test('Makefile v2 clean removes $(DIST_DIR)/docs and .build-staging and drops legacy recipes', () => {
+    const cleanTarget = extractMakefileTarget(makefileText, 'clean');
+    assert.ok(cleanTarget, 'clean target must exist');
+    const rmLines = cleanTarget.recipe.filter((line) => /\brm\b/.test(line));
+    assert.equal(rmLines.length, 1);
+    assert.ok(rmLines[0].includes('$(DIST_DIR)/docs'));
+    assert.ok(rmLines[0].includes('.build-staging'));
+
+    assert.equal(/\bJS_COMPILER\b/.test(makefileText), false);
+    assert.equal(/\buglifyjs\b/.test(makefileText), false);
+    assert.equal(/cat\s+\$\^/.test(makefileText), false);
+    assert.equal(extractMakefileTarget(makefileText, 'jstat.js'), null);
+    assert.equal(extractMakefileTarget(makefileText, 'jstat.min.js'), null);
+    for (const legacyFile of LEGACY_SOURCE_FILES) {
+      assert.equal(
+        makefileText.includes(legacyFile),
+        false,
+        `Makefile must not reference removed legacy file ${legacyFile}`
+      );
+    }
+
+    const phonyTarget = extractMakefileTarget(makefileText, '.PHONY');
+    assert.ok(phonyTarget, '.PHONY target must exist');
+    for (const name of ['all', 'clean', 'core', 'doc', 'test']) {
+      assert.equal(
+        phonyTarget.prereqs.includes(name),
+        true,
+        `.PHONY must include ${name}`
       );
     }
   });

@@ -8,7 +8,7 @@
     "sourceMap": true,
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
-    "outDir": ".build-staging/tsc"
+    "outDir": "dist"
   },
   "include": ["src/**/*.ts"]
 }

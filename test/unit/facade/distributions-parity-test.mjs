@@ -6,7 +6,7 @@ import { attachDistributions } from '../../../src/facade/distributions.ts';
 import { createBaseJStat } from '../../../src/facade/jstat.ts';
 
 const require = createRequire(import.meta.url);
-const v1JStat = require('../../../dist/jstat.js');
+const v1JStat = require('../../fixtures/jstat-1.9.6.js');
 const { createSeededRandom } = require('../../helpers.js');
 
 const ORIGINAL_MATH_RANDOM = Math.random;
@@ -76,7 +76,7 @@ const V1_COMPATIBLE_SAMPLERS = [
 ];
 
 describe('facade distribution sampler parity', () => {
-  test('matches 1.x dist/jstat.js bit-for-bit across all 17 setRandom-compatible samplers', () => {
+  test('matches frozen 1.9.6 oracle bit-for-bit across all 17 setRandom-compatible samplers', () => {
     assert.strictEqual(V1_COMPATIBLE_SAMPLERS.length, 17);
     const v2JStat = createDistJStat();
 

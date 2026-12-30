@@ -1,6 +1,5 @@
 NODE_PATH ?= ./node_modules
 DIST_DIR = ./dist
-JS_COMPILER = node_modules/.bin/uglifyjs
 
 DOC_DIR = doc
 BUILD_DIR = build
@@ -10,29 +9,12 @@ JS_ENGINE ?= $(shell which node nodejs 2>/dev/null | head -1)
 all: clean core doc
 
 clean:
-	@echo 'Cleaning up generated documentation'
-	@rm -rf $(DIST_DIR)/docs
+	@echo 'Cleaning up generated documentation and build staging'
+	@rm -rf $(DIST_DIR)/docs .build-staging
 
-core: jstat.js jstat.min.js
-
-jstat.js: \
-	src/_header.js \
-	src/core.js \
-	src/vector.js \
-	src/special.js \
-	src/distribution.js \
-	src/linearalgebra.js \
-	src/test.js \
-	src/models.js \
-	src/regression.js \
-	src/_footer.js
+core:
 	@echo 'Building jStat'
-	@mkdir -p $(DIST_DIR)
-	@cat $^ > $(DIST_DIR)/$@
-
-jstat.min.js: jstat.js
-	@echo 'Minifying jStat'
-	@$(JS_COMPILER) < $(DIST_DIR)/$< > $(DIST_DIR)/$@
+	@npm run build
 
 doc:
 	@echo 'Generating documentation'
@@ -43,8 +25,6 @@ doc:
 		$(JS_ENGINE) $(BUILD_DIR)/doctool.js $(DOC_DIR)/assets/template.html $(DOC_DIR)/md/$${i} $(DIST_DIR)/docs/$${i%.*}.html; \
 	done
 
-jstat: jstat.js
-
 install:
 	@echo 'Downloading necessary libraries for build'
 	@mkdir -p node_modules
@@ -54,4 +34,4 @@ test:
 	@echo 'Running jStat unit tests'
 	@npm test
 
-.PHONY: clean core doc install test
+.PHONY: all clean core doc install test

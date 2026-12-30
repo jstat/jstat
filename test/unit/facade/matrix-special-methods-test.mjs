@@ -13,12 +13,11 @@ import { attachMatrixMethods } from '../../../src/facade/matrix-methods.ts';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..', '..');
 const require = createRequire(import.meta.url);
+const { jStat: legacyJStat, withOracleSeededRandom } = require('../../fixtures/oracle-1.9.6.js');
 const {
-  jStat: legacyJStat,
   assertApproxEqual,
   assertApproxDeepEqual,
   createSeededRandom,
-  withSeededRandom,
   deferred,
 } = require('../../helpers.js');
 const { evaluateV2Spec } = require('../../helpers-gate.js');
@@ -26,9 +25,11 @@ const matrixExpectations = require('../../v2-fixes/expectations/matrix.js');
 const specialExpectations = require('../../v2-fixes/expectations/special.js');
 
 const ORIGINAL_MATH_RANDOM = Math.random;
+const ORIGINAL_LEGACY_RANDOM = legacyJStat._random_fn;
 
 after(() => {
   assert.strictEqual(Math.random, ORIGINAL_MATH_RANDOM);
+  assert.strictEqual(legacyJStat._random_fn, ORIGINAL_LEGACY_RANDOM);
 });
 
 const make2x2 = () => [
@@ -913,19 +914,19 @@ describe('dynamic RNG (AC-06 / ADR-006), randg overloads (ADR-004), and evaluate
       jStat.setRandom(createSeededRandom(42));
       assert.deepEqual(
         jStat.rand(3),
-        withSeededRandom(42, () => legacyJStat.rand(3))
+        withOracleSeededRandom(42, () => legacyJStat.rand(3))
       );
 
       jStat.setRandom(createSeededRandom(42));
       assert.deepEqual(
         jStat().rand(2, 3).toArray(),
-        withSeededRandom(42, () => legacyJStat.rand(2, 3))
+        withOracleSeededRandom(42, () => legacyJStat.rand(2, 3))
       );
 
       jStat.setRandom(createSeededRandom('randn-parity'));
       assert.deepEqual(
         [jStat.randn(), jStat.randn(3), jStat.randn(2, 3), jStat().randn(2, 3).toArray()],
-        withSeededRandom('randn-parity', () => [
+        withOracleSeededRandom('randn-parity', () => [
           legacyJStat.randn(),
           legacyJStat.randn(3),
           legacyJStat.randn(2, 3),
@@ -937,7 +938,7 @@ describe('dynamic RNG (AC-06 / ADR-006), randg overloads (ADR-004), and evaluate
         const seed = `randg-scalar-${shape}`;
         jStat.setRandom(createSeededRandom(seed));
         const actual = Array.from({ length: 8 }, () => jStat.randg(shape));
-        const expected = withSeededRandom(seed, () =>
+        const expected = withOracleSeededRandom(seed, () =>
           Array.from({ length: 8 }, () => legacyJStat.randg(shape))
         );
         assert.deepEqual(actual, expected, `randg(${shape}) parity`);

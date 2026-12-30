@@ -1,0 +1,7592 @@
+/**
+ * Computes the IEEE-754 power-of-10 scaling radix used by `seq` across `[n, m]`.
+ * Preserves bitwise `~~` (`ToInt32`) truncation so `0`, `±Infinity`, and `NaN` yield `1e17`.
+ */
+function calcRdx(n, m) {
+    const val = n > m ? n : m;
+    return Math.pow(10, 17 - ~~(Math.log(val > 0 ? val : -val) * Math.LOG10E));
+}
+/**
+ * Returns `true` when `arg` is a standard JavaScript `Array`.
+ */
+function isArray(arg) {
+    return Array.isArray(arg);
+}
+/**
+ * Returns `true` when `arg` is a callable function.
+ */
+function isFunction(arg) {
+    return typeof arg === 'function';
+}
+/**
+ * Returns `true` iff `num` is a finite `number` primitive.
+ * Rejects `NaN`, `±Infinity`, numeric strings, boxed numbers, `BigInt`, booleans, and objects.
+ */
+function isNumber(num) {
+    return typeof num === 'number' && num - num === 0;
+}
+function isReadonlyArray(value) {
+    return Array.isArray(value);
+}
+/**
+ * Flattens one level of nested arrays into a new flat array without mutating inputs.
+ */
+function toVector(arr) {
+    const result = [];
+    for (let i = 0; i < arr.length; i += 1) {
+        const item = arr[i];
+        if (isReadonlyArray(item)) {
+            for (let j = 0; j < item.length; j += 1) {
+                result.push(item[j]);
+            }
+        }
+        else {
+            result.push(item);
+        }
+    }
+    return result;
+}
+
+/**
+ * Invokes a caller-supplied deterministic PRNG callback and returns the next sample.
+ */
+function invokeRng(rng) {
+    return rng();
+}
+/**
+ * Invokes a caller-supplied pure unary callback with one argument.
+ */
+function invokeUnary(fn, a) {
+    return fn(a);
+}
+/**
+ * Invokes a caller-supplied pure binary callback with two arguments.
+ */
+function invokeBinary(fn, a, b) {
+    return fn(a, b);
+}
+/**
+ * Invokes a caller-supplied pure ternary callback with three arguments.
+ */
+function invokeTernary(fn, a, b, c) {
+    return fn(a, b, c);
+}
+
+function assertValidArrayLength(len) {
+    if (!Number.isInteger(len) || len < 0 || len > 0xffffffff) {
+        throw new RangeError('Invalid array length');
+    }
+}
+function retZero$1() {
+    return 0;
+}
+function retOne() {
+    return 1;
+}
+function retIdent(row, col) {
+    return row === col ? 1 : 0;
+}
+/**
+ * Generates a `rows x cols` matrix by invoking `func(row, col)` in row-major order.
+ * Defaults to a square `rows x rows` matrix when the second argument is the generator callback.
+ */
+function create(rows, colsOrFunc, func) {
+    assertValidArrayLength(rows);
+    const isSquare = isFunction(colsOrFunc);
+    const cols = isSquare ? rows : colsOrFunc;
+    const callback = isSquare ? colsOrFunc : func;
+    if (!isFunction(callback)) {
+        throw new TypeError('func must be a function');
+    }
+    if (rows === 0) {
+        return [];
+    }
+    assertValidArrayLength(cols);
+    const res = [];
+    for (let i = 0; i < rows; i += 1) {
+        const row = [];
+        for (let j = 0; j < cols; j += 1) {
+            row.push(invokeBinary(callback, i, j));
+        }
+        res.push(row);
+    }
+    return res;
+}
+/**
+ * Generates a `rows x cols` matrix filled with `0`.
+ * Defaults to a square `rows x rows` matrix when `cols` is omitted or non-finite.
+ */
+function zeros(rows, cols) {
+    const effectiveCols = isNumber(cols) ? cols : rows;
+    return create(rows, effectiveCols, retZero$1);
+}
+/**
+ * Generates a `rows x cols` matrix filled with `1`.
+ * Defaults to a square `rows x rows` matrix when `cols` is omitted or non-finite.
+ */
+function ones(rows, cols) {
+    const effectiveCols = isNumber(cols) ? cols : rows;
+    return create(rows, effectiveCols, retOne);
+}
+/**
+ * Generates a `rows x cols` matrix of uniform random values drawn from an explicit PRNG
+ * in exact row-major order matching 1.x `create(rows, cols, rng)`.
+ * Defaults to a square `rows x rows` matrix when the second argument is `rng` or non-finite.
+ */
+function rand(rows, colsOrRng, rng) {
+    const isSquare = isFunction(colsOrRng);
+    const effectiveCols = isSquare ? rows : isNumber(colsOrRng) ? colsOrRng : rows;
+    const sampler = isSquare ? colsOrRng : rng;
+    if (!isFunction(sampler)) {
+        throw new TypeError('rng must be a function');
+    }
+    return create(rows, effectiveCols, () => invokeRng(sampler));
+}
+/**
+ * Generates a `rows x cols` identity matrix (`1` on the main diagonal, `0` elsewhere).
+ * Defaults to a square `rows x rows` matrix when `cols` is omitted or non-finite.
+ */
+function identity(rows, cols) {
+    const effectiveCols = isNumber(cols) ? cols : rows;
+    return create(rows, effectiveCols, retIdent);
+}
+/**
+ * Constructs a square diagonal matrix with entries from `diagArray` along the main diagonal.
+ */
+function diagonal(diagArray) {
+    const size = diagArray.length;
+    return create(size, size, (row, col) => (row === col ? diagArray[row] : 0));
+}
+/**
+ * Generates an evenly spaced sequence of `length` values across `[min, max]` using
+ * `calcRdx` IEEE-754 compensation, optionally transformed by `func(value, index)`.
+ */
+function seq(min, max, length, ...rest) {
+    const func = rest[0];
+    const hival = calcRdx(min, max);
+    const step = (max * hival - min * hival) / ((length - 1) * hival);
+    let current = min;
+    if (isFunction(func)) {
+        const mapped = [];
+        for (let cnt = 0; current <= max && cnt < length; cnt += 1) {
+            mapped.push(invokeBinary(func, current, cnt));
+            current = (min * hival + step * hival * (cnt + 1)) / hival;
+        }
+        return mapped;
+    }
+    const raw = [];
+    for (let cnt = 0; current <= max && cnt < length; cnt += 1) {
+        raw.push(current);
+        current = (min * hival + step * hival * (cnt + 1)) / hival;
+    }
+    return raw;
+}
+/**
+ * Generates an arithmetic progression over `[0, start)` (1-arg) or `[start, end)` (2/3-arg).
+ * Falsy or omitted `step` (including `0` and `NaN`) defaults to `1`, matching 1.x behavior.
+ */
+function arange(start, end, step) {
+    const effectiveStep = step || 1;
+    const from = end === undefined ? 0 : start;
+    const to = end === undefined ? start : end;
+    if (from === to) {
+        return [];
+    }
+    if (from < to && effectiveStep < 0) {
+        return [];
+    }
+    if (from > to && effectiveStep > 0) {
+        return [];
+    }
+    const res = [];
+    if (effectiveStep > 0) {
+        let current = from;
+        while (current < to) {
+            const next = current + effectiveStep;
+            if (next <= current) {
+                throw new RangeError('arange step does not advance range');
+            }
+            res.push(current);
+            current = next;
+        }
+    }
+    else {
+        let current = from;
+        while (current > to) {
+            const next = current + effectiveStep;
+            if (next >= current) {
+                throw new RangeError('arange step does not advance range');
+            }
+            res.push(current);
+            current = next;
+        }
+    }
+    return res;
+}
+
+function retZero() {
+    return 0;
+}
+function isReadonlyMatrix$3(arr) {
+    return arr.length > 0 && isArray(arr[0]);
+}
+function isMutableMatrix(arr) {
+    return arr.length > 0 && isArray(arr[0]);
+}
+/**
+ * Transposes a 1D vector or 2D matrix without mutating the input.
+ * Safely guards empty arrays (`[] -> []`) without indexing `arr[0]`.
+ */
+function transpose(arr) {
+    if (arr.length === 0) {
+        return [];
+    }
+    const matrix = isReadonlyMatrix$3(arr) ? arr : [arr];
+    const rows = matrix.length;
+    const cols = matrix[0].length;
+    const res = [];
+    for (let i = 0; i < cols; i += 1) {
+        const colArr = [];
+        for (let j = 0; j < rows; j += 1) {
+            colArr.push(matrix[j][i]);
+        }
+        res.push(colArr);
+    }
+    return res.length === 1 ? res[0] : res;
+}
+/**
+ * Maps `func(value, row, col)` across a 1D vector or 2D matrix.
+ * Returns a new array by default, or mutates entries in place when `toAlter` is `true`,
+ * preserving 1.x single-row unwrapping (`res.length === 1 ? res[0] : res`).
+ */
+function map(arr, func, toAlter) {
+    if (arr.length === 0) {
+        return (toAlter ? arr : []);
+    }
+    if (toAlter) {
+        const mut = arr;
+        const numFn = func;
+        const rows = isMutableMatrix(mut) ? mut : [mut];
+        const nrow = rows.length;
+        const ncol = rows[0].length;
+        for (let r = 0; r < nrow; r += 1) {
+            const targetRow = rows[r];
+            for (let c = 0; c < ncol; c += 1) {
+                targetRow.splice(c, 1, invokeTernary(numFn, targetRow[c], r, c));
+            }
+        }
+        return (nrow === 1 ? rows[0] : rows);
+    }
+    const cb = func;
+    const rows = isReadonlyMatrix$3(arr) ? arr : [arr];
+    const nrow = rows.length;
+    const ncol = rows[0].length;
+    const res = [];
+    for (let r = 0; r < nrow; r += 1) {
+        const sourceRow = rows[r];
+        const outRow = [];
+        for (let c = 0; c < ncol; c += 1) {
+            outRow.push(invokeTernary(cb, sourceRow[c], r, c));
+        }
+        res.push(outRow);
+    }
+    return (res.length === 1 ? res[0] : res);
+}
+/**
+ * Cumulatively combines elements along each row of a 1D vector or 2D matrix via `func(acc, val)`.
+ * Returns a new array by default, or mutates entries in place when `toAlter` is `true`,
+ * preserving 1.x single-row unwrapping (`res.length === 1 ? res[0] : res`).
+ */
+function cumreduce(arr, func, toAlter) {
+    if (arr.length === 0) {
+        return toAlter ? arr : [];
+    }
+    if (toAlter) {
+        const mut = arr;
+        const rows = isMutableMatrix(mut) ? mut : [mut];
+        const nrow = rows.length;
+        const ncol = rows[0].length;
+        for (let r = 0; r < nrow; r += 1) {
+            const targetRow = rows[r];
+            for (let c = 1; c < ncol; c += 1) {
+                targetRow.splice(c, 1, invokeBinary(func, targetRow[c - 1], targetRow[c]));
+            }
+        }
+        return nrow === 1 ? rows[0] : rows;
+    }
+    const rows = isReadonlyMatrix$3(arr) ? arr : [arr];
+    const nrow = rows.length;
+    const ncol = rows[0].length;
+    const res = [];
+    for (let r = 0; r < nrow; r += 1) {
+        const sourceRow = rows[r];
+        const outRow = [];
+        if (ncol > 0) {
+            let acc = sourceRow[0];
+            outRow.push(acc);
+            for (let c = 1; c < ncol; c += 1) {
+                acc = invokeBinary(func, acc, sourceRow[c]);
+                outRow.push(acc);
+            }
+        }
+        res.push(outRow);
+    }
+    return res.length === 1 ? res[0] : res;
+}
+/**
+ * Destructively maps `func(value, row, col)` over a vector or matrix in place.
+ */
+function alter(arr, func) {
+    return map(arr, func, true);
+}
+/**
+ * Returns an independent deep copy of a 2D matrix or shallow copy of a 1D vector.
+ */
+function copy(arr) {
+    if (arr.length === 0) {
+        return [];
+    }
+    if (isReadonlyMatrix$3(arr)) {
+        const res = [];
+        for (let r = 0; r < arr.length; r += 1) {
+            const sourceRow = arr[r];
+            const outRow = [];
+            for (let c = 0; c < sourceRow.length; c += 1) {
+                outRow.push(sourceRow[c]);
+            }
+            res.push(outRow);
+        }
+        return res;
+    }
+    const res = [];
+    for (let i = 0; i < arr.length; i += 1) {
+        res.push(arr[i]);
+    }
+    return res;
+}
+/**
+ * Returns `true` when `arr` is a square symmetric matrix (`arr[j][i] === arr[i][j]`).
+ * Safely handles empty arrays (`[] -> true`), non-square matrices, and jagged rows.
+ */
+function symmetric(arr) {
+    const size = arr.length;
+    if (size === 0) {
+        return true;
+    }
+    if (!isArray(arr[0]) || arr[0].length !== size) {
+        return false;
+    }
+    for (let r = 1; r < size; r += 1) {
+        if (!isArray(arr[r]) || arr[r].length !== size) {
+            return false;
+        }
+    }
+    for (let r = 0; r < size; r += 1) {
+        for (let c = r; c < size; c += 1) {
+            if (arr[c][r] !== arr[r][c]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+/**
+ * Sets all elements of a vector or matrix to `0` in place.
+ */
+function clear(arr) {
+    return alter(arr, retZero);
+}
+
+function isReadonlyMatrix$2(arr) {
+    return arr.length > 0 && isArray(arr[0]);
+}
+function isIndexArray(index) {
+    return isArray(index);
+}
+function getSliceBounds(spec) {
+    if (typeof spec === 'object' && spec !== null) {
+        return spec;
+    }
+    return {};
+}
+function isEmptyBounds(bounds) {
+    return bounds.start === undefined && bounds.end === undefined && bounds.step === undefined;
+}
+function sliceAxis(list, bounds) {
+    const length = list.length;
+    const rawStart = bounds.start || 0;
+    const rawEnd = bounds.end || length;
+    const from = rawStart >= 0 ? rawStart : length + rawStart;
+    const to = rawEnd >= 0 ? rawEnd : length + rawEnd;
+    const effectiveStep = bounds.step || 1;
+    const indices = arange(from, to, effectiveStep);
+    const res = [];
+    for (let i = 0; i < indices.length; i += 1) {
+        res.push(list[indices[i]]);
+    }
+    return res;
+}
+function resolveAssignIndices(bounds, dimLen) {
+    const start = bounds.start || 0;
+    const end = bounds.end || dimLen;
+    const step = bounds.step || 1;
+    return arange(start, Math.min(dimLen, end), step);
+}
+function setCell$2(targetRow, colIndex, value) {
+    const len = targetRow.length;
+    if (Number.isInteger(colIndex) && colIndex >= 0 && colIndex < len) {
+        targetRow.splice(colIndex, 1, value);
+    }
+}
+/**
+ * Returns the row count of a matrix or vector, defaulting to `1` when empty.
+ */
+function rows(arr) {
+    return arr.length || 1;
+}
+/**
+ * Returns the column count of a matrix, guarding empty arrays and non-array first elements
+ * to return fallback `1` without throwing `TypeError` (REQ-027 / `V2-MAT-COLS-EMPTY`).
+ */
+function cols(arr) {
+    if (!isReadonlyMatrix$2(arr)) {
+        return 1;
+    }
+    return arr[0].length || 1;
+}
+/**
+ * Returns `{ rows, cols }` dimensions for a matrix or vector.
+ */
+function dimensions(arr) {
+    return {
+        rows: rows(arr),
+        cols: cols(arr),
+    };
+}
+/**
+ * Extracts a single row vector by numeric index, or a sub-matrix of selected rows
+ * when `index` is an array of row indices.
+ */
+function row(arr, index) {
+    if (isIndexArray(index)) {
+        const res = [];
+        for (let k = 0; k < index.length; k += 1) {
+            res.push(arr[index[k]]);
+        }
+        return res;
+    }
+    const rowIndex = index;
+    return arr[rowIndex];
+}
+/**
+ * Returns the specified row `i` of a matrix as a flat vector.
+ */
+function rowa(arr, i) {
+    return arr[i];
+}
+/**
+ * Extracts a single column as an `arr.length x 1` matrix for numeric `index`,
+ * or an `arr.length x index.length` sub-matrix when `index` is an array of column indices.
+ */
+function col(arr, index) {
+    if (isIndexArray(index)) {
+        const submat = [];
+        for (let r = 0; r < arr.length; r += 1) {
+            const sourceRow = arr[r];
+            const outRow = [];
+            for (let c = 0; c < index.length; c += 1) {
+                outRow.push(sourceRow[index[c]]);
+            }
+            submat.push(outRow);
+        }
+        return submat;
+    }
+    const column = [];
+    for (let r = 0; r < arr.length; r += 1) {
+        column.push([arr[r][index]]);
+    }
+    return column;
+}
+/**
+ * Returns the specified column `i` of a matrix as a flat vector.
+ */
+function cola(arr, i) {
+    const res = [];
+    for (let r = 0; r < arr.length; r += 1) {
+        res.push(arr[r][i]);
+    }
+    return res;
+}
+/**
+ * Extracts the main diagonal as an `nrow x 1` column matrix, guarding empty `[]` safely.
+ */
+function diag(arr) {
+    const nrow = arr.length;
+    if (nrow === 0) {
+        return [];
+    }
+    const res = [];
+    for (let r = 0; r < nrow; r += 1) {
+        res.push([arr[r][r]]);
+    }
+    return res;
+}
+/**
+ * Extracts the anti-diagonal as an `nrow x 1` column matrix (`[[arr[i][nrow - 1 - i]], ...]`),
+ * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation (REQ-027).
+ */
+function antidiag(arr) {
+    const nrow = arr.length;
+    if (nrow === 0) {
+        return [];
+    }
+    const res = [];
+    for (let i = 0; i < nrow; i += 1) {
+        res.push([arr[i][nrow - 1 - i]]);
+    }
+    return res;
+}
+function computeSlice(list, rcSlice) {
+    if (!rcSlice) {
+        return copy(list);
+    }
+    const rowSpec = rcSlice.row;
+    const colSpec = rcSlice.col;
+    if (isNumber(rowSpec)) {
+        if (isNumber(colSpec)) {
+            return list[rowSpec][colSpec];
+        }
+        const selectedRow = rowa(list, rowSpec);
+        const colBounds = getSliceBounds(colSpec);
+        return isEmptyBounds(colBounds)
+            ? copy(selectedRow)
+            : sliceAxis(selectedRow, colBounds);
+    }
+    if (isNumber(colSpec)) {
+        const selectedCol = cola(list, colSpec);
+        const rowBounds = getSliceBounds(rowSpec);
+        return isEmptyBounds(rowBounds) ? selectedCol : sliceAxis(selectedCol, rowBounds);
+    }
+    const rowBounds = getSliceBounds(rowSpec);
+    const colBounds = getSliceBounds(colSpec);
+    if (isEmptyBounds(rowBounds) && isEmptyBounds(colBounds)) {
+        return copy(list);
+    }
+    const selectedRows = isEmptyBounds(rowBounds)
+        ? list
+        : sliceAxis(list, rowBounds);
+    const colEmpty = isEmptyBounds(colBounds);
+    const res = [];
+    for (let i = 0; i < selectedRows.length; i += 1) {
+        const sourceRow = selectedRows[i];
+        if (colEmpty) {
+            res.push(copy(sourceRow));
+        }
+        else {
+            res.push(sliceAxis(sourceRow, colBounds));
+        }
+    }
+    return res;
+}
+function applySliceAssign(A, rcSlice, B) {
+    if (A.length === 0) {
+        throw new TypeError("Cannot read properties of undefined (reading 'length')");
+    }
+    const rowSpec = rcSlice.row;
+    const colSpec = rcSlice.col;
+    if (isNumber(rowSpec)) {
+        if (isNumber(colSpec)) {
+            const scalar = B;
+            setCell$2(A[rowSpec], colSpec, scalar);
+            return scalar;
+        }
+        const nl = resolveAssignIndices(getSliceBounds(colSpec), A[0].length);
+        const targetRow = A[rowSpec];
+        const bVec = B;
+        for (let i = 0; i < nl.length; i += 1) {
+            setCell$2(targetRow, nl[i], bVec[i]);
+        }
+        return A;
+    }
+    if (isNumber(colSpec)) {
+        const ml = resolveAssignIndices(getSliceBounds(rowSpec), A.length);
+        const bVec = B;
+        for (let j = 0; j < ml.length; j += 1) {
+            setCell$2(A[ml[j]], colSpec, bVec[j]);
+        }
+        return A;
+    }
+    const bData = B;
+    if (bData.length === 0) {
+        throw new TypeError("Cannot read properties of undefined (reading 'length')");
+    }
+    const sourceRows = isArray(bData[0])
+        ? bData
+        : [bData];
+    const ml = resolveAssignIndices(getSliceBounds(rowSpec), A.length);
+    const nl = resolveAssignIndices(getSliceBounds(colSpec), A[0].length);
+    for (let i = 0; i < ml.length; i += 1) {
+        const targetRow = A[ml[i]];
+        const sourceRow = sourceRows[i];
+        for (let j = 0; j < nl.length; j += 1) {
+            setCell$2(targetRow, nl[j], sourceRow[j]);
+        }
+    }
+    return A;
+}
+/**
+ * Extracts a scalar cell, 1D row/column slice, or 2D sub-matrix using NumPy-style slice bounds.
+ * Always returns independent array copies for non-scalar results and never mutates inputs.
+ */
+function slice(list, rcSlice) {
+    return computeSlice(list, rcSlice);
+}
+/**
+ * Mutates a target matrix `A` in place at the cells selected by `rcSlice` without mutating
+ * the caller's `rcSlice` specification. Returns the assigned scalar `B` for scalar cell
+ * assignments and `A` for row, column, and 2D range assignments.
+ */
+function sliceAssign(A, rcSlice, B) {
+    return applySliceAssign(A, rcSlice, B);
+}
+
+/**
+ * Returns `true` when `value` is an instance created by the given `jStat` constructor.
+ */
+function isJStatInstance(value, ctor) {
+    return value instanceof ctor;
+}
+/**
+ * Extracts `[inst[0], ..., inst[inst.length - 1]]` preserving exact row references so
+ * in-place operations (`alter`, `clear`, `toAlter = true`) mutate instance rows directly.
+ */
+function toRowMatrix(inst) {
+    const rows = [];
+    for (let i = 0; i < inst.length; i += 1) {
+        rows.push(inst[i]);
+    }
+    return rows;
+}
+function toPlainNumericData(value, ctor) {
+    return isJStatInstance(value, ctor) ? toRowMatrix(value) : value;
+}
+/**
+ * Flattens all rows of a `JStatInstance` into a fresh 1D numeric vector (`ADR-003`)
+ * without mutating the instance's row arrays.
+ */
+function flattenInstance(inst) {
+    const flat = [];
+    for (let i = 0; i < inst.length; i += 1) {
+        const row = inst[i];
+        if (Array.isArray(row)) {
+            for (let j = 0; j < row.length; j += 1) {
+                flat.push(row[j]);
+            }
+        }
+    }
+    return flat;
+}
+/**
+ * Defers evaluation of `compute()` onto a timer, invoking `callback.call(context, result)`
+ * asynchronously while synchronously returning `context` for method chaining.
+ */
+function scheduleDeferred(context, callback, compute, delayMs) {
+    if (delayMs === undefined) {
+        setTimeout(() => {
+            callback.call(context, compute());
+        });
+    }
+    else {
+        setTimeout(() => {
+            callback.call(context, compute());
+        }, delayMs);
+    }
+    return context;
+}
+/**
+ * Reads `jstat._random_fn` dynamically at call time so `setRandom()` and direct
+ * `_random_fn` assignments take effect immediately across all samplers (`AC-06`).
+ */
+function getActiveRandomFn(jstat) {
+    return jstat._random_fn;
+}
+
+function assertRandomFn(fn) {
+    if (typeof fn !== 'function') {
+        throw new TypeError('fn is not a function');
+    }
+    return fn;
+}
+function copyOwnProperties(target, source) {
+    if (source === null || (typeof source !== 'object' && typeof source !== 'function')) {
+        return;
+    }
+    const srcRecord = source;
+    for (const key in srcRecord) {
+        if (Object.prototype.hasOwnProperty.call(srcRecord, key)) {
+            if (key === '__proto__') {
+                Object.defineProperty(target, key, {
+                    value: srcRecord[key],
+                    writable: true,
+                    enumerable: true,
+                    configurable: true,
+                });
+            }
+            else {
+                target[key] = srcRecord[key];
+            }
+        }
+    }
+}
+function extractTargetData(target) {
+    return Array.isArray(target) ? target : toRowMatrix(target);
+}
+function assignMappedMatrix(target, mapped) {
+    if (mapped.length > 0 && isArray(mapped[0])) {
+        const rows = mapped;
+        for (let i = 0; i < rows.length; i += 1) {
+            target[i] = rows[i];
+        }
+        target.length = rows.length;
+        return;
+    }
+    target[0] = mapped;
+    target.length = 1;
+}
+/**
+ * Creates a fresh, isolated callable & constructable `jStat` facade foundation with `_init`,
+ * core array-like prototype methods, `utils`, dynamic `_random_fn` / `setRandom`, and
+ * own-property-only ES2020 `extend` (`REQ-009`, `REQ-010`, `REQ-011`, `REQ-027`, `REQ-038`).
+ */
+function createBaseJStat() {
+    function jStat(...args) {
+        return new base._init(args);
+    }
+    const base = jStat;
+    function _init(args) {
+        const argCount = args ? args.length : 0;
+        const first = argCount > 0 && args ? args[0] : undefined;
+        const second = argCount > 1 && args ? args[1] : undefined;
+        if (isArray(first)) {
+            if (first.length > 0 && isArray(first[0])) {
+                if (isFunction(second)) {
+                    const mapped = map(first, second);
+                    assignMappedMatrix(this, mapped);
+                }
+                else {
+                    const rows = first;
+                    for (let i = 0; i < rows.length; i += 1) {
+                        this[i] = rows[i];
+                    }
+                    this.length = rows.length;
+                }
+            }
+            else {
+                this[0] = isFunction(second)
+                    ? map(first, second)
+                    : first;
+                this.length = 1;
+            }
+        }
+        else if (isNumber(first)) {
+            const max = argCount > 1 && args ? args[1] : NaN;
+            const length = argCount > 2 && args ? args[2] : NaN;
+            const fourth = argCount > 3 && args ? args[3] : undefined;
+            this[0] = isFunction(fourth)
+                ? seq(first, max, length, fourth)
+                : seq(first, max, length);
+            this.length = 1;
+        }
+        else if (isJStatInstance(first, base)) {
+            return base(first.toArray());
+        }
+        else {
+            this[0] = [];
+            this.length = 1;
+        }
+        return this;
+    }
+    const proto = jStat.prototype;
+    proto.length = 0;
+    proto.push = Array.prototype.push;
+    proto.sort = Array.prototype.sort;
+    proto.splice = Array.prototype.splice;
+    proto.slice = Array.prototype.slice;
+    proto.toArray = function toArray() {
+        const rows = Array.prototype.slice.call(this);
+        return this.length > 1 ? rows : rows[0];
+    };
+    proto.map = function mapInstance(func, toAlter) {
+        const data = extractTargetData(this);
+        const result = toAlter ? map(data, func, true) : map(data, func, false);
+        return base(result);
+    };
+    proto.cumreduce = function cumreduceInstance(func, toAlter) {
+        const data = extractTargetData(this);
+        const result = toAlter ? cumreduce(data, func, true) : cumreduce(data, func, false);
+        return base(result);
+    };
+    proto.alter = function alterInstance(func) {
+        alter(extractTargetData(this), func);
+        return this;
+    };
+    const initCtor = _init;
+    initCtor.prototype = proto;
+    initCtor.constructor = base;
+    base._init = initCtor;
+    base.fn = proto;
+    base.jStat = base;
+    base.utils = {
+        calcRdx,
+        isArray,
+        isFunction,
+        isNumber,
+        toVector,
+    };
+    base._random_fn = Math.random;
+    base.setRandom = function setRandom(fn) {
+        base._random_fn = assertRandomFn(fn);
+    };
+    base.extend = function extend(...args) {
+        if (args.length === 0) {
+            return undefined;
+        }
+        if (args.length === 1) {
+            copyOwnProperties(base, args[0]);
+            return this;
+        }
+        const target = args[0];
+        for (let i = 1; i < args.length; i += 1) {
+            copyOwnProperties(target, args[i]);
+        }
+        return target;
+    };
+    return base;
+}
+
+/**
+ * Generates a `rows x cols` matrix of uniform random draws using `jStat._random_fn`
+ * read dynamically at call time (`AC-06` / `ADR-006`).
+ */
+function sampleRandMatrix(jStat, rows, cols) {
+    const rng = getActiveRandomFn(jStat);
+    return isNumber(cols) ? rand(rows, cols, rng) : rand(rows, rng);
+}
+/**
+ * Attaches the 15 matrix creation, sequence, and transform statics onto `jStat`.
+ */
+function attachMatrixCreateTransformStatics(jStat) {
+    jStat.create = create;
+    jStat.zeros = zeros;
+    jStat.ones = ones;
+    jStat.identity = identity;
+    jStat.diagonal = diagonal;
+    jStat.arange = arange;
+    jStat.seq = seq;
+    jStat.rand = function rand(rows, cols) {
+        return sampleRandMatrix(jStat, rows, cols);
+    };
+    jStat.transpose = function transpose$1(arr) {
+        return transpose(toPlainNumericData(arr, jStat));
+    };
+    function mapStatic(arr, func, toAlter) {
+        if (toAlter) {
+            const mutable = toPlainNumericData(arr, jStat);
+            return map(mutable, func, true);
+        }
+        return map(toPlainNumericData(arr, jStat), func, false);
+    }
+    jStat.map = mapStatic;
+    function cumreduceStatic(arr, func, toAlter) {
+        if (toAlter) {
+            const mutable = toPlainNumericData(arr, jStat);
+            return cumreduce(mutable, func, true);
+        }
+        return cumreduce(toPlainNumericData(arr, jStat), func, false);
+    }
+    jStat.cumreduce = cumreduceStatic;
+    jStat.alter = function alter$1(arr, func) {
+        return alter(toPlainNumericData(arr, jStat), func);
+    };
+    jStat.copy = function copy$1(arr) {
+        return copy(toPlainNumericData(arr, jStat));
+    };
+    jStat.symmetric = function symmetric$1(arr) {
+        return symmetric(toPlainNumericData(arr, jStat));
+    };
+    jStat.clear = function clear$1(arr) {
+        return clear(toPlainNumericData(arr, jStat));
+    };
+}
+
+/**
+ * Attaches the 11 matrix access, dimension, diagonal, and slicing statics onto `jStat`.
+ */
+function attachMatrixAccessStatics(jStat) {
+    jStat.rows = function rows$1(arr) {
+        return rows(toPlainNumericData(arr, jStat));
+    };
+    jStat.cols = function cols$1(arr) {
+        return cols(toPlainNumericData(arr, jStat));
+    };
+    jStat.dimensions = function dimensions$1(arr) {
+        return dimensions(toPlainNumericData(arr, jStat));
+    };
+    function rowStatic(arr, index) {
+        return row(toPlainNumericData(arr, jStat), index);
+    }
+    jStat.row = rowStatic;
+    jStat.rowa = function rowa$1(arr, i) {
+        return rowa(toPlainNumericData(arr, jStat), i);
+    };
+    jStat.col = function col$1(arr, index) {
+        return col(toPlainNumericData(arr, jStat), index);
+    };
+    jStat.cola = function cola$1(arr, i) {
+        return cola(toPlainNumericData(arr, jStat), i);
+    };
+    jStat.diag = function diag$1(arr) {
+        return diag(toPlainNumericData(arr, jStat));
+    };
+    jStat.antidiag = function antidiag$1(arr) {
+        return antidiag(toPlainNumericData(arr, jStat));
+    };
+    jStat.slice = function slice$1(list, rcSlice) {
+        return slice(toPlainNumericData(list, jStat), rcSlice);
+    };
+    jStat.sliceAssign = function sliceAssign$1(A, rcSlice, B) {
+        return sliceAssign(toPlainNumericData(A, jStat), rcSlice, B);
+    };
+}
+
+function createDeferredInstanceMethod(jStat, op) {
+    function method(cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(op(toPlainNumericData(this, jStat))));
+        }
+        return jStat(op(toPlainNumericData(this, jStat)));
+    }
+    return method;
+}
+function createDeferredScalarMethod(jStat, op) {
+    function method(cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => op(toPlainNumericData(this, jStat)));
+        }
+        return op(toPlainNumericData(this, jStat));
+    }
+    return method;
+}
+function createIndexedInstanceMethod(jStat, op) {
+    function method(index, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(op(toPlainNumericData(this, jStat), index)));
+        }
+        return jStat(op(toPlainNumericData(this, jStat), index));
+    }
+    return method;
+}
+/**
+ * Attaches all 15 matrix prototype methods (10 deferred-capable operations + 5 factory shortcuts)
+ * onto `jStat.prototype` (`jStat.fn`).
+ */
+function attachMatrixPrototype(jStat) {
+    const proto = jStat.prototype;
+    proto.transpose = createDeferredInstanceMethod(jStat, transpose);
+    proto.clear = createDeferredInstanceMethod(jStat, clear);
+    proto.diag = createDeferredInstanceMethod(jStat, diag);
+    proto.antidiag = createDeferredInstanceMethod(jStat, antidiag);
+    proto.symmetric = createDeferredScalarMethod(jStat, symmetric);
+    proto.rows = createDeferredScalarMethod(jStat, rows);
+    proto.cols = createDeferredScalarMethod(jStat, cols);
+    proto.dimensions = createDeferredScalarMethod(jStat, dimensions);
+    proto.row = createIndexedInstanceMethod(jStat, row);
+    proto.col = createIndexedInstanceMethod(jStat, col);
+    function createProto(rows, colsOrFunc, func) {
+        return jStat(create(rows, colsOrFunc, func));
+    }
+    proto.create = createProto;
+    proto.zeros = function zeros$1(rows, cols) {
+        return jStat(zeros(rows, cols));
+    };
+    proto.ones = function ones$1(rows, cols) {
+        return jStat(ones(rows, cols));
+    };
+    proto.rand = function rand(rows, cols) {
+        return jStat(sampleRandMatrix(jStat, rows, cols));
+    };
+    proto.identity = function identity$1(rows, cols) {
+        return jStat(identity(rows, cols));
+    };
+}
+
+const GAMMALN_COF = [
+    76.18009172947146, -86.50532032941678, 24.01409824083091, -1.231739572450155,
+    0.1208650973866179e-2, -5395239384953e-18,
+];
+const LOGGAM_A = [
+    8.333333333333333e-2, -0.002777777777777778, 7.936507936507937e-4, -5952380952380952e-19,
+    8.417508417508418e-4, -0.001917526917526918, 6.41025641025641e-3, -0.02955065359477124,
+    1.796443723688307e-1, -1.3924322169059,
+];
+const GAMMAFN_P = [
+    -1.716185138865495, 24.76565080557592, -379.80425647094563, 629.3311553128184, 866.9662027904133,
+    -31451.272968848367, -36144.413418691176, 66456.14382024054,
+];
+const GAMMAFN_Q = [
+    -30.8402300119739, 315.35062697960416, -1015.1563674902192, -3107.771671572311, 22538.11842098015,
+    4755.846277527881, -134659.9598649693, -115132.2596755535,
+];
+/**
+ * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 6-term Lanczos approximation.
+ */
+function gammaln(x) {
+    let y = x;
+    let tmp = x + 5.5;
+    tmp -= (x + 0.5) * Math.log(tmp);
+    let ser = 1.000000000190015;
+    for (let j = 0; j < 6; j += 1) {
+        y += 1;
+        ser += GAMMALN_COF[j] / y;
+    }
+    return Math.log((2.5066282746310007 * ser) / x) - tmp;
+}
+/**
+ * Evaluates `ln(Gamma(x))` via the SPECFUN Stirling/Bernoulli asymptotic expansion (used by Poisson sampling).
+ */
+function loggam(x) {
+    if (x === 1 || x === 2) {
+        return 0;
+    }
+    let x0 = x;
+    let n = 0;
+    if (x <= 7 && Number.isFinite(x)) {
+        n = Math.floor(7 - x);
+        x0 = x + n;
+    }
+    const x2 = 1 / (x0 * x0);
+    const xp = 2 * Math.PI;
+    let gl0 = LOGGAM_A[9];
+    for (let k = 8; k >= 0; k -= 1) {
+        gl0 *= x2;
+        gl0 += LOGGAM_A[k];
+    }
+    let gl = gl0 / x0 + 0.5 * Math.log(xp) + (x0 - 0.5) * Math.log(x0) - x0;
+    if (x <= 7 && Number.isFinite(x)) {
+        for (let k = n - 1; k >= 0; k -= 1) {
+            gl -= Math.log(x + k);
+        }
+    }
+    return gl;
+}
+/**
+ * Evaluates the gamma function `Gamma(x)` using an 8/8 rational Chebyshev approximation with reflection for `x <= 0`.
+ * Overflows to `Infinity` at and above `171.6243769536076`.
+ */
+function gammafn(x) {
+    if (x > 171.6243769536076) {
+        return Infinity;
+    }
+    let fact;
+    let n = 0;
+    let xden = 0;
+    let xnum = 0;
+    let y = x;
+    if (y <= 0) {
+        const frac = y % 1;
+        if (Number.isNaN(frac) || frac + 3.6e-16 === 0) {
+            return Infinity;
+        }
+        const rem = frac === 0 ? 3.6e-16 : frac;
+        const sign = Math.trunc(y) % 2 === 0 ? 1 : -1;
+        fact = (sign * Math.PI) / Math.sin(Math.PI * rem);
+        y = 1 - y;
+        if (y > 171.6243769536076) {
+            const factSign = fact < 0 ? -1 : 1;
+            return factSign * Math.exp(Math.log(Math.abs(fact)) - gammaln(y));
+        }
+    }
+    const yi = y;
+    let z;
+    if (y < 1) {
+        z = y;
+        y += 1;
+    }
+    else {
+        n = (y | 0) - 1;
+        y -= n;
+        z = y - 1;
+    }
+    for (let i = 0; i < 8; i += 1) {
+        xnum = (xnum + GAMMAFN_P[i]) * z;
+        xden = xden * z + GAMMAFN_Q[i];
+    }
+    let res = xnum / xden + 1;
+    if (yi < y) {
+        res /= yi;
+    }
+    else if (yi > y) {
+        for (let i = 0; i < n; i += 1) {
+            res *= y;
+            y += 1;
+        }
+    }
+    if (fact !== undefined && fact !== 0 && !Number.isNaN(fact)) {
+        if (!Number.isFinite(res)) {
+            const factSign = fact < 0 ? -1 : 1;
+            return factSign * Math.exp(Math.log(Math.abs(fact)) - gammaln(1 - x));
+        }
+        res = fact / res;
+    }
+    return res;
+}
+/**
+ * Evaluates the lower regularized incomplete gamma function `P(a, x)`.
+ * Returns `NaN` for `x < 0 || a <= 0`, and `0` at `x === 0` for finite `a > 0`.
+ */
+function lowRegGamma(a, x) {
+    if (x < 0 || a <= 0) {
+        return NaN;
+    }
+    if (x === 0) {
+        return Number.isFinite(a) ? 0 : NaN;
+    }
+    const aln = gammaln(a);
+    const itmax = -~(Math.log(a >= 1 ? a : 1 / a) * 8.5 + a * 0.4 + 17);
+    if (x < a + 1) {
+        let ap = a;
+        let sum = 1 / a;
+        let del = sum;
+        for (let i = 1; i <= itmax; i += 1) {
+            ap += 1;
+            del *= x / ap;
+            sum += del;
+        }
+        return sum * Math.exp(-x + a * Math.log(x) - aln);
+    }
+    let b = x + 1 - a;
+    let c = 1 / 1e-30;
+    let d = 1 / b;
+    let h = d;
+    for (let i = 1; i <= itmax; i += 1) {
+        const an = -i * (i - a);
+        b += 2;
+        d = an * d + b;
+        c = b + an / c;
+        d = 1 / d;
+        h *= d * c;
+    }
+    return 1 - h * Math.exp(-x + a * Math.log(x) - aln);
+}
+/**
+ * Evaluates the unregularized lower incomplete gamma function `gamma(a, x) = P(a, x) * Gamma(a)`.
+ * Evaluates the unregularized series or log-domain form directly when `Gamma(a)` overflows.
+ */
+function gammap(a, x) {
+    if (x < 0 || a <= 0) {
+        return NaN;
+    }
+    if (x === 0) {
+        return Number.isFinite(a) ? 0 : NaN;
+    }
+    const gammaA = gammafn(a);
+    if (Number.isFinite(gammaA)) {
+        return lowRegGamma(a, x) * gammaA;
+    }
+    if (!Number.isFinite(a)) {
+        return NaN;
+    }
+    if (x < a + 1) {
+        const itmax = -~(Math.log(a >= 1 ? a : 1 / a) * 8.5 + a * 0.4 + 17);
+        let ap = a;
+        let sum = 1 / a;
+        let del = sum;
+        for (let i = 1; i <= itmax; i += 1) {
+            ap += 1;
+            del *= x / ap;
+            sum += del;
+            if (del <= sum * 1e-16) {
+                break;
+            }
+        }
+        return Math.exp(Math.log(sum) + a * Math.log(x) - x);
+    }
+    return Math.exp(Math.log(lowRegGamma(a, x)) + gammaln(a));
+}
+/**
+ * Evaluates the inverse of the lower regularized incomplete gamma function `P(a, x) = p`
+ * via initial asymptotic estimate followed by up to 12 Halley iterations.
+ */
+function gammapinv(p, a) {
+    if (p >= 1) {
+        return Math.max(100, a + 100 * Math.sqrt(a));
+    }
+    if (p <= 0) {
+        return 0;
+    }
+    const a1 = a - 1;
+    const eps = 1e-8;
+    const gln = gammaln(a);
+    let lna1 = 0;
+    let afac = 0;
+    let x;
+    if (a > 1) {
+        lna1 = Math.log(a1);
+        afac = Math.exp(a1 * (lna1 - 1) - gln);
+        const pp = p < 0.5 ? p : 1 - p;
+        const t = Math.sqrt(-2 * Math.log(pp));
+        x = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
+        if (p < 0.5) {
+            x = -x;
+        }
+        x = Math.max(1e-3, a * Math.pow(1 - 1 / (9 * a) - x / (3 * Math.sqrt(a)), 3));
+    }
+    else {
+        const t = 1 - a * (0.253 + a * 0.12);
+        if (p < t) {
+            x = Math.pow(p / t, 1 / a);
+        }
+        else {
+            x = 1 - Math.log(1 - (p - t) / (1 - t));
+        }
+    }
+    for (let j = 0; j < 12; j += 1) {
+        if (x <= 0) {
+            return 0;
+        }
+        const err = lowRegGamma(a, x) - p;
+        const t = a > 1
+            ? afac * Math.exp(-(x - a1) + a1 * (Math.log(x) - lna1))
+            : Math.exp(-x + a1 * Math.log(x) - gln);
+        const u = err / t;
+        const step = u / (1 - 0.5 * Math.min(1, u * ((a - 1) / x - 1)));
+        x -= step;
+        if (x <= 0) {
+            x = 0.5 * (x + step);
+        }
+        if (Math.abs(step) < eps * x) {
+            break;
+        }
+    }
+    return x;
+}
+
+/**
+ * Evaluates the natural logarithm of the factorial `ln(n!)`. Returns `NaN` for `n < 0`.
+ */
+function factorialln(n) {
+    return n < 0 ? NaN : gammaln(n + 1);
+}
+/**
+ * Evaluates the factorial `n! = Gamma(n + 1)`. Returns `NaN` for `n < 0`.
+ */
+function factorial(n) {
+    return n < 0 ? NaN : gammafn(n + 1);
+}
+/**
+ * Evaluates the natural logarithm of the binomial coefficient `ln(C(n, m))`.
+ */
+function combinationln(n, m) {
+    return factorialln(n) - factorialln(m) - factorialln(n - m);
+}
+/**
+ * Evaluates the binomial coefficient `C(n, m)`. Uses the logarithmic branch when `n > 170 || m > 170`.
+ */
+function combination(n, m) {
+    return n > 170 || m > 170
+        ? Math.exp(combinationln(n, m))
+        : factorial(n) / factorial(m) / factorial(n - m);
+}
+/**
+ * Evaluates the permutation count `P(n, m) = n! / (n - m)!`.
+ * Avoids numerator overflow when `n > 170` via direct product (finite integer counts) or log-domain.
+ */
+function permutation(n, m) {
+    if (n < 0 || n - m < 0) {
+        return NaN;
+    }
+    if (n > 170) {
+        if (m === 0) {
+            return 1;
+        }
+        if (Number.isInteger(n) && Number.isInteger(m) && m > 0) {
+            let prod = 1;
+            for (let k = 0; k < m; k += 1) {
+                prod *= n - k;
+                if (!Number.isFinite(prod)) {
+                    return prod;
+                }
+            }
+            return prod;
+        }
+        return Math.exp(factorialln(n) - factorialln(n - m));
+    }
+    return factorial(n) / factorial(n - m);
+}
+
+const ERF_COF = [
+    -1.3026537197817094, 6.419697923564902e-1, 1.9476473204185836e-2, -0.00956151478680863,
+    -946595344482036e-18, 3.66839497852761e-4, 4.2523324806907e-5, -20278578112534e-18,
+    -1624290004647e-18, 1.30365583558e-6, 1.5626441722e-8, -8.5238095915e-8, 6.529054439e-9,
+    5.059343495e-9, -991364156e-18, -227365122e-18, 9.6467911e-11, 2.394038e-12, -6886027e-18,
+    8.94487e-13, 3.13092e-13, -112708e-18, 3.81e-16, 7.106e-15, -1523e-18, -94e-18, 1.21e-16,
+    -28e-18,
+];
+/**
+ * Evaluates the Gauss error function `erf(x)` via a 28-term Chebyshev rational approximation.
+ */
+function erf(x) {
+    let isneg = false;
+    let absX = x;
+    if (absX < 0) {
+        absX = -absX;
+        isneg = true;
+    }
+    const t = 2 / (2 + absX);
+    const ty = 4 * t - 2;
+    let d = 0;
+    let dd = 0;
+    for (let j = ERF_COF.length - 1; j > 0; j -= 1) {
+        const tmp = d;
+        d = ty * d - dd + ERF_COF[j];
+        dd = tmp;
+    }
+    const res = t * Math.exp(-absX * absX + 0.5 * (ERF_COF[0] + ty * d) - dd);
+    return isneg ? res - 1 : 1 - res;
+}
+/**
+ * Evaluates the complementary error function `erfc(x) = 1 - erf(x)`.
+ */
+function erfc(x) {
+    return 1 - erf(x);
+}
+/**
+ * Evaluates the inverse complementary error function `erfc(x) = p`.
+ * Clamps `p <= 0` to `100` and `p >= 2` to `-100`.
+ */
+function erfcinv(p) {
+    if (p >= 2) {
+        return -100;
+    }
+    if (p <= 0) {
+        return 100;
+    }
+    const pp = p < 1 ? p : 2 - p;
+    const t = Math.sqrt(-2 * Math.log(pp / 2));
+    let x = -0.70711 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
+    for (let j = 0; j < 2; j += 1) {
+        const err = erfc(x) - pp;
+        x += err / (1.1283791670955126 * Math.exp(-x * x) - x * err);
+    }
+    return p < 1 ? x : -x;
+}
+
+function klTerm(w) {
+    if (Math.abs(w) < 1e-4) {
+        return w * w * (0.5 - w * (1 / 3 - w * (0.25 - w * (0.2 - w / 6))));
+    }
+    return w - Math.log1p(w);
+}
+function ibetaAsymptotic(x, a, b) {
+    const ab = a + b;
+    const diff = ab * x - a;
+    if (diff === 0 && a === b) {
+        return 0.5;
+    }
+    const u = diff / a;
+    const v = -diff / b;
+    const d = a * klTerm(u) + b * klTerm(v);
+    const zeta = (diff < 0 ? -1 : 1) * Math.sqrt(2 * d);
+    const effN = (a * b) / ab;
+    let corr;
+    if (Math.abs(zeta) < 1e-4) {
+        const r = a / ab;
+        const s = b / ab;
+        const c1 = (a - b) / (3 * Math.sqrt(a * b * ab));
+        const c2 = (1 - r * s) / (12 * effN);
+        corr = c1 + c2 * zeta;
+    }
+    else {
+        corr = Math.sqrt(effN) / diff - 1 / zeta;
+    }
+    const approx = 0.5 * erfc(-zeta / Math.SQRT2) - (Math.exp(-d) / Math.sqrt(2 * Math.PI)) * corr;
+    if (approx <= 0) {
+        return 0;
+    }
+    if (approx >= 1) {
+        return 1;
+    }
+    return approx;
+}
+function betacfWithStatus(x, a, b) {
+    const fpmin = 1e-30;
+    const qab = a + b;
+    const qap = a + 1;
+    const qam = a - 1;
+    let c = 1;
+    let d = 1 - (qab * x) / qap;
+    if (Math.abs(d) < fpmin) {
+        d = fpmin;
+    }
+    d = 1 / d;
+    let h = d;
+    const isLargeShape = a >= 5000 && b >= 5000;
+    const maxIter = isLargeShape ? 500 : 1000;
+    for (let m = 1; m <= maxIter; m += 1) {
+        const m2 = 2 * m;
+        let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+        d = 1 + aa * d;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
+        }
+        c = 1 + aa / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        h *= d * c;
+        aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+        d = 1 + aa * d;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
+        }
+        c = 1 + aa / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        const tol = isLargeShape || m > 100 ? 1e-12 : 3e-7;
+        if (Math.abs(del - 1) < tol) {
+            return { value: h, converged: true };
+        }
+    }
+    return { value: h, converged: false };
+}
+/**
+ * Evaluates the natural logarithm of the beta function `ln(B(x, y))`.
+ */
+function betaln(x, y) {
+    return gammaln(x) + gammaln(y) - gammaln(x + y);
+}
+/**
+ * Evaluates the Euler beta function `B(x, y)`.
+ * Returns `undefined` when `x <= 0 || y <= 0`, and uses the logarithmic branch when `x + y > 170`.
+ */
+function betafn(x, y) {
+    if (x <= 0 || y <= 0) {
+        return undefined;
+    }
+    return x + y > 170 ? Math.exp(betaln(x, y)) : (gammafn(x) * gammafn(y)) / gammafn(x + y);
+}
+/**
+ * Evaluates the continued fraction for the incomplete beta function via modified Lentz's method.
+ */
+function betacf(x, a, b) {
+    return betacfWithStatus(x, a, b).value;
+}
+/**
+ * Evaluates the regularized incomplete beta function `I_x(a, b)`.
+ * Returns `false` when `x < 0 || x > 1`, `0` at `0`, `1` at `1`, and uses the symmetry transform
+ * above `(a + 1) / (a + b + 2)`, falling back to Temme's uniform asymptotic expansion when the
+ * continued fraction exhausts its iteration limit on very large shapes.
+ */
+function ibeta(x, a, b) {
+    if (x < 0 || x > 1) {
+        return false;
+    }
+    const bt = x === 0 || x === 1
+        ? 0
+        : Math.exp(gammaln(a + b) - gammaln(a) - gammaln(b) + a * Math.log(x) + b * Math.log(1 - x));
+    if (x < (a + 1) / (a + b + 2)) {
+        const cf = betacfWithStatus(x, a, b);
+        if (!cf.converged && x > 0 && x < 1 && a > 0 && b > 0) {
+            return ibetaAsymptotic(x, a, b);
+        }
+        return (bt * cf.value) / a;
+    }
+    const cf = betacfWithStatus(1 - x, b, a);
+    if (!cf.converged && x > 0 && x < 1 && a > 0 && b > 0) {
+        return ibetaAsymptotic(x, a, b);
+    }
+    return 1 - (bt * cf.value) / b;
+}
+/**
+ * Evaluates the inverse of the regularized incomplete beta function `I_x(a, b) = p`.
+ * Clamps `p <= 0` to `0` and `p >= 1` to `1`.
+ */
+function ibetainv(p, a, b) {
+    if (p <= 0) {
+        return 0;
+    }
+    if (p >= 1) {
+        return 1;
+    }
+    const eps = 1e-8;
+    const a1 = a - 1;
+    const b1 = b - 1;
+    let x;
+    if (a >= 1 && b >= 1) {
+        const pp = p < 0.5 ? p : 1 - p;
+        const t = Math.sqrt(-2 * Math.log(pp));
+        let approx = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
+        if (p < 0.5) {
+            approx = -approx;
+        }
+        const al = (approx * approx - 3) / 6;
+        const h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
+        const w = (approx * Math.sqrt(al + h)) / h -
+            (1 / (2 * b - 1) - 1 / (2 * a - 1)) * (al + 5 / 6 - 2 / (3 * h));
+        x = a / (a + b * Math.exp(2 * w));
+    }
+    else {
+        const lna = Math.log(a / (a + b));
+        const lnb = Math.log(b / (a + b));
+        const t = Math.exp(a * lna) / a;
+        const u = Math.exp(b * lnb) / b;
+        const w = t + u;
+        if (p < t / w) {
+            x = Math.pow(a * w * p, 1 / a);
+        }
+        else {
+            x = 1 - Math.pow(b * w * (1 - p), 1 / b);
+        }
+    }
+    const afac = -gammaln(a) - gammaln(b) + gammaln(a + b);
+    for (let j = 0; j < 10; j += 1) {
+        if (x === 0 || x === 1) {
+            return x;
+        }
+        const cdf = ibeta(x, a, b);
+        const err = (cdf === false ? 0 : cdf) - p;
+        const t = Math.exp(a1 * Math.log(x) + b1 * Math.log(1 - x) + afac);
+        const u = err / t;
+        const step = u / (1 - 0.5 * Math.min(1, u * (a1 / x - b1 / (1 - x))));
+        x -= step;
+        if (x <= 0) {
+            x = 0.5 * (x + step);
+        }
+        if (x >= 1) {
+            x = 0.5 * (x + step + 1);
+        }
+        if (Math.abs(step) < eps * x && j > 0) {
+            break;
+        }
+    }
+    return x;
+}
+
+function isRng(value) {
+    return typeof value === 'function';
+}
+function randnScalar(rng) {
+    let u;
+    let v;
+    let x;
+    let y;
+    let q;
+    do {
+        u = invokeRng(rng);
+        v = 1.7156 * (invokeRng(rng) - 0.5);
+        x = u - 0.449871;
+        y = Math.abs(v) + 0.386595;
+        q = x * x + y * (0.196 * y - 0.25472 * x);
+    } while (q > 0.27597 && (q > 0.27846 || v * v > -4 * Math.log(u) * u * u));
+    return v / u;
+}
+function randgScalar(shape, rng) {
+    const oalph = shape;
+    const alpha = shape < 1 ? shape + 1 : shape;
+    const a1 = alpha - 1 / 3;
+    const a2 = 1 / Math.sqrt(9 * a1);
+    let u;
+    let v;
+    let x;
+    do {
+        do {
+            x = randnScalar(rng);
+            v = 1 + a2 * x;
+        } while (v <= 0);
+        v = v * v * v;
+        u = invokeRng(rng);
+    } while (u > 1 - 0.331 * Math.pow(x, 4) &&
+        Math.log(u) > 0.5 * x * x + a1 * (1 - v + Math.log(v)));
+    if (alpha === oalph) {
+        return a1 * v;
+    }
+    do {
+        u = invokeRng(rng);
+    } while (u === 0);
+    return Math.pow(u, 1 / oalph) * a1 * v;
+}
+function dispatchRandn(nOrRng, mOrRng, rng) {
+    if (isRng(nOrRng)) {
+        return randnScalar(nOrRng);
+    }
+    if (isRng(mOrRng)) {
+        if (typeof nOrRng !== 'number') {
+            throw new RangeError('Invalid array length');
+        }
+        const sampler = mOrRng;
+        return create(nOrRng, nOrRng, () => randnScalar(sampler));
+    }
+    if (isRng(rng)) {
+        if (typeof nOrRng !== 'number') {
+            throw new RangeError('Invalid array length');
+        }
+        const sampler = rng;
+        const cols = mOrRng === undefined ? nOrRng : mOrRng;
+        return create(nOrRng, cols, () => randnScalar(sampler));
+    }
+    throw new TypeError('rng must be a function');
+}
+function dispatchRandg(shapeOrRng, nOrRng, mOrRng, rng) {
+    if (isRng(shapeOrRng)) {
+        return randgScalar(1, shapeOrRng);
+    }
+    const effectiveShape = shapeOrRng || 1;
+    if (isRng(nOrRng)) {
+        return randgScalar(effectiveShape, nOrRng);
+    }
+    if (isRng(mOrRng)) {
+        if (typeof nOrRng !== 'number') {
+            throw new RangeError('Invalid array length');
+        }
+        const sampler = mOrRng;
+        return create(nOrRng, nOrRng, () => randgScalar(effectiveShape, sampler));
+    }
+    if (isRng(rng)) {
+        if (typeof nOrRng !== 'number') {
+            throw new RangeError('Invalid array length');
+        }
+        const sampler = rng;
+        const cols = mOrRng === undefined ? nOrRng : mOrRng;
+        return create(nOrRng, cols, () => randgScalar(effectiveShape, sampler));
+    }
+    throw new TypeError('rng must be a function');
+}
+/**
+ * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
+ * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
+ */
+function randn(...args) {
+    const values = args;
+    return dispatchRandn(values[0], values[1], values[2]);
+}
+/**
+ * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
+ * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
+ * Falsy or `undefined` `shape` defaults to `1`.
+ */
+function randg(...args) {
+    const values = args;
+    return dispatchRandg(values[0], values[1], values[2], values[3]);
+}
+
+function createSpecialMapper(jStat, fn) {
+    return function mapSpecial() {
+        return jStat(map(toPlainNumericData(this, jStat), (value) => fn(value), false));
+    };
+}
+/**
+ * Attaches all 21 special function statics (including dynamic-RNG `randn` and `randg`)
+ * and all 5 special function prototype wrappers onto `jStat` and `jStat.prototype`.
+ */
+function attachSpecialMethods(jStat) {
+    jStat.gammaln = gammaln;
+    jStat.loggam = loggam;
+    jStat.gammafn = gammafn;
+    jStat.gammap = gammap;
+    jStat.lowRegGamma = lowRegGamma;
+    jStat.gammapinv = gammapinv;
+    jStat.factorial = factorial;
+    jStat.factorialln = factorialln;
+    jStat.combination = combination;
+    jStat.combinationln = combinationln;
+    jStat.permutation = permutation;
+    jStat.betafn = betafn;
+    jStat.betaln = betaln;
+    jStat.betacf = betacf;
+    jStat.ibeta = ibeta;
+    jStat.ibetainv = ibetainv;
+    jStat.erf = erf;
+    jStat.erfc = erfc;
+    jStat.erfcinv = erfcinv;
+    function randnStatic(n, m) {
+        const rng = getActiveRandomFn(jStat);
+        if (n === undefined) {
+            return randn(rng);
+        }
+        if (m === undefined) {
+            return randn(n, rng);
+        }
+        return randn(n, m, rng);
+    }
+    jStat.randn = randnStatic;
+    function randgStatic(shape, n, m) {
+        const rng = getActiveRandomFn(jStat);
+        if (n === undefined) {
+            return randg(shape, rng);
+        }
+        if (m === undefined) {
+            return randg(shape, n, rng);
+        }
+        return randg(shape, n, m, rng);
+    }
+    jStat.randg = randgStatic;
+    const proto = jStat.prototype;
+    proto.gammaln = createSpecialMapper(jStat, gammaln);
+    proto.gammafn = createSpecialMapper(jStat, gammafn);
+    proto.factorial = createSpecialMapper(jStat, factorial);
+    proto.factorialln = createSpecialMapper(jStat, factorialln);
+    proto.randn = function randnProto(n, m) {
+        return jStat(n === undefined ? randnStatic() : randnStatic(n, m));
+    };
+}
+
+/**
+ * Attaches all 26 matrix/sequence statics, 15 matrix prototype methods, 21 special function
+ * statics, and 5 special function prototype methods onto a `JStatBuilderTarget`.
+ */
+function attachMatrixMethods(jStat) {
+    attachMatrixCreateTransformStatics(jStat);
+    attachMatrixAccessStatics(jStat);
+    attachMatrixPrototype(jStat);
+    attachSpecialMethods(jStat);
+}
+
+/**
+ * Returns the sum of all elements in a numeric vector (`[] -> 0`).
+ */
+function sum(arr) {
+    let total = 0;
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+        total += arr[i];
+    }
+    return total;
+}
+/**
+ * Returns the sum of squared elements in a numeric vector (`[] -> 0`).
+ */
+function sumsqrd(arr) {
+    let total = 0;
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+        const val = arr[i];
+        total += val * val;
+    }
+    return total;
+}
+/**
+ * Returns the sum of squared deviations from the arithmetic mean (`[] -> 0`).
+ */
+function sumsqerr(arr) {
+    const avg = mean(arr);
+    let total = 0;
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+        const tmp = arr[i] - avg;
+        total += tmp * tmp;
+    }
+    return total;
+}
+/**
+ * Returns the sum of a row vector (`[] -> 0`), matching 1.x `jStat.sumrow`.
+ */
+function sumrow(arr) {
+    return sum(arr);
+}
+/**
+ * Returns the product of all elements in a numeric vector (`[] -> 1`).
+ */
+function product(arr) {
+    let prod = 1;
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+        prod *= arr[i];
+    }
+    return prod;
+}
+/**
+ * Returns the minimum element in a numeric vector, or `undefined` for an empty array.
+ */
+function min(arr) {
+    if (arr.length === 0) {
+        return undefined;
+    }
+    let low = arr[0];
+    for (let i = 1; i < arr.length; i += 1) {
+        if (arr[i] < low) {
+            low = arr[i];
+        }
+    }
+    return low;
+}
+/**
+ * Returns the maximum element in a numeric vector, or `undefined` for an empty array.
+ */
+function max(arr) {
+    if (arr.length === 0) {
+        return undefined;
+    }
+    let high = arr[0];
+    for (let i = 1; i < arr.length; i += 1) {
+        if (arr[i] > high) {
+            high = arr[i];
+        }
+    }
+    return high;
+}
+/**
+ * Returns the arithmetic mean of a numeric vector (`[] -> NaN`).
+ */
+function mean(arr) {
+    return sum(arr) / arr.length;
+}
+/**
+ * Returns the mean squared deviation from the arithmetic mean (`[] -> NaN`).
+ */
+function meansqerr(arr) {
+    return sumsqerr(arr) / arr.length;
+}
+/**
+ * Returns the geometric mean computed in log space (`Math.exp(mean(logs))`) using
+ * compensated summation and log-extrema clamping to avoid intermediate overflow,
+ * underflow, and summation drift (REQ-020).
+ */
+function geomean(arr) {
+    const logs = arr.map((x) => Math.log(x));
+    const len = logs.length;
+    if (len === 0) {
+        return NaN;
+    }
+    let total = 0;
+    let compensation = 0;
+    let minLog = Infinity;
+    let maxLog = -Infinity;
+    let hasNegInf = false;
+    let hasPosInf = false;
+    for (let i = len - 1; i >= 0; i -= 1) {
+        const val = logs[i];
+        if (val !== val) {
+            return NaN;
+        }
+        if (val === -Infinity) {
+            hasNegInf = true;
+            continue;
+        }
+        if (val === Infinity) {
+            hasPosInf = true;
+            continue;
+        }
+        if (val < minLog) {
+            minLog = val;
+        }
+        if (val > maxLog) {
+            maxLog = val;
+        }
+        const next = total + val;
+        if (Math.abs(total) >= Math.abs(val)) {
+            compensation += total - next + val;
+        }
+        else {
+            compensation += val - next + total;
+        }
+        total = next;
+    }
+    if (hasNegInf && hasPosInf) {
+        return NaN;
+    }
+    if (hasNegInf) {
+        return 0;
+    }
+    if (hasPosInf) {
+        return Infinity;
+    }
+    let avgLog = (total + compensation) / len;
+    if (avgLog < minLog) {
+        avgLog = minLog;
+    }
+    else if (avgLog > maxLog) {
+        avgLog = maxLog;
+    }
+    return Math.exp(avgLog);
+}
+/**
+ * Returns the cumulative sum of a numeric vector without mutating the input.
+ */
+function cumsum(arr) {
+    return cumreduce(arr, (a, b) => a + b);
+}
+/**
+ * Returns the cumulative product of a numeric vector without mutating the input.
+ */
+function cumprod(arr) {
+    return cumreduce(arr, (a, b) => a * b);
+}
+/**
+ * Returns the successive differences `[arr[1] - arr[0], ...]` (`[]` for length `<= 1`).
+ */
+function diff(arr) {
+    const diffs = [];
+    for (let i = 1; i < arr.length; i += 1) {
+        diffs.push(arr[i] - arr[i - 1]);
+    }
+    return diffs;
+}
+
+/**
+ * Returns the range `max(arr) - min(arr)` of a numeric vector (`[] -> NaN`).
+ */
+function range(arr) {
+    const high = max(arr);
+    const low = min(arr);
+    if (high === undefined || low === undefined) {
+        return NaN;
+    }
+    return high - low;
+}
+/**
+ * Returns the population variance by default, or the sample variance (Bessel's correction)
+ * when `flag` is truthy.
+ */
+function variance(arr, flag) {
+    return sumsqerr(arr) / (arr.length - (flag ? 1 : 0));
+}
+/**
+ * Returns the pooled sample variance across an array of sample vectors.
+ */
+function pooledvariance(arr) {
+    let totalSumSqErr = 0;
+    let totalCount = 0;
+    for (let i = 0; i < arr.length; i += 1) {
+        const samples = arr[i];
+        totalSumSqErr += sumsqerr(samples);
+        totalCount += samples.length;
+    }
+    return totalSumSqErr / (totalCount - arr.length);
+}
+/**
+ * Returns the vector of deviations `arr[i] - mean(arr)` without mutating the input.
+ */
+function deviation(arr) {
+    const avg = mean(arr);
+    const dev = [];
+    for (let i = 0; i < arr.length; i += 1) {
+        dev.push(arr[i] - avg);
+    }
+    return dev;
+}
+/**
+ * Returns the population standard deviation by default, or the sample standard deviation
+ * when `flag` is truthy.
+ */
+function stdev(arr, flag) {
+    return Math.sqrt(variance(arr, flag));
+}
+/**
+ * Returns the pooled sample standard deviation across an array of sample vectors.
+ */
+function pooledstdev(arr) {
+    return Math.sqrt(pooledvariance(arr));
+}
+/**
+ * Returns the mean absolute deviation from the arithmetic mean (`[] -> NaN`).
+ */
+function meandev(arr) {
+    const avg = mean(arr);
+    let absSum = 0;
+    for (let i = 0; i < arr.length; i += 1) {
+        absSum += Math.abs(arr[i] - avg);
+    }
+    return absSum / arr.length;
+}
+/**
+ * Returns the coefficient of variation `stdev(arr) / mean(arr)` using population `stdev`.
+ */
+function coeffvar(arr) {
+    return stdev(arr) / mean(arr);
+}
+/**
+ * Returns the `n`-th standardized central moment using population `stdev(arr)`.
+ */
+function stanMoment(arr, n) {
+    const mu = mean(arr);
+    const sigma = stdev(arr);
+    const len = arr.length;
+    let momentSum = 0;
+    for (let i = 0; i < len; i += 1) {
+        momentSum += Math.pow((arr[i] - mu) / sigma, n);
+    }
+    return momentSum / len;
+}
+/**
+ * Returns Pearson's moment coefficient of skewness (`stanMoment(arr, 3)`).
+ */
+function skewness(arr) {
+    return stanMoment(arr, 3);
+}
+/**
+ * Returns Pearson's excess kurtosis (`stanMoment(arr, 4) - 3`).
+ */
+function kurtosis(arr) {
+    return stanMoment(arr, 4) - 3;
+}
+
+function ascNum(a, b) {
+    return a - b;
+}
+function sortNumbers(arr) {
+    const sorted = arr.slice();
+    sorted.sort(ascNum);
+    return sorted;
+}
+function clip(arg, low, high) {
+    return Math.max(low, Math.min(arg, high));
+}
+function compareRankValues(a, b) {
+    if (typeof a === 'number' && typeof b === 'number') {
+        return a - b;
+    }
+    if (typeof a === 'string' && typeof b === 'string') {
+        return a < b ? -1 : a > b ? 1 : 0;
+    }
+    return typeof a === 'number' ? -1 : 1;
+}
+/**
+ * Returns the median of a numeric vector without mutating the input (`[] -> NaN`).
+ */
+function median(arr) {
+    const arrlen = arr.length;
+    if (arrlen === 0) {
+        return NaN;
+    }
+    const sorted = sortNumbers(arr);
+    const mid = Math.floor(arrlen / 2);
+    return arrlen % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+/**
+ * Returns the median absolute deviation from `median(arr)` (`[] -> NaN`).
+ */
+function meddev(arr) {
+    const med = median(arr);
+    const absDevs = [];
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+        absDevs.push(Math.abs(arr[i] - med));
+    }
+    return median(absDevs);
+}
+/**
+ * Returns the modal value of a numeric vector, a sorted array of tied modes, or `undefined`
+ * for an empty array without mutating the input.
+ */
+function mode(arr) {
+    const arrLen = arr.length;
+    if (arrLen === 0) {
+        return undefined;
+    }
+    const sorted = sortNumbers(arr);
+    const modeArr = [];
+    let count = 1;
+    let maxCount = 0;
+    for (let i = 0; i < arrLen; i += 1) {
+        if (i + 1 < arrLen && sorted[i] === sorted[i + 1]) {
+            count += 1;
+        }
+        else {
+            if (count > maxCount) {
+                modeArr.splice(0, modeArr.length, sorted[i]);
+                maxCount = count;
+            }
+            else if (count === maxCount) {
+                modeArr.push(sorted[i]);
+            }
+            count = 1;
+        }
+    }
+    return modeArr.length === 1 ? modeArr[0] : modeArr;
+}
+/**
+ * Returns unique values in first-seen order using `Set<T>` so distinct types and
+ * `Object.prototype` property names never collide (REQ-026).
+ */
+function unique(arr) {
+    const seen = new Set();
+    const result = [];
+    for (let i = 0; i < arr.length; i += 1) {
+        const value = arr[i];
+        if (!seen.has(value)) {
+            seen.add(value);
+            result.push(value);
+        }
+    }
+    return result;
+}
+/**
+ * Returns 1-based average ranks using `Map<T, number>` so `Object.prototype` keys work cleanly
+ * while numeric inputs sort numerically via `(a, b) => a - b` (REQ-026).
+ */
+function rank(arr) {
+    const len = arr.length;
+    const distinctValues = [];
+    const valueCounts = new Map();
+    for (let i = 0; i < len; i += 1) {
+        const value = arr[i];
+        const existing = valueCounts.get(value);
+        if (existing !== undefined) {
+            valueCounts.set(value, existing + 1);
+        }
+        else {
+            valueCounts.set(value, 1);
+            distinctValues.push(value);
+        }
+    }
+    distinctValues.sort(compareRankValues);
+    const valueRanks = new Map();
+    let currentRank = 1;
+    for (let i = 0; i < distinctValues.length; i += 1) {
+        const value = distinctValues[i];
+        const count = valueCounts.get(value) ?? 0;
+        const first = currentRank;
+        const last = currentRank + count - 1;
+        valueRanks.set(value, (first + last) / 2);
+        currentRank += count;
+    }
+    const ranks = [];
+    for (let i = 0; i < len; i += 1) {
+        ranks.push(valueRanks.get(arr[i]) ?? NaN);
+    }
+    return ranks;
+}
+/**
+ * Returns `[Q1, Q2, Q3]` quartiles matching 1.x indexing without mutating the input.
+ * Positions whose 1.x index is negative (`arr.length < 2`) return `undefined`.
+ */
+function quartiles(arr) {
+    const arrlen = arr.length;
+    if (arrlen === 0) {
+        return [undefined, undefined, undefined];
+    }
+    const sorted = sortNumbers(arr);
+    const q1Idx = Math.round(arrlen / 4) - 1;
+    const q2Idx = Math.round(arrlen / 2) - 1;
+    const q3Idx = Math.round((arrlen * 3) / 4) - 1;
+    return [q1Idx >= 0 ? sorted[q1Idx] : undefined, sorted[q2Idx], sorted[q3Idx]];
+}
+/**
+ * Computes SciPy-compatible quantiles with default `alphap = 3 / 8` and `betap = 3 / 8`.
+ * Returns `[]` for an empty `quantilesArray` without mutating inputs (REQ-024).
+ */
+function quantiles(arr, quantilesArray, alphap = 3 / 8, betap = 3 / 8) {
+    const sorted = sortNumbers(arr);
+    const quantileVals = [];
+    const n = arr.length;
+    for (let i = 0; i < quantilesArray.length; i += 1) {
+        const p = quantilesArray[i];
+        const m = alphap + p * (1 - alphap - betap);
+        const aleph = n * p + m;
+        const k = Math.floor(clip(aleph, 1, n - 1));
+        const gamma = clip(aleph - k, 0, 1);
+        quantileVals.push((1 - gamma) * sorted[k - 1] + gamma * sorted[k]);
+    }
+    return quantileVals;
+}
+/**
+ * Returns the `k`-th percentile (`k` in `[0, 1]`) with optional exclusive endpoint ranking.
+ * Clamps out-of-range ranks to array min/max and interpolates all interior intervals including
+ * the top interval `(n - 1, n)` without mutating the input (REQ-025 / ADR-004 / ADR-005).
+ */
+function percentile(arr, k, exclusive = false) {
+    const n = arr.length;
+    if (n === 0) {
+        return undefined;
+    }
+    const sorted = sortNumbers(arr);
+    const realIndex = k * (n + (exclusive ? 1 : -1)) + (exclusive ? 0 : 1);
+    if (Number.isNaN(realIndex)) {
+        return NaN;
+    }
+    if (realIndex <= 1) {
+        return sorted[0];
+    }
+    if (realIndex >= n) {
+        return sorted[n - 1];
+    }
+    const index = Math.floor(realIndex);
+    const frac = realIndex - index;
+    if (frac === 0) {
+        return sorted[index - 1];
+    }
+    return sorted[index - 1] + frac * (sorted[index] - sorted[index - 1]);
+}
+/**
+ * Returns the fraction of elements in `arr` strictly less than (`'strict'`) or less than or
+ * equal to (`'weak'`, default) `score` (`[] -> NaN`).
+ */
+function percentileOfScore(arr, score, kind = 'weak') {
+    const len = arr.length;
+    const strict = kind === 'strict';
+    let counter = 0;
+    for (let i = 0; i < len; i += 1) {
+        const value = arr[i];
+        if ((strict && value < score) || (!strict && value <= score)) {
+            counter += 1;
+        }
+    }
+    return counter / len;
+}
+/**
+ * Returns equal-width histogram bin counts across `[min(arr), max(arr)]` with default `binCnt = 4`.
+ */
+function histogram(arr, binCnt) {
+    const count = binCnt || 4;
+    const len = arr.length;
+    const first = min(arr);
+    const last = max(arr);
+    const binCounts = new Map();
+    if (first !== undefined && last !== undefined) {
+        const binWidth = (last - first) / count;
+        for (let i = 0; i < len; i += 1) {
+            const binIdx = Math.min(Math.floor((arr[i] - first) / binWidth), count - 1);
+            if (binIdx >= 0 && binIdx < count) {
+                binCounts.set(binIdx, (binCounts.get(binIdx) ?? 0) + 1);
+            }
+        }
+    }
+    const bins = [];
+    for (let i = 0; i < count; i += 1) {
+        bins.push(binCounts.get(i) ?? 0);
+    }
+    return bins;
+}
+
+/**
+ * Returns the sample covariance `sum((arr1[i] - mean(arr1)) * (arr2[i] - mean(arr2))) / (n - 1)`.
+ */
+function covariance(arr1, arr2) {
+    const len = arr1.length;
+    if (len !== arr2.length) {
+        return NaN;
+    }
+    const u = mean(arr1);
+    const v = mean(arr2);
+    let total = 0;
+    for (let i = len - 1; i >= 0; i -= 1) {
+        total += (arr1[i] - u) * (arr2[i] - v);
+    }
+    return total / (len - 1);
+}
+/**
+ * Returns Pearson's correlation coefficient between two numeric vectors using sample `stdev`.
+ */
+function corrcoeff(arr1, arr2) {
+    return covariance(arr1, arr2) / stdev(arr1, true) / stdev(arr2, true);
+}
+/**
+ * Returns Spearman's rank correlation coefficient (`corrcoeff(rank(arr1), rank(arr2))`).
+ */
+function spearmancoeff(arr1, arr2) {
+    return corrcoeff(rank(arr1), rank(arr2));
+}
+
+/**
+ * Extracts the primary row vector of a 1D or single-row `JStatInstance`,
+ * safely returning `[]` for zero-length instances (e.g., after `splice(0, 1)`).
+ */
+function getPrimaryVector(inst) {
+    return inst.length > 0 && Array.isArray(inst[0]) ? inst[0] : [];
+}
+/**
+ * Transposes a multi-row `JStatInstance` into column vectors via `src/core/matrix.ts`
+ * without relying on instance transpose wrappers, preserving a single-column `N x 1` matrix as
+ * `[[...]]` even though `coreMatrix.transpose` unwraps 1-column results to a 1D vector.
+ */
+function getMatrixColumns(inst) {
+    const transposed = transpose(toRowMatrix(inst));
+    if (transposed.length === 0) {
+        return [];
+    }
+    return Array.isArray(transposed[0]) ? transposed : [transposed];
+}
+/**
+ * Applies `fn` to each row of a `JStatInstance` in order.
+ */
+function mapRows(inst, fn) {
+    const result = [];
+    for (let i = 0; i < inst.length; i += 1) {
+        result.push(fn(inst[i]));
+    }
+    return result;
+}
+/**
+ * Applies `fn` to each column of a `JStatInstance` in order.
+ */
+function mapColumns(inst, fn) {
+    const columns = getMatrixColumns(inst);
+    const result = [];
+    for (let i = 0; i < columns.length; i += 1) {
+        result.push(fn(columns[i]));
+    }
+    return result;
+}
+/**
+ * Evaluates a cumulative vector statistic (`cumsum`, `cumprod`): row-wise on matrices when
+ * `fullbool === true`, column-wise on matrices otherwise, and directly on 1D vectors (`ADR-003`).
+ */
+function evalCumulative(inst, statFn, fullbool) {
+    if (inst.length > 1) {
+        return fullbool === true ? mapRows(inst, statFn) : mapColumns(inst, statFn);
+    }
+    return statFn(getPrimaryVector(inst));
+}
+/**
+ * Evaluates a non-cumulative argument-free vector statistic in full-matrix mode (`ADR-003`):
+ * flattens multi-row matrices before delegating, or applies directly to 1D vectors.
+ */
+function evalFullArgFree(inst, statFn) {
+    return inst.length > 1 ? statFn(flattenInstance(inst)) : statFn(getPrimaryVector(inst));
+}
+/**
+ * Evaluates a non-cumulative argument-free vector statistic along matrix rows (`sumrow`) or
+ * columns (all other 25 stats), or directly on 1D vectors.
+ */
+function evalAxisArgFree(inst, statFn, rowWise) {
+    if (inst.length > 1) {
+        return rowWise ? mapRows(inst, statFn) : mapColumns(inst, statFn);
+    }
+    return statFn(getPrimaryVector(inst));
+}
+
+/**
+ * Creates a strictly typed prototype wrapper for any of the 23 argument-free vector statistics
+ * supporting `(fullbool?, cb?)`, `(cb)`, full-matrix flattening on `fullbool === true` (`ADR-003`),
+ * and optional row-wise dispatch (`sumrow`).
+ */
+function createArgFreeVectorMethod(statFn, rowWise = false) {
+    function argFreeMethod(fullboolOrCb, cb) {
+        const self = this;
+        const fullbool = typeof fullboolOrCb === 'function' ? false : fullboolOrCb;
+        const callback = typeof fullboolOrCb === 'function' ? fullboolOrCb : cb;
+        if (typeof callback === 'function') {
+            if (fullbool === true) {
+                const fullCallback = callback;
+                return scheduleDeferred(self, fullCallback, () => evalFullArgFree(self, statFn));
+            }
+            const axisCallback = callback;
+            return scheduleDeferred(self, axisCallback, () => evalAxisArgFree(self, statFn, rowWise));
+        }
+        return fullbool === true
+            ? evalFullArgFree(self, statFn)
+            : evalAxisArgFree(self, statFn, rowWise);
+    }
+    return argFreeMethod;
+}
+/**
+ * Creates a strictly typed prototype wrapper for cumulative vector statistics (`cumsum`, `cumprod`)
+ * keeping row-wise behavior on matrices when `fullbool === true` (`ADR-003` / `AC-03`).
+ */
+function createCumulativeMethod(statFn) {
+    function cumulativeMethod(fullboolOrCb, cb) {
+        const self = this;
+        const fullbool = typeof fullboolOrCb === 'function' ? false : fullboolOrCb;
+        const callback = typeof fullboolOrCb === 'function' ? fullboolOrCb : cb;
+        if (typeof callback === 'function') {
+            return scheduleDeferred(self, callback, () => evalCumulative(self, statFn, fullbool));
+        }
+        return evalCumulative(self, statFn, fullbool);
+    }
+    return cumulativeMethod;
+}
+function evalFlaggedFull(inst, statFn) {
+    if (inst.length > 1) {
+        return statFn(flattenInstance(inst));
+    }
+    return statFn(getPrimaryVector(inst), true);
+}
+function evalFlaggedAxis(inst, statFn, flag) {
+    if (inst.length > 1) {
+        return mapColumns(inst, (col) => statFn(col));
+    }
+    return statFn(getPrimaryVector(inst), flag);
+}
+/**
+ * Creates a strictly typed prototype wrapper for sample-flag vector statistics (`variance`, `stdev`):
+ * flattens matrices to compute population statistics on `true` (`ADR-003`), computes column-wise
+ * population statistics otherwise, and forwards `flag` (`boolean | number`) on 1D vectors.
+ */
+function createFlaggedScalarVectorMethod(statFn) {
+    function flaggedMethod(flagOrCb, cb) {
+        const self = this;
+        const flagOrFull = typeof flagOrCb === 'function' ? false : flagOrCb;
+        const callback = typeof flagOrCb === 'function' ? flagOrCb : cb;
+        if (typeof callback === 'function') {
+            if (flagOrFull === true) {
+                const fullCallback = callback;
+                return scheduleDeferred(self, fullCallback, () => evalFlaggedFull(self, statFn));
+            }
+            const axisCallback = callback;
+            return scheduleDeferred(self, axisCallback, () => evalFlaggedAxis(self, statFn, flagOrFull));
+        }
+        return flagOrFull === true
+            ? evalFlaggedFull(self, statFn)
+            : evalFlaggedAxis(self, statFn, flagOrFull);
+    }
+    return flaggedMethod;
+}
+
+function evalHistogramFull(inst) {
+    if (inst.length > 1) {
+        return histogram(flattenInstance(inst));
+    }
+    // Preserve 1.x vector forwarding (`jStat.histogram(this[0], true)` -> 1 bin).
+    return histogram(getPrimaryVector(inst), 1);
+}
+function evalHistogramAxis(inst, arg) {
+    if (inst.length > 1) {
+        return mapColumns(inst, (col) => histogram(col));
+    }
+    const binCnt = typeof arg === 'number' ? arg : undefined;
+    return histogram(getPrimaryVector(inst), binCnt);
+}
+function histogramProto(argOrCb, cb) {
+    const self = this;
+    const fullboolOrBinCnt = typeof argOrCb === 'function' ? false : argOrCb;
+    const callback = typeof argOrCb === 'function' ? argOrCb : cb;
+    if (typeof callback === 'function') {
+        if (fullboolOrBinCnt === true) {
+            const fullCallback = callback;
+            return scheduleDeferred(self, fullCallback, () => evalHistogramFull(self));
+        }
+        const axisCallback = callback;
+        return scheduleDeferred(self, axisCallback, () => evalHistogramAxis(self, fullboolOrBinCnt));
+    }
+    return fullboolOrBinCnt === true
+        ? evalHistogramFull(self)
+        : evalHistogramAxis(self, fullboolOrBinCnt);
+}
+function evalQuantiles(inst, quantilesArray, alphap, betap) {
+    if (inst.length > 1) {
+        return mapColumns(inst, (col) => quantiles(col, quantilesArray, alphap, betap));
+    }
+    return quantiles(getPrimaryVector(inst), quantilesArray, alphap, betap);
+}
+function quantilesProto(quantilesArray, alphapOrCb, betapOrCb, cb) {
+    const self = this;
+    if (typeof cb === 'function') {
+        const alphap = typeof alphapOrCb === 'number' ? alphapOrCb : undefined;
+        const betap = typeof betapOrCb === 'number' ? betapOrCb : undefined;
+        return scheduleDeferred(self, cb, () => evalQuantiles(self, quantilesArray, alphap, betap));
+    }
+    if (typeof betapOrCb === 'function') {
+        const alphap = typeof alphapOrCb === 'number' ? alphapOrCb : undefined;
+        return scheduleDeferred(self, betapOrCb, () => evalQuantiles(self, quantilesArray, alphap, undefined));
+    }
+    if (typeof alphapOrCb === 'function') {
+        return scheduleDeferred(self, alphapOrCb, () => evalQuantiles(self, quantilesArray, undefined, undefined));
+    }
+    return evalQuantiles(self, quantilesArray, alphapOrCb, betapOrCb);
+}
+function evalPercentileOfScore(inst, score, kind) {
+    if (inst.length > 1) {
+        return mapColumns(inst, (col) => percentileOfScore(col, score, kind));
+    }
+    return percentileOfScore(getPrimaryVector(inst), score, kind);
+}
+function percentileOfScoreProto(score, kindOrCb, cb) {
+    const self = this;
+    if (typeof cb === 'function') {
+        const kind = typeof kindOrCb === 'string' ? kindOrCb : undefined;
+        return scheduleDeferred(self, cb, () => evalPercentileOfScore(self, score, kind));
+    }
+    if (typeof kindOrCb === 'function') {
+        return scheduleDeferred(self, kindOrCb, () => evalPercentileOfScore(self, score, undefined));
+    }
+    return evalPercentileOfScore(self, score, kindOrCb);
+}
+
+/**
+ * Attaches all 30 vector prototype wrappers (exact 1.x surface + `ADR-003` full-matrix flattening)
+ * onto `jStat.prototype` using explicit static delegation.
+ */
+function attachVectorPrototype(proto) {
+    // Cumulative pair (2): row-wise on `fullbool === true`, never flattened.
+    proto.cumsum = createCumulativeMethod(cumsum);
+    proto.cumprod = createCumulativeMethod(cumprod);
+    // Generic argument-free vector stats (23): flatten on `fullbool === true`, column-wise
+    // otherwise (except `sumrow`, which iterates rows when `fullbool !== true`).
+    proto.sum = createArgFreeVectorMethod(sum);
+    proto.sumsqrd = createArgFreeVectorMethod(sumsqrd);
+    proto.sumsqerr = createArgFreeVectorMethod(sumsqerr);
+    proto.sumrow = createArgFreeVectorMethod(sumrow, true);
+    proto.product = createArgFreeVectorMethod(product);
+    proto.min = createArgFreeVectorMethod(min);
+    proto.max = createArgFreeVectorMethod(max);
+    proto.unique = createArgFreeVectorMethod(unique);
+    proto.mean = createArgFreeVectorMethod(mean);
+    proto.meansqerr = createArgFreeVectorMethod(meansqerr);
+    proto.geomean = createArgFreeVectorMethod(geomean);
+    proto.median = createArgFreeVectorMethod(median);
+    proto.diff = createArgFreeVectorMethod(diff);
+    proto.rank = createArgFreeVectorMethod(rank);
+    proto.mode = createArgFreeVectorMethod(mode);
+    proto.range = createArgFreeVectorMethod(range);
+    proto.deviation = createArgFreeVectorMethod(deviation);
+    proto.meandev = createArgFreeVectorMethod(meandev);
+    proto.meddev = createArgFreeVectorMethod(meddev);
+    proto.coeffvar = createArgFreeVectorMethod(coeffvar);
+    proto.quartiles = createArgFreeVectorMethod(quartiles);
+    proto.skewness = createArgFreeVectorMethod(skewness);
+    proto.kurtosis = createArgFreeVectorMethod(kurtosis);
+    // Flagged scalar stats (2): honor sample flag on 1D vectors; flatten population on matrices.
+    proto.variance = createFlaggedScalarVectorMethod(variance);
+    proto.stdev = createFlaggedScalarVectorMethod(stdev);
+    // Specialized parameter/argument-taking stats (3).
+    proto.histogram = histogramProto;
+    proto.quantiles = quantilesProto;
+    proto.percentileOfScore = percentileOfScoreProto;
+}
+
+/**
+ * Attaches all 37 pure vector statistics directly onto `jStat` with explicit static delegation.
+ */
+function attachVectorStatics(jStat) {
+    jStat.sum = sum;
+    jStat.sumsqrd = sumsqrd;
+    jStat.sumsqerr = sumsqerr;
+    jStat.sumrow = sumrow;
+    jStat.product = product;
+    jStat.min = min;
+    jStat.max = max;
+    jStat.unique = unique;
+    jStat.mean = mean;
+    jStat.meansqerr = meansqerr;
+    jStat.geomean = geomean;
+    jStat.median = median;
+    jStat.cumsum = cumsum;
+    jStat.cumprod = cumprod;
+    jStat.diff = diff;
+    jStat.rank = rank;
+    jStat.mode = mode;
+    jStat.range = range;
+    jStat.variance = variance;
+    jStat.pooledvariance = pooledvariance;
+    jStat.deviation = deviation;
+    jStat.stdev = stdev;
+    jStat.pooledstdev = pooledstdev;
+    jStat.meandev = meandev;
+    jStat.meddev = meddev;
+    jStat.coeffvar = coeffvar;
+    jStat.quartiles = quartiles;
+    jStat.quantiles = quantiles;
+    jStat.percentile = percentile;
+    jStat.percentileOfScore = percentileOfScore;
+    jStat.histogram = histogram;
+    jStat.covariance = covariance;
+    jStat.corrcoeff = corrcoeff;
+    jStat.spearmancoeff = spearmancoeff;
+    jStat.stanMoment = stanMoment;
+    jStat.skewness = skewness;
+    jStat.kurtosis = kurtosis;
+}
+
+/**
+ * Attaches all 37 vector statics onto `jStat` and all 30 vector prototype wrappers onto
+ * `jStat.prototype` (`REQ-012`, `REQ-028`, `REQ-038`, `ADR-003`), returning `jStat`.
+ */
+function attachVectorMethods(jStat) {
+    attachVectorStatics(jStat);
+    attachVectorPrototype(jStat.prototype);
+    return jStat;
+}
+
+function normalPdf(x, mean, std) {
+    return Math.exp(-0.5 * Math.log(2 * Math.PI) - Math.log(std) - Math.pow(x - mean, 2) / (2 * std * std));
+}
+/**
+ * Evaluates the normal CDF `Phi((x - mean) / std)`.
+ * Exported directly for downstream pure-core callers (`noncentralt`, `tukey`, `hypothesis`).
+ */
+function normalCdf(x, mean, std) {
+    return 0.5 * (1 + erf((x - mean) / Math.sqrt(2 * std * std)));
+}
+/**
+ * Evaluates the normal quantile function `mean + std * Phi^-1(p)`.
+ * Exported directly for downstream pure-core callers (`hypothesis`).
+ */
+function normalInv(p, mean, std) {
+    return -1.4142135623730951 * std * erfcinv(2 * p) + mean;
+}
+function normalMean(mean) {
+    return mean;
+}
+function normalMedian(mean) {
+    return mean;
+}
+function normalMode(mean) {
+    return mean;
+}
+function normalSample(mean, std, rng) {
+    return randn(rng) * std + mean;
+}
+function normalVariance(mean, std) {
+    return std * std;
+}
+function lognormalPdf(x, mu, sigma) {
+    if (x <= 0) {
+        return 0;
+    }
+    return Math.exp(-Math.log(x) -
+        0.5 * Math.log(2 * Math.PI) -
+        Math.log(sigma) -
+        Math.pow(Math.log(x) - mu, 2) / (2 * sigma * sigma));
+}
+function lognormalCdf(x, mu, sigma) {
+    if (x < 0) {
+        return 0;
+    }
+    return 0.5 + 0.5 * erf((Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
+}
+function lognormalInv(p, mu, sigma) {
+    return Math.exp(-1.4142135623730951 * sigma * erfcinv(2 * p) + mu);
+}
+function lognormalMean(mu, sigma) {
+    return Math.exp(mu + (sigma * sigma) / 2);
+}
+function lognormalMedian(mu) {
+    return Math.exp(mu);
+}
+function lognormalMode(mu, sigma) {
+    return Math.exp(mu - sigma * sigma);
+}
+function lognormalSample(mu, sigma, rng) {
+    return Math.exp(randn(rng) * sigma + mu);
+}
+function lognormalVariance(mu, sigma) {
+    return (Math.exp(sigma * sigma) - 1) * Math.exp(2 * mu + sigma * sigma);
+}
+function cauchyPdf(x, local, scale) {
+    if (scale < 0) {
+        return 0;
+    }
+    return scale / (Math.pow(x - local, 2) + Math.pow(scale, 2)) / Math.PI;
+}
+function cauchyCdf(x, local, scale) {
+    return Math.atan((x - local) / scale) / Math.PI + 0.5;
+}
+function cauchyInv(p, local, scale) {
+    return local + scale * Math.tan(Math.PI * (p - 0.5));
+}
+function cauchyMedian(local) {
+    return local;
+}
+function cauchyMode(local) {
+    return local;
+}
+function cauchySample(local, scale, rng) {
+    return randn(rng) * Math.sqrt(1 / (2 * randg(0.5, rng))) * scale + local;
+}
+/**
+ * Pure normal continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const normal = {
+    pdf: normalPdf,
+    cdf: normalCdf,
+    inv: normalInv,
+    mean: normalMean,
+    median: normalMedian,
+    mode: normalMode,
+    sample: normalSample,
+    variance: normalVariance,
+};
+/**
+ * Pure lognormal continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const lognormal = {
+    pdf: lognormalPdf,
+    cdf: lognormalCdf,
+    inv: lognormalInv,
+    mean: lognormalMean,
+    median: lognormalMedian,
+    mode: lognormalMode,
+    sample: lognormalSample,
+    variance: lognormalVariance,
+};
+/**
+ * Pure Cauchy continuous distribution
+ * (`pdf`, `cdf`, `inv`, `median`, `mode`, `sample`).
+ */
+const cauchy = {
+    pdf: cauchyPdf,
+    cdf: cauchyCdf,
+    inv: cauchyInv,
+    median: cauchyMedian,
+    mode: cauchyMode,
+    sample: cauchySample,
+};
+
+function betaPdf(x, alpha, beta) {
+    if (x < 0 || x > 1) {
+        return 0;
+    }
+    if (!(alpha > 0 && beta > 0)) {
+        return NaN;
+    }
+    if (alpha === 1 && beta === 1) {
+        return 1;
+    }
+    if (x === 0) {
+        if (alpha === 1) {
+            return beta;
+        }
+        return alpha < 1 ? Infinity : 0;
+    }
+    if (x === 1) {
+        if (beta === 1) {
+            return alpha;
+        }
+        return beta < 1 ? Infinity : 0;
+    }
+    if (alpha < 512 && beta < 512) {
+        const denom = betafn(alpha, beta);
+        return denom === undefined ? NaN : (Math.pow(x, alpha - 1) * Math.pow(1 - x, beta - 1)) / denom;
+    }
+    return Math.exp((alpha - 1) * Math.log(x) + (beta - 1) * Math.log(1 - x) - betaln(alpha, beta));
+}
+/**
+ * Evaluates the Beta cumulative distribution function `I_x(alpha, beta)`.
+ * Exported directly for downstream pure-core consumers (`noncentralt.cdf`, `models.ols`).
+ */
+function betaCdf(x, alpha, beta) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x > 1) {
+        return 1;
+    }
+    const res = ibeta(x, alpha, beta);
+    return res === false ? NaN : res;
+}
+function betaInv(p, alpha, beta) {
+    return ibetainv(p, alpha, beta);
+}
+function betaMean(alpha, beta) {
+    return alpha / (alpha + beta);
+}
+function betaMedian(alpha, beta) {
+    return ibetainv(0.5, alpha, beta);
+}
+function betaMode(alpha, beta) {
+    return (alpha - 1) / (alpha + beta - 2);
+}
+function betaSample(alpha, beta, rng) {
+    const u = randg(alpha, rng);
+    return u / (u + randg(beta, rng));
+}
+function betaVariance(alpha, beta) {
+    return (alpha * beta) / (Math.pow(alpha + beta, 2) * (alpha + beta + 1));
+}
+/** Pure-core Beta distribution namespace. */
+const beta = {
+    pdf: betaPdf,
+    cdf: betaCdf,
+    inv: betaInv,
+    mean: betaMean,
+    median: betaMedian,
+    mode: betaMode,
+    sample: betaSample,
+    variance: betaVariance,
+};
+function kumaraswamyPdf(x, alpha, beta) {
+    if (x < 0 || x > 1) {
+        return 0;
+    }
+    if (x === 0 && alpha === 1) {
+        return beta;
+    }
+    if (x === 1 && beta === 1) {
+        return alpha;
+    }
+    return Math.exp(Math.log(alpha) +
+        Math.log(beta) +
+        (alpha - 1) * Math.log(x) +
+        (beta - 1) * Math.log(1 - Math.pow(x, alpha)));
+}
+function kumaraswamyCdf(x, alpha, beta) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x > 1) {
+        return 1;
+    }
+    return -Math.expm1(beta * Math.log1p(-Math.pow(x, alpha)));
+}
+function kumaraswamyInv(p, alpha, beta) {
+    return Math.pow(-Math.expm1(Math.log1p(-p) / beta), 1 / alpha);
+}
+function kumaraswamyMean(alpha, beta) {
+    const b = betafn(1 + 1 / alpha, beta);
+    return b === undefined ? NaN : beta * b;
+}
+function kumaraswamyMedian(alpha, beta) {
+    return Math.pow(1 - Math.pow(2, -1 / beta), 1 / alpha);
+}
+function kumaraswamyMode(alpha, beta) {
+    if (!(alpha > 1 && beta > 1)) {
+        return undefined;
+    }
+    return Math.pow((alpha - 1) / (alpha * beta - 1), 1 / alpha);
+}
+function kumaraswamyVariance(alpha, beta) {
+    if (alpha <= 0 || beta <= 0) {
+        return NaN;
+    }
+    const m1 = kumaraswamyMean(alpha, beta);
+    const m2Beta = betafn(1 + 2 / alpha, beta);
+    return m2Beta === undefined ? NaN : beta * m2Beta - m1 * m1;
+}
+/** Pure-core Kumaraswamy distribution namespace. */
+const kumaraswamy = {
+    pdf: kumaraswamyPdf,
+    cdf: kumaraswamyCdf,
+    inv: kumaraswamyInv,
+    mean: kumaraswamyMean,
+    median: kumaraswamyMedian,
+    mode: kumaraswamyMode,
+    variance: kumaraswamyVariance,
+};
+function paretoPdf(x, scale, shape) {
+    if (x < scale) {
+        return 0;
+    }
+    return (shape / x) * Math.pow(scale / x, shape);
+}
+function paretoCdf(x, scale, shape) {
+    if (x < scale) {
+        return 0;
+    }
+    return 1 - Math.pow(scale / x, shape);
+}
+function paretoInv(p, scale, shape) {
+    return scale / Math.pow(1 - p, 1 / shape);
+}
+function paretoMean(scale, shape) {
+    if (shape <= 1) {
+        return undefined;
+    }
+    return (shape * scale) / (shape - 1);
+}
+function paretoMedian(scale, shape) {
+    return scale * Math.pow(2, 1 / shape);
+}
+function paretoMode(scale) {
+    return scale;
+}
+function paretoVariance(scale, shape) {
+    if (shape <= 2) {
+        return undefined;
+    }
+    return (scale * scale * shape) / (Math.pow(shape - 1, 2) * (shape - 2));
+}
+/** Pure-core Pareto (Type I) distribution namespace. */
+const pareto = {
+    pdf: paretoPdf,
+    cdf: paretoCdf,
+    inv: paretoInv,
+    mean: paretoMean,
+    median: paretoMedian,
+    mode: paretoMode,
+    variance: paretoVariance,
+};
+
+function laplaceSign(x) {
+    return x / Math.abs(x);
+}
+function laplacePdf(x, mu, b) {
+    return b <= 0 ? 0 : Math.exp(-Math.abs(x - mu) / b) / (2 * b);
+}
+function laplaceCdf(x, mu, b) {
+    if (b <= 0) {
+        return 0;
+    }
+    return x < mu ? 0.5 * Math.exp((x - mu) / b) : 1 - 0.5 * Math.exp(-(x - mu) / b);
+}
+function laplaceMean(mu) {
+    return mu;
+}
+function laplaceMedian(mu) {
+    return mu;
+}
+function laplaceMode(mu) {
+    return mu;
+}
+function laplaceSample(mu, b, rng) {
+    const u = invokeRng(rng) - 0.5;
+    return mu - b * laplaceSign(u) * Math.log(1 - 2 * Math.abs(u));
+}
+function laplaceVariance(mu, b) {
+    return 2 * b * b;
+}
+/**
+ * Evaluates the Student's t probability density function `f(x; dof)`.
+ * Exported directly for downstream pure-core callers (`noncentralt`, `hypothesis`, `models`).
+ */
+function studenttPdf(x, dof) {
+    const effDof = dof > 1e100 ? 1e100 : dof;
+    if (effDof > 1000) {
+        const invDof = 1 / effDof;
+        const invDof2 = invDof * invDof;
+        const logNorm = -0.5 * Math.log(2 * Math.PI) - invDof * (0.25 - invDof2 * (1 / 24 - invDof2 / 20));
+        return Math.exp(logNorm - 0.5 * (effDof + 1) * Math.log1p((x * x) / effDof));
+    }
+    const b = betafn(0.5, effDof / 2);
+    if (b === undefined) {
+        return NaN;
+    }
+    return (1 / (Math.sqrt(effDof) * b)) * Math.pow(1 + (x * x) / effDof, -((effDof + 1) / 2));
+}
+/**
+ * Evaluates the Student's t cumulative distribution function `P(T_dof <= x)`.
+ * Exported directly for downstream pure-core callers (`noncentralt`, `hypothesis`, `models`).
+ */
+function studenttCdf(x, dof) {
+    const dof2 = dof / 2;
+    const res = ibeta((x + Math.sqrt(x * x + dof)) / (2 * Math.sqrt(x * x + dof)), dof2, dof2);
+    return res === false ? NaN : res;
+}
+/**
+ * Evaluates the Student's t quantile function `F^{-1}(p; dof)`.
+ * Exported directly for downstream pure-core callers (`hypothesis`, `models`).
+ */
+function studenttInv(p, dof) {
+    let x = ibetainv(2 * Math.min(p, 1 - p), 0.5 * dof, 0.5);
+    x = Math.sqrt((dof * (1 - x)) / x);
+    return p > 0.5 ? x : -x;
+}
+function studenttMean(dof) {
+    return dof > 1 ? 0 : undefined;
+}
+function studenttMedian() {
+    return 0;
+}
+function studenttMode() {
+    return 0;
+}
+function studenttSample(dof, rng) {
+    return randn(rng) * Math.sqrt(dof / (2 * randg(dof / 2, rng)));
+}
+function studenttVariance(dof) {
+    return dof > 2 ? dof / (dof - 2) : dof > 1 ? Infinity : undefined;
+}
+function noncentraltCdfLarge(y, halfDof, effNcp) {
+    const lambda = (effNcp * effNcp) / 2;
+    if (!Number.isFinite(lambda) || !Number.isFinite(y) || !(halfDof > 0)) {
+        return NaN;
+    }
+    if (effNcp < 0) {
+        return 1;
+    }
+    if (y === 0) {
+        return normalCdf(-effNcp, 0, 1);
+    }
+    const j0 = Math.floor(lambda);
+    if (j0 >= Number.MAX_SAFE_INTEGER) {
+        return NaN;
+    }
+    const logLambda = Math.log(lambda);
+    const p0 = Math.exp(-lambda + j0 * logLambda - loggam(j0 + 1));
+    const q0 = Math.exp(-lambda + (j0 + 0.5) * logLambda - loggam(j0 + 1.5));
+    const termTol = 1e-16;
+    let sum = p0 * betaCdf(y, j0 + 0.5, halfDof) + q0 * betaCdf(y, j0 + 1, halfDof);
+    if (!Number.isFinite(sum)) {
+        return NaN;
+    }
+    let pUp = p0;
+    let qUp = q0;
+    for (let j = j0 + 1;; j += 1) {
+        pUp *= lambda / j;
+        qUp *= lambda / (j + 0.5);
+        const term = pUp * betaCdf(y, j + 0.5, halfDof) + qUp * betaCdf(y, j + 1, halfDof);
+        if (!Number.isFinite(term)) {
+            return NaN;
+        }
+        sum += term;
+        const weight = pUp + qUp;
+        if (weight === 0 || (term <= termTol && weight <= termTol * (1 - lambda / (j + 1)))) {
+            break;
+        }
+    }
+    let pDn = p0;
+    let qDn = q0;
+    for (let j = j0 - 1; j >= 0; j -= 1) {
+        pDn *= (j + 1) / lambda;
+        qDn *= (j + 1.5) / lambda;
+        const term = pDn * betaCdf(y, j + 0.5, halfDof) + qDn * betaCdf(y, j + 1, halfDof);
+        if (!Number.isFinite(term)) {
+            return NaN;
+        }
+        sum += term;
+        const weight = pDn + qDn;
+        if (weight === 0 ||
+            (j < lambda - 1.5 && term <= termTol && weight <= termTol * (1 - (j + 1.5) / lambda))) {
+            break;
+        }
+    }
+    const prob = normalCdf(-effNcp, 0, 1) + 0.5 * sum;
+    return prob > 1 ? 1 : prob;
+}
+function noncentraltCdf(x, dof, ncp) {
+    const tol = 1e-14;
+    const minIterations = 200;
+    if (Math.abs(ncp) < tol) {
+        return studenttCdf(x, dof);
+    }
+    const flip = x < 0;
+    const effNcp = flip ? -ncp : ncp;
+    const lambda = (effNcp * effNcp) / 2;
+    const y = (x * x) / (x * x + dof);
+    if (!(lambda <= 50)) {
+        const prob = noncentraltCdfLarge(y, dof / 2, effNcp);
+        return flip ? 1 - prob : prob;
+    }
+    let prob = normalCdf(-effNcp, 0, 1);
+    let value = tol + 1;
+    let lastvalue = value;
+    let j = 0;
+    let p = Math.exp(-lambda);
+    let q = Math.exp(-lambda - 0.5 * Math.log(2) - gammaln(3 / 2)) * effNcp;
+    while (j < minIterations || lastvalue > tol || value > tol) {
+        lastvalue = value;
+        if (j > 0) {
+            p *= (effNcp * effNcp) / (2 * j);
+            q *= (effNcp * effNcp) / (2 * (j + 0.5));
+        }
+        value = p * betaCdf(y, j + 0.5, dof / 2) + q * betaCdf(y, j + 1, dof / 2);
+        prob += 0.5 * value;
+        j += 1;
+    }
+    return flip ? 1 - prob : prob;
+}
+function noncentraltPdf(x, dof, ncp) {
+    const tol = 1e-14;
+    if (Math.abs(ncp) < tol) {
+        return studenttPdf(x, dof);
+    }
+    if (Math.abs(x) < tol) {
+        return Math.exp(gammaln((dof + 1) / 2) - (ncp * ncp) / 2 - 0.5 * Math.log(Math.PI * dof) - gammaln(dof / 2));
+    }
+    return ((dof / x) *
+        (noncentraltCdf(x * Math.sqrt(1 + 2 / dof), dof + 2, ncp) - noncentraltCdf(x, dof, ncp)));
+}
+/**
+ * Pure Laplace continuous distribution
+ * (`pdf`, `cdf`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const laplace = {
+    pdf: laplacePdf,
+    cdf: laplaceCdf,
+    mean: laplaceMean,
+    median: laplaceMedian,
+    mode: laplaceMode,
+    sample: laplaceSample,
+    variance: laplaceVariance,
+};
+/**
+ * Pure Student's t continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const studentt = {
+    pdf: studenttPdf,
+    cdf: studenttCdf,
+    inv: studenttInv,
+    mean: studenttMean,
+    median: studenttMedian,
+    mode: studenttMode,
+    sample: studenttSample,
+    variance: studenttVariance,
+};
+/**
+ * Pure noncentral t continuous distribution (`pdf`, `cdf`).
+ */
+const noncentralt = {
+    pdf: noncentraltPdf,
+    cdf: noncentraltCdf,
+};
+
+function gammaPdf(x, shape, scale) {
+    if (x < 0) {
+        return 0;
+    }
+    return x === 0 && shape === 1
+        ? 1 / scale
+        : Math.exp((shape - 1) * Math.log(x) - x / scale - gammaln(shape) - shape * Math.log(scale));
+}
+function gammaCdf(x, shape, scale) {
+    if (x < 0) {
+        return 0;
+    }
+    return lowRegGamma(shape, x / scale);
+}
+function gammaInv(p, shape, scale) {
+    return gammapinv(p, shape) * scale;
+}
+function gammaMean(shape, scale) {
+    return shape * scale;
+}
+function gammaMode(shape, scale) {
+    return shape > 1 ? (shape - 1) * scale : undefined;
+}
+function gammaSample(shape, scale, rng) {
+    return randg(shape, rng) * scale;
+}
+function gammaVariance(shape, scale) {
+    return shape * scale * scale;
+}
+function invgammaPdf(x, shape, scale) {
+    if (x <= 0) {
+        return 0;
+    }
+    return Math.exp(-(shape + 1) * Math.log(x) - scale / x - gammaln(shape) + shape * Math.log(scale));
+}
+function invgammaCdf(x, shape, scale) {
+    if (x <= 0) {
+        return 0;
+    }
+    return 1 - lowRegGamma(shape, scale / x);
+}
+function invgammaInv(p, shape, scale) {
+    return scale / gammapinv(1 - p, shape);
+}
+function invgammaMean(shape, scale) {
+    return shape > 1 ? scale / (shape - 1) : undefined;
+}
+function invgammaMode(shape, scale) {
+    return scale / (shape + 1);
+}
+function invgammaSample(shape, scale, rng) {
+    return scale / randg(shape, rng);
+}
+function invgammaVariance(shape, scale) {
+    if (shape <= 2) {
+        return undefined;
+    }
+    return (scale * scale) / ((shape - 1) * (shape - 1) * (shape - 2));
+}
+function chisquarePdf(x, dof) {
+    if (x < 0) {
+        return 0;
+    }
+    return x === 0 && dof === 2
+        ? 0.5
+        : Math.exp((dof / 2 - 1) * Math.log(x) - x / 2 - (dof / 2) * Math.log(2) - gammaln(dof / 2));
+}
+function chisquareCdf(x, dof) {
+    if (x < 0) {
+        return 0;
+    }
+    return lowRegGamma(dof / 2, x / 2);
+}
+function chisquareInv(p, dof) {
+    return 2 * gammapinv(p, 0.5 * dof);
+}
+function chisquareMean(dof) {
+    return dof;
+}
+function chisquareMedian(dof) {
+    return dof * Math.pow(1 - 2 / (9 * dof), 3);
+}
+function chisquareMode(dof) {
+    return dof - 2 > 0 ? dof - 2 : 0;
+}
+function chisquareSample(dof, rng) {
+    return randg(dof / 2, rng) * 2;
+}
+function chisquareVariance(dof) {
+    return 2 * dof;
+}
+/** Pure gamma continuous distribution (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`). */
+const gamma = {
+    pdf: gammaPdf,
+    cdf: gammaCdf,
+    inv: gammaInv,
+    mean: gammaMean,
+    mode: gammaMode,
+    sample: gammaSample,
+    variance: gammaVariance,
+};
+/**
+ * Pure inverse-gamma continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ */
+const invgamma = {
+    pdf: invgammaPdf,
+    cdf: invgammaCdf,
+    inv: invgammaInv,
+    mean: invgammaMean,
+    mode: invgammaMode,
+    sample: invgammaSample,
+    variance: invgammaVariance,
+};
+/**
+ * Pure chi-square continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const chisquare = {
+    pdf: chisquarePdf,
+    cdf: chisquareCdf,
+    inv: chisquareInv,
+    mean: chisquareMean,
+    median: chisquareMedian,
+    mode: chisquareMode,
+    sample: chisquareSample,
+    variance: chisquareVariance,
+};
+
+function betinc(x, a, b, eps) {
+    let a0 = 0;
+    let b0 = 1;
+    let a1 = 1;
+    let b1 = 1;
+    let m9 = 0;
+    let a2 = 0;
+    while (Math.abs((a1 - a2) / a1) > eps) {
+        a2 = a1;
+        let c9 = (-(a + m9) * (a + b + m9) * x) / (a + 2 * m9) / (a + 2 * m9 + 1);
+        a0 = a1 + c9 * a0;
+        b0 = b1 + c9 * b0;
+        m9 += 1;
+        c9 = (m9 * (b - m9) * x) / (a + 2 * m9 - 1) / (a + 2 * m9);
+        a1 = a0 + c9 * a1;
+        b1 = b0 + c9 * b1;
+        a0 /= b1;
+        b0 /= b1;
+        a1 /= b1;
+        b1 = 1;
+    }
+    return a1 / a;
+}
+/**
+ * Evaluates the binomial PMF `C(n, k) * p^k * (1 - p)^(n - k)`.
+ * Supports non-integer `k` and `n` via `combination` (used directly by `centralF.pdf`).
+ */
+function binomialPdf(k, n, p) {
+    if (p === 0 || p === 1) {
+        return n * p === k ? 1 : 0;
+    }
+    const coeff = combination(n, k);
+    const pk = Math.pow(p, k);
+    const qnk = Math.pow(1 - p, n - k);
+    if (Number.isFinite(coeff) &&
+        Number.isFinite(pk) &&
+        Number.isFinite(qnk) &&
+        pk > 1e-300 &&
+        qnk > 1e-300) {
+        return coeff * pk * qnk;
+    }
+    if (p < 0 || p > 1 || n < 0 || k < 0 || n - k < 0) {
+        return coeff * pk * qnk;
+    }
+    return Math.exp(combinationln(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p));
+}
+function binomialCdf(x, n, p) {
+    const eps = 1e-10;
+    if (x < 0) {
+        return 0;
+    }
+    if (x >= n) {
+        return 1;
+    }
+    if (p < 0 || p > 1 || n <= 0) {
+        return NaN;
+    }
+    const floored = Math.floor(x);
+    const z = p;
+    const a = floored + 1;
+    const b = n - floored;
+    const s = a + b;
+    const bt = Math.exp(gammaln(s) - gammaln(b) - gammaln(a) + a * Math.log(z) + b * Math.log(1 - z));
+    const betacdf = z < (a + 1) / (s + 2) ? bt * betinc(z, a, b, eps) : 1 - bt * betinc(1 - z, b, a, eps);
+    return Math.round((1 - betacdf) * (1 / eps)) / (1 / eps);
+}
+function negbinPdf(k, r, p) {
+    if (k !== k >>> 0) {
+        return false;
+    }
+    const coeff = combination(k + r - 1, r - 1);
+    const qk = Math.pow(1 - p, k);
+    const pr = Math.pow(p, r);
+    if (Number.isFinite(coeff) &&
+        Number.isFinite(qk) &&
+        Number.isFinite(pr) &&
+        (p === 1 || qk > 1e-300) &&
+        (p === 0 || pr > 1e-300)) {
+        return coeff * qk * pr;
+    }
+    if (p < 0 || p > 1 || r < 1 || !Number.isFinite(r)) {
+        return coeff * qk * pr;
+    }
+    if (p === 0 || p === 1) {
+        return 0;
+    }
+    return Math.exp(combinationln(k + r - 1, r - 1) + k * Math.log(1 - p) + r * Math.log(p));
+}
+function negbinCdf(x, r, p) {
+    if (x < 0) {
+        return 0;
+    }
+    let total = 0;
+    for (let k = 0; k <= x; k += 1) {
+        const term = negbinPdf(k, r, p);
+        if (term !== false) {
+            total += term;
+        }
+    }
+    return total;
+}
+function hypgeomPdf(k, N, m, n) {
+    if (Number.isNaN(k)) {
+        return false;
+    }
+    if (k < 0 || k < m - (N - n) || k > n || k > m) {
+        return 0;
+    }
+    if (m * 2 > N) {
+        if (n * 2 > N) {
+            return hypgeomPdf(N - m - n + k, N, N - m, N - n);
+        }
+        return hypgeomPdf(n - k, N, N - m, n);
+    }
+    if (n * 2 > N) {
+        return hypgeomPdf(m - k, N, m, N - n);
+    }
+    if (m < n) {
+        return hypgeomPdf(k, N, n, m);
+    }
+    let scaledPdf = 1;
+    let samplesDone = 0;
+    for (let i = 0; i < k; i += 1) {
+        while (scaledPdf > 1 && samplesDone < n) {
+            scaledPdf *= 1 - m / (N - samplesDone);
+            samplesDone += 1;
+        }
+        scaledPdf *= ((n - i) * (m - i)) / ((i + 1) * (N - m - n + i + 1));
+    }
+    for (; samplesDone < n; samplesDone += 1) {
+        scaledPdf *= 1 - m / (N - samplesDone);
+    }
+    return Math.min(1, Math.max(0, scaledPdf));
+}
+function hypgeomCdf(x, N, m, n) {
+    const floored = Math.floor(x);
+    if (floored < 0 || floored < m - (N - n)) {
+        return 0;
+    }
+    if (floored >= n || floored >= m) {
+        return 1;
+    }
+    if (m * 2 > N) {
+        if (n * 2 > N) {
+            return hypgeomCdf(N - m - n + floored, N, N - m, N - n);
+        }
+        return 1 - hypgeomCdf(n - floored - 1, N, N - m, n);
+    }
+    if (n * 2 > N) {
+        return 1 - hypgeomCdf(m - floored - 1, N, m, N - n);
+    }
+    if (m < n) {
+        return hypgeomCdf(floored, N, n, m);
+    }
+    let scaledCdf = 1;
+    let scaledPdf = 1;
+    let samplesDone = 0;
+    for (let i = 0; i < floored; i += 1) {
+        while (scaledCdf > 1 && samplesDone < n) {
+            const factor = 1 - m / (N - samplesDone);
+            scaledPdf *= factor;
+            scaledCdf *= factor;
+            samplesDone += 1;
+        }
+        scaledPdf *= ((n - i) * (m - i)) / ((i + 1) * (N - m - n + i + 1));
+        scaledCdf += scaledPdf;
+    }
+    for (; samplesDone < n; samplesDone += 1) {
+        scaledCdf *= 1 - m / (N - samplesDone);
+    }
+    return Math.min(1, Math.max(0, scaledCdf));
+}
+/** Pure binomial discrete distribution (`pdf`, `cdf`). */
+const binomial = {
+    pdf: binomialPdf,
+    cdf: binomialCdf,
+};
+/** Pure negative binomial discrete distribution (`pdf`, `cdf`). */
+const negbin = {
+    pdf: negbinPdf,
+    cdf: negbinCdf,
+};
+/** Pure hypergeometric discrete distribution (`pdf`, `cdf`). */
+const hypgeom = {
+    pdf: hypgeomPdf,
+    cdf: hypgeomCdf,
+};
+
+function exponentialPdf(x, rate) {
+    return x < 0 ? 0 : rate * Math.exp(-rate * x);
+}
+function exponentialCdf(x, rate) {
+    return x < 0 ? 0 : 1 - Math.exp(-rate * x);
+}
+function exponentialInv(p, rate) {
+    return -Math.log(1 - p) / rate;
+}
+function exponentialMean(rate) {
+    return 1 / rate;
+}
+function exponentialMedian(rate) {
+    return (1 / rate) * Math.log(2);
+}
+function exponentialMode() {
+    return 0;
+}
+function exponentialSample(rate, rng) {
+    return (-1 / rate) * Math.log(invokeRng(rng));
+}
+function exponentialVariance(rate) {
+    return Math.pow(rate, -2);
+}
+function weibullPdf(x, scale, shape) {
+    if (x < 0 || scale < 0 || shape < 0) {
+        return 0;
+    }
+    return (shape / scale) * Math.pow(x / scale, shape - 1) * Math.exp(-Math.pow(x / scale, shape));
+}
+function weibullCdf(x, scale, shape) {
+    return x < 0 ? 0 : 1 - Math.exp(-Math.pow(x / scale, shape));
+}
+function weibullInv(p, scale, shape) {
+    return scale * Math.pow(-Math.log(1 - p), 1 / shape);
+}
+function weibullMean(scale, shape) {
+    return scale * gammafn(1 + 1 / shape);
+}
+function weibullMedian(scale, shape) {
+    return scale * Math.pow(Math.log(2), 1 / shape);
+}
+function weibullMode(scale, shape) {
+    if (shape <= 1) {
+        return 0;
+    }
+    return scale * Math.pow((shape - 1) / shape, 1 / shape);
+}
+function weibullSample(scale, shape, rng) {
+    return scale * Math.pow(-Math.log(invokeRng(rng)), 1 / shape);
+}
+function weibullVariance(scale, shape) {
+    return scale * scale * gammafn(1 + 2 / shape) - Math.pow(weibullMean(scale, shape), 2);
+}
+function centralFPdf(x, df1, df2) {
+    if (x < 0) {
+        return 0;
+    }
+    if (df1 <= 2) {
+        if (x === 0 && df1 < 2) {
+            return Infinity;
+        }
+        if (x === 0 && df1 === 2) {
+            return 1;
+        }
+        const betaVal = betafn(df1 / 2, df2 / 2);
+        if (betaVal === undefined) {
+            return NaN;
+        }
+        return ((1 / betaVal) *
+            Math.pow(df1 / df2, df1 / 2) *
+            Math.pow(x, df1 / 2 - 1) *
+            Math.pow(1 + (df1 / df2) * x, -(df1 + df2) / 2));
+    }
+    const p = (df1 * x) / (df2 + x * df1);
+    const q = df2 / (df2 + x * df1);
+    const f = (df1 * q) / 2;
+    return f * binomialPdf((df1 - 2) / 2, (df1 + df2 - 2) / 2, p);
+}
+/**
+ * Evaluates the central F cumulative distribution function `P(F_{df1, df2} <= x)`.
+ * Exported directly as a leaf helper for downstream hypothesis testing (`ftest`, `anovaftest`).
+ */
+function centralFCdf(x, df1, df2) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x === Infinity && df1 > 0 && df2 > 0 && Number.isFinite(df1) && Number.isFinite(df2)) {
+        return 1;
+    }
+    const res = ibeta((df1 * x) / (df1 * x + df2), df1 / 2, df2 / 2);
+    return res === false ? NaN : res;
+}
+function centralFInv(p, df1, df2) {
+    return df2 / (df1 * (1 / ibetainv(p, df1 / 2, df2 / 2) - 1));
+}
+function centralFMean(df1, df2) {
+    return df2 > 2 ? df2 / (df2 - 2) : undefined;
+}
+function centralFMode(df1, df2) {
+    return df1 > 2 ? (df2 * (df1 - 2)) / (df1 * (df2 + 2)) : undefined;
+}
+function centralFSample(df1, df2, rng) {
+    const x1 = randg(df1 / 2, rng) * 2;
+    const x2 = randg(df2 / 2, rng) * 2;
+    return x1 / df1 / (x2 / df2);
+}
+function centralFVariance(df1, df2) {
+    if (df2 <= 4) {
+        return undefined;
+    }
+    return (2 * df2 * df2 * (df1 + df2 - 2)) / (df1 * (df2 - 2) * (df2 - 2) * (df2 - 4));
+}
+/**
+ * Pure exponential continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const exponential = {
+    pdf: exponentialPdf,
+    cdf: exponentialCdf,
+    inv: exponentialInv,
+    mean: exponentialMean,
+    median: exponentialMedian,
+    mode: exponentialMode,
+    sample: exponentialSample,
+    variance: exponentialVariance,
+};
+/**
+ * Pure Weibull continuous distribution (scale-first `(scale, shape)`)
+ * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ */
+const weibull = {
+    pdf: weibullPdf,
+    cdf: weibullCdf,
+    inv: weibullInv,
+    mean: weibullMean,
+    median: weibullMedian,
+    mode: weibullMode,
+    sample: weibullSample,
+    variance: weibullVariance,
+};
+/**
+ * Pure central F continuous distribution
+ * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ */
+const centralF = {
+    pdf: centralFPdf,
+    cdf: centralFCdf,
+    inv: centralFInv,
+    mean: centralFMean,
+    mode: centralFMode,
+    sample: centralFSample,
+    variance: centralFVariance,
+};
+
+function uniformPdf(x, a, b) {
+    return x < a || x > b ? 0 : 1 / (b - a);
+}
+function uniformCdf(x, a, b) {
+    if (x < a) {
+        return 0;
+    }
+    if (x < b) {
+        return (x - a) / (b - a);
+    }
+    return 1;
+}
+function uniformInv(p, a, b) {
+    return a + p * (b - a);
+}
+function uniformMean(a, b) {
+    return 0.5 * (a + b);
+}
+function uniformMedian(a, b) {
+    return 0.5 * (a + b);
+}
+function uniformMode(a, b) {
+    return 0.5 * (a + b);
+}
+function uniformSample(a, b, rng) {
+    return a / 2 + b / 2 + (b / 2 - a / 2) * (2 * invokeRng(rng) - 1);
+}
+function uniformVariance(a, b) {
+    return Math.pow(b - a, 2) / 12;
+}
+/** Pure-core continuous Uniform distribution namespace. */
+const uniform = {
+    pdf: uniformPdf,
+    cdf: uniformCdf,
+    inv: uniformInv,
+    mean: uniformMean,
+    median: uniformMedian,
+    mode: uniformMode,
+    sample: uniformSample,
+    variance: uniformVariance,
+};
+function triangularPdf(x, a, b, c) {
+    if (b <= a || c < a || c > b) {
+        return NaN;
+    }
+    if (x < a || x > b) {
+        return 0;
+    }
+    if (x < c) {
+        return (2 * (x - a)) / ((b - a) * (c - a));
+    }
+    if (x === c) {
+        return 2 / (b - a);
+    }
+    return (2 * (b - x)) / ((b - a) * (b - c));
+}
+function triangularCdf(x, a, b, c) {
+    if (b <= a || c < a || c > b) {
+        return NaN;
+    }
+    if (x <= a) {
+        return 0;
+    }
+    if (x >= b) {
+        return 1;
+    }
+    if (x <= c) {
+        return Math.pow(x - a, 2) / ((b - a) * (c - a));
+    }
+    return 1 - Math.pow(b - x, 2) / ((b - a) * (b - c));
+}
+function triangularInv(p, a, b, c) {
+    if (b <= a || c < a || c > b) {
+        return NaN;
+    }
+    const fc = (c - a) / (b - a);
+    if (p <= fc) {
+        return a + (b - a) * Math.sqrt(p * fc);
+    }
+    return a + (b - a) * (1 - Math.sqrt((1 - p) * (1 - fc)));
+}
+function triangularMean(a, b, c) {
+    return (a + b + c) / 3;
+}
+function triangularMedian(a, b, c) {
+    if (c <= (a + b) / 2) {
+        return b - Math.sqrt((b - a) * (b - c)) / Math.SQRT2;
+    }
+    if (c > (a + b) / 2) {
+        return a + Math.sqrt((b - a) * (c - a)) / Math.SQRT2;
+    }
+    return NaN;
+}
+function triangularMode(a, b, c) {
+    return c;
+}
+function triangularSample(a, b, c, rng) {
+    const u = invokeRng(rng);
+    if (u < (c - a) / (b - a)) {
+        return a + Math.sqrt(u * (b - a) * (c - a));
+    }
+    return b - Math.sqrt((1 - u) * (b - a) * (b - c));
+}
+function triangularVariance(a, b, c) {
+    const ab = a - b;
+    const ac = a - c;
+    const bc = b - c;
+    return (ab * ab + ac * ac + bc * bc) / 36;
+}
+/** Pure-core Triangular distribution namespace. */
+const triangular = {
+    pdf: triangularPdf,
+    cdf: triangularCdf,
+    inv: triangularInv,
+    mean: triangularMean,
+    median: triangularMedian,
+    mode: triangularMode,
+    sample: triangularSample,
+    variance: triangularVariance,
+};
+function arcsinePdf(x, a, b) {
+    if (b <= a) {
+        return NaN;
+    }
+    if (x <= a || x >= b) {
+        return 0;
+    }
+    return (2 / Math.PI) * Math.pow(Math.pow(b - a, 2) - Math.pow(2 * x - a - b, 2), -0.5);
+}
+function arcsineCdf(x, a, b) {
+    if (x < a) {
+        return 0;
+    }
+    if (x < b) {
+        return (2 / Math.PI) * Math.asin(Math.sqrt((x - a) / (b - a)));
+    }
+    return 1;
+}
+function arcsineInv(p, a, b) {
+    return a + (0.5 - 0.5 * Math.cos(Math.PI * p)) * (b - a);
+}
+function arcsineMean(a, b) {
+    if (b <= a) {
+        return NaN;
+    }
+    return (a + b) / 2;
+}
+function arcsineMedian(a, b) {
+    if (b <= a) {
+        return NaN;
+    }
+    return (a + b) / 2;
+}
+function arcsineMode() {
+    return undefined;
+}
+function arcsineSample(a, b, rng) {
+    return (a + b) / 2 + ((b - a) / 2) * Math.sin(2 * Math.PI * uniformSample(0, 1, rng));
+}
+function arcsineVariance(a, b) {
+    if (b <= a) {
+        return NaN;
+    }
+    return Math.pow(b - a, 2) / 8;
+}
+/** Pure-core Arcsine distribution namespace. */
+const arcsine = {
+    pdf: arcsinePdf,
+    cdf: arcsineCdf,
+    inv: arcsineInv,
+    mean: arcsineMean,
+    median: arcsineMedian,
+    mode: arcsineMode,
+    sample: arcsineSample,
+    variance: arcsineVariance,
+};
+
+const XLEG = [
+    0.9815606342467192, 0.9041172563704749, 0.7699026741943047, 0.5873179542866175,
+    0.3678314989981802, 0.1252334085114689,
+];
+const ALEG = [
+    0.04717533638651183, 0.10693932599531843, 0.16007832854334622, 0.20316742672306592,
+    0.2334925365383548, 0.24914704581340277,
+];
+const XLEGQ = [
+    0.9894009349916499, 0.9445750230732326, 0.8656312023878318, 0.755404408355003, 0.6178762444026438,
+    0.45801677765722737, 0.2816035507792589, 0.09501250983763744,
+];
+const ALEGQ = [
+    0.027152459411754096, 0.062253523938647894, 0.09515851168249279, 0.12462897125553388,
+    0.14959598881657674, 0.16915651939500254, 0.18260341504492358, 0.1894506104550685,
+];
+function tukeyWprob(w, rr, cc) {
+    const nleg = 12;
+    const ihalf = 6;
+    const c1 = -30;
+    const c2 = -50;
+    const c3 = 60;
+    const bb = 8;
+    const wlar = 3;
+    const wincr1 = 2;
+    const wincr2 = 3;
+    const qsqz = w * 0.5;
+    if (qsqz >= bb) {
+        return 1;
+    }
+    let prW = 2 * normalCdf(qsqz, 0, 1) - 1;
+    if (prW >= Math.exp(c2 / cc)) {
+        prW = Math.pow(prW, cc);
+    }
+    else {
+        prW = 0;
+    }
+    const wincr = w > wlar ? wincr1 : wincr2;
+    let blb = qsqz;
+    const binc = (bb - qsqz) / wincr;
+    let bub = blb + binc;
+    let einsum = 0;
+    const cc1 = cc - 1;
+    for (let wi = 1; wi <= wincr; wi += 1) {
+        let elsum = 0;
+        const a = 0.5 * (bub + blb);
+        const b = 0.5 * (bub - blb);
+        for (let jj = 1; jj <= nleg; jj += 1) {
+            let j;
+            let xx;
+            if (ihalf < jj) {
+                j = nleg - jj + 1;
+                xx = XLEG[j - 1];
+            }
+            else {
+                j = jj;
+                xx = -XLEG[j - 1];
+            }
+            const c = b * xx;
+            const ac = a + c;
+            const qexpo = ac * ac;
+            if (qexpo > c3) {
+                break;
+            }
+            const pplus = 2 * normalCdf(ac, 0, 1);
+            const pminus = 2 * normalCdf(ac, w, 1);
+            let rinsum = pplus * 0.5 - pminus * 0.5;
+            if (rinsum >= Math.exp(c1 / cc1)) {
+                rinsum = ALEG[j - 1] * Math.exp(-(0.5 * qexpo)) * Math.pow(rinsum, cc1);
+                elsum += rinsum;
+            }
+        }
+        elsum *= (2 * b * cc) / Math.sqrt(2 * Math.PI);
+        einsum += elsum;
+        blb = bub;
+        bub += binc;
+    }
+    prW += einsum;
+    if (prW <= Math.exp(c1 / rr)) {
+        return 0;
+    }
+    prW = Math.pow(prW, rr);
+    if (prW >= 1) {
+        return 1;
+    }
+    return prW;
+}
+function tukeyQinv(p, c, v) {
+    const p0 = 0.322232421088;
+    const q0 = 0.099348462606;
+    const p1 = -1;
+    const q1 = 0.588581570495;
+    const p2 = -0.342242088547;
+    const q2 = 0.531103462366;
+    const p3 = -0.204231210125;
+    const q3 = 0.10353775285;
+    const p4 = -453642210148e-16;
+    const q4 = 0.0038560700634;
+    const c1 = 0.8832;
+    const c2 = 0.2368;
+    const c4 = 1.208;
+    const c5 = 1.4142;
+    const vmax = 120;
+    const ps = 0.5 - 0.5 * p;
+    const yi = Math.sqrt(Math.log(1 / (ps * ps)));
+    let t = yi +
+        ((((yi * p4 + p3) * yi + p2) * yi + p1) * yi + p0) /
+            ((((yi * q4 + q3) * yi + q2) * yi + q1) * yi + q0);
+    if (v < vmax) {
+        t += (t * t * t + t) / v / 4;
+    }
+    let q = c1 - c2 * t;
+    if (v < vmax) {
+        q += -1.214 / v + (c4 * t) / v;
+    }
+    return t * (q * Math.log(c - 1) + c5);
+}
+function tukeySubintervalIntegral(ctx, twa1) {
+    const nlegq = 16;
+    const ihalfq = 8;
+    const eps1 = -30;
+    let otsum = 0;
+    for (let jj = 1; jj <= nlegq; jj += 1) {
+        let j;
+        let t1;
+        if (ihalfq < jj) {
+            j = jj - ihalfq - 1;
+            t1 =
+                ctx.f2lf +
+                    ctx.f21 * Math.log(twa1 + XLEGQ[j] * ctx.ulen) -
+                    (XLEGQ[j] * ctx.ulen + twa1) * ctx.ff4;
+        }
+        else {
+            j = jj - 1;
+            t1 =
+                ctx.f2lf +
+                    ctx.f21 * Math.log(twa1 - XLEGQ[j] * ctx.ulen) +
+                    (XLEGQ[j] * ctx.ulen - twa1) * ctx.ff4;
+        }
+        if (t1 >= eps1) {
+            const qsqz = ihalfq < jj
+                ? ctx.q * Math.sqrt((XLEGQ[j] * ctx.ulen + twa1) * 0.5)
+                : ctx.q * Math.sqrt((-(XLEGQ[j] * ctx.ulen) + twa1) * 0.5);
+            const wprb = tukeyWprob(qsqz, ctx.rr, ctx.cc);
+            const rotsum = wprb * ALEGQ[j] * Math.exp(t1);
+            otsum += rotsum;
+        }
+    }
+    return otsum;
+}
+/**
+ * Evaluates the Tukey studentized range cumulative distribution function `P(Q <= q)`
+ * using the R `ptukey` algorithm. Exported directly for downstream pure-core callers (`hypothesis`).
+ */
+function tukeyCdf(q, nmeans, df) {
+    const rr = 1;
+    const cc = nmeans;
+    const eps2 = 1e-14;
+    const dhaf = 100;
+    const dquar = 800;
+    const deigh = 5000;
+    const dlarg = 25000;
+    const ulen1 = 1;
+    const ulen2 = 0.5;
+    const ulen3 = 0.25;
+    const ulen4 = 0.125;
+    if (q <= 0) {
+        return 0;
+    }
+    if (df < 2 || cc < 2) {
+        return NaN;
+    }
+    if (!Number.isFinite(q)) {
+        return 1;
+    }
+    if (df > dlarg) {
+        return tukeyWprob(q, rr, cc);
+    }
+    const f2 = df * 0.5;
+    let f2lf = f2 * Math.log(df) - df * Math.log(2) - gammaln(f2);
+    const f21 = f2 - 1;
+    const ff4 = df * 0.25;
+    let ulen;
+    if (df <= dhaf) {
+        ulen = ulen1;
+    }
+    else if (df <= dquar) {
+        ulen = ulen2;
+    }
+    else if (df <= deigh) {
+        ulen = ulen3;
+    }
+    else {
+        ulen = ulen4;
+    }
+    f2lf += Math.log(ulen);
+    const ctx = { q, rr, cc, ulen, f2lf, f21, ff4 };
+    let ans = 0;
+    let otsum = 0;
+    for (let i = 1; i <= 50; i += 1) {
+        const twa1 = (2 * i - 1) * ulen;
+        otsum = tukeySubintervalIntegral(ctx, twa1);
+        if (i * ulen >= 1 && otsum <= eps2) {
+            break;
+        }
+        ans += otsum;
+    }
+    if (otsum > eps2) {
+        throw new Error('tukey.cdf failed to converge');
+    }
+    if (ans > 1) {
+        ans = 1;
+    }
+    return ans;
+}
+/**
+ * Evaluates the Tukey studentized range quantile function `Q_p`
+ * using the R `qtukey` secant iteration over `tukeyCdf`.
+ */
+function tukeyInv(p, nmeans, df) {
+    const cc = nmeans;
+    const eps = 0.0001;
+    const maxiter = 50;
+    if (df < 2 || cc < 2) {
+        return NaN;
+    }
+    if (p < 0 || p > 1) {
+        return NaN;
+    }
+    if (p === 0) {
+        return 0;
+    }
+    if (p === 1) {
+        return Infinity;
+    }
+    let x0 = tukeyQinv(p, cc, df);
+    let valx0 = tukeyCdf(x0, nmeans, df) - p;
+    let x1 = valx0 > 0 ? Math.max(0, x0 - 1) : x0 + 1;
+    let valx1 = tukeyCdf(x1, nmeans, df) - p;
+    for (let iter = 1; iter < maxiter; iter += 1) {
+        let ans = x1 - (valx1 * (x1 - x0)) / (valx1 - valx0);
+        valx0 = valx1;
+        x0 = x1;
+        if (ans < 0) {
+            ans = 0;
+            valx1 = -p;
+        }
+        else {
+            valx1 = tukeyCdf(ans, nmeans, df) - p;
+        }
+        x1 = ans;
+        const xabs = Math.abs(x1 - x0);
+        if (xabs < eps) {
+            return ans;
+        }
+    }
+    throw new Error('tukey.inv failed to converge');
+}
+/** Pure-core Tukey studentized range distribution namespace. */
+const tukey = {
+    cdf: tukeyCdf,
+    inv: tukeyInv,
+};
+
+function poissonPdf(k, l) {
+    if (l < 0 || k % 1 !== 0 || k < 0) {
+        return 0;
+    }
+    const expNegL = Math.exp(-l);
+    if (k === 0) {
+        return expNegL;
+    }
+    if (l === 0) {
+        return 0;
+    }
+    const power = Math.pow(l, k);
+    const fact = factorial(k);
+    if (Number.isFinite(power) && Number.isFinite(fact) && power > 1e-300 && expNegL > 1e-300) {
+        return (power * expNegL) / fact;
+    }
+    return Math.exp(k * Math.log(l) - l - loggam(k + 1));
+}
+function poissonCdf(x, l) {
+    if (x < 0) {
+        return 0;
+    }
+    const terms = [];
+    for (let k = 0; k <= x; k += 1) {
+        terms.push(poissonPdf(k, l));
+    }
+    return sum(terms);
+}
+function poissonMean(l) {
+    return l;
+}
+function poissonVariance(l) {
+    return l;
+}
+function poissonSampleSmall(l, rng) {
+    const limit = Math.exp(-l);
+    let p = 1;
+    let k = 0;
+    do {
+        k += 1;
+        p *= invokeRng(rng);
+    } while (p > limit);
+    return k - 1;
+}
+function poissonSampleLarge(l, rng) {
+    const lam = l;
+    const slam = Math.sqrt(lam);
+    const loglam = Math.log(lam);
+    const b = 0.931 + 2.53 * slam;
+    const a = -0.059 + 0.02483 * b;
+    const invalpha = 1.1239 + 1.1328 / (b - 3.4);
+    const vr = 0.9277 - 3.6224 / (b - 2);
+    while (true) {
+        const u = invokeRng(rng) - 0.5;
+        const v = invokeRng(rng);
+        const us = 0.5 - Math.abs(u);
+        const k = Math.floor(((2 * a) / us + b) * u + lam + 0.43);
+        if (us >= 0.07 && v <= vr) {
+            return k;
+        }
+        if (k < 0 || (us < 0.013 && v > us)) {
+            continue;
+        }
+        if (Math.log(v) + Math.log(invalpha) - Math.log(a / (us * us) + b) <=
+            -lam + k * loglam - loggam(k + 1)) {
+            return k;
+        }
+    }
+}
+function poissonSample(l, rng) {
+    return l < 10 ? poissonSampleSmall(l, rng) : poissonSampleLarge(l, rng);
+}
+/**
+ * Pure Poisson discrete distribution
+ * (`pdf`, `cdf`, `mean`, `variance`, `sampleSmall`, `sampleLarge`, `sample`).
+ */
+const poisson = {
+    pdf: poissonPdf,
+    cdf: poissonCdf,
+    mean: poissonMean,
+    variance: poissonVariance,
+    sampleSmall: poissonSampleSmall,
+    sampleLarge: poissonSampleLarge,
+    sample: poissonSample,
+};
+
+function callPoint(statics, method, x, params) {
+    const fn = statics[method];
+    if (typeof fn !== 'function') {
+        throw new TypeError(`Distribution static method '${method}' is not a function`);
+    }
+    return fn.call(statics, x, params.a, params.b, params.c);
+}
+function invokePointMethod(jStat, statics, method, self, x) {
+    const params = { a: self._a, b: self._b, c: self._c };
+    let target = x;
+    if (!target && target !== 0) {
+        target = self.data;
+    }
+    if (typeof target !== 'number') {
+        return jStat.fn.map.call(target, (v) => callPoint(statics, method, v, params));
+    }
+    return callPoint(statics, method, target, params);
+}
+function callSample(statics, params) {
+    if (typeof statics.sample !== 'function') {
+        throw new TypeError("Distribution static method 'sample' is not a function");
+    }
+    return statics.sample(params.a, params.b, params.c);
+}
+function invokeSampleMethod(statics, self, arr) {
+    const params = { a: self._a, b: self._b, c: self._c };
+    if (arr) {
+        alter(arr, () => callSample(statics, params));
+        return arr;
+    }
+    return callSample(statics, params);
+}
+function invokeMomentMethod(statics, method, self) {
+    const fn = statics[method];
+    if (typeof fn !== 'function') {
+        throw new TypeError(`Distribution static method '${method}' is not a function`);
+    }
+    return fn.call(statics, self._a, self._b, self._c);
+}
+/**
+ * Wraps a 1-parameter pure-core distribution sampler with dynamic call-time RNG lookup (`AC-06`).
+ */
+function bindSampler1(jStat, sampler) {
+    return function sample(a) {
+        return sampler(a, getActiveRandomFn(jStat));
+    };
+}
+/**
+ * Wraps a 2-parameter pure-core distribution sampler with dynamic call-time RNG lookup (`AC-06`).
+ */
+function bindSampler2(jStat, sampler) {
+    return function sample(a, b) {
+        return sampler(a, b, getActiveRandomFn(jStat));
+    };
+}
+/**
+ * Wraps a 3-parameter pure-core distribution sampler with dynamic call-time RNG lookup (`AC-06`).
+ */
+function bindSampler3(jStat, sampler) {
+    return function sample(a, b, c) {
+        return sampler(a, b, c, getActiveRandomFn(jStat));
+    };
+}
+/**
+ * Builds an isolated callable & constructable distribution constructor, its exact 8 prototype
+ * methods, and its `jStat.fn` data-binding factory with compile-time static surface checking.
+ */
+function createDistribution(jStat, statics) {
+    function DistributionCtor(a, b, c) {
+        if (!(this instanceof DistributionCtor)) {
+            return new rawCtor(a, b, c);
+        }
+        this._a = a;
+        this._b = b;
+        this._c = c;
+        return this;
+    }
+    const rawCtor = DistributionCtor;
+    const ctorStatics = DistributionCtor;
+    Object.assign(DistributionCtor, statics);
+    const proto = rawCtor.prototype;
+    proto.pdf = function pdf(x) {
+        return invokePointMethod(jStat, ctorStatics, 'pdf', this, x);
+    };
+    proto.cdf = function cdf(x) {
+        return invokePointMethod(jStat, ctorStatics, 'cdf', this, x);
+    };
+    proto.inv = function inv(x) {
+        return invokePointMethod(jStat, ctorStatics, 'inv', this, x);
+    };
+    proto.sample = function sample(arr) {
+        return invokeSampleMethod(ctorStatics, this, arr);
+    };
+    proto.mean = function mean() {
+        return invokeMomentMethod(ctorStatics, 'mean', this);
+    };
+    proto.median = function median() {
+        return invokeMomentMethod(ctorStatics, 'median', this);
+    };
+    proto.mode = function mode() {
+        return invokeMomentMethod(ctorStatics, 'mode', this);
+    };
+    proto.variance = function variance() {
+        return invokeMomentMethod(ctorStatics, 'variance', this);
+    };
+    function boundFactory(a, b, c) {
+        const instance = rawCtor(a, b, c);
+        instance.data = this;
+        return instance;
+    }
+    return {
+        ctor: DistributionCtor,
+        boundFactory: boundFactory,
+    };
+}
+
+function attachBeta(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: beta.pdf,
+        cdf: beta.cdf,
+        inv: beta.inv,
+        mean: beta.mean,
+        median: beta.median,
+        mode: beta.mode,
+        sample: bindSampler2(jStat, beta.sample),
+        variance: beta.variance,
+    });
+    jStat.beta = ctor;
+    jStat.fn.beta = boundFactory;
+}
+function attachKumaraswamy(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: kumaraswamy.pdf,
+        cdf: kumaraswamy.cdf,
+        inv: kumaraswamy.inv,
+        mean: kumaraswamy.mean,
+        median: kumaraswamy.median,
+        mode: kumaraswamy.mode,
+        variance: kumaraswamy.variance,
+    });
+    jStat.kumaraswamy = ctor;
+    jStat.fn.kumaraswamy = boundFactory;
+}
+function attachPareto(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: pareto.pdf,
+        cdf: pareto.cdf,
+        inv: pareto.inv,
+        mean: pareto.mean,
+        median: pareto.median,
+        mode: pareto.mode,
+        variance: pareto.variance,
+    });
+    jStat.pareto = ctor;
+    jStat.fn.pareto = boundFactory;
+}
+function attachUniform(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: uniform.pdf,
+        cdf: uniform.cdf,
+        inv: uniform.inv,
+        mean: uniform.mean,
+        median: uniform.median,
+        mode: uniform.mode,
+        sample: bindSampler2(jStat, uniform.sample),
+        variance: uniform.variance,
+    });
+    jStat.uniform = ctor;
+    jStat.fn.uniform = boundFactory;
+}
+function attachTriangular(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: triangular.pdf,
+        cdf: triangular.cdf,
+        inv: triangular.inv,
+        mean: triangular.mean,
+        median: triangular.median,
+        mode: triangular.mode,
+        sample: bindSampler3(jStat, triangular.sample),
+        variance: triangular.variance,
+    });
+    jStat.triangular = ctor;
+    jStat.fn.triangular = boundFactory;
+}
+function attachArcsine(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: arcsine.pdf,
+        cdf: arcsine.cdf,
+        inv: arcsine.inv,
+        mean: arcsine.mean,
+        median: arcsine.median,
+        mode: arcsine.mode,
+        sample: bindSampler2(jStat, arcsine.sample),
+        variance: arcsine.variance,
+    });
+    jStat.arcsine = ctor;
+    jStat.fn.arcsine = boundFactory;
+}
+function attachTukey(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        cdf: tukey.cdf,
+        inv: tukey.inv,
+    });
+    jStat.tukey = ctor;
+    jStat.fn.tukey = boundFactory;
+}
+/**
+ * Attaches the 7 continuous bounded & studentized-range distributions
+ * (`beta`, `kumaraswamy`, `pareto`, `uniform`, `triangular`, `arcsine`, `tukey`)
+ * onto `jStat` and `jStat.fn`.
+ */
+function attachContinuousBoundedDistributions(jStat) {
+    attachBeta(jStat);
+    attachKumaraswamy(jStat);
+    attachPareto(jStat);
+    attachUniform(jStat);
+    attachTriangular(jStat);
+    attachArcsine(jStat);
+    attachTukey(jStat);
+}
+
+function attachGamma(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: gamma.pdf,
+        cdf: gamma.cdf,
+        inv: gamma.inv,
+        mean: gamma.mean,
+        mode: gamma.mode,
+        sample: bindSampler2(jStat, gamma.sample),
+        variance: gamma.variance,
+    });
+    jStat.gamma = ctor;
+    jStat.fn.gamma = boundFactory;
+}
+function attachInvgamma(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: invgamma.pdf,
+        cdf: invgamma.cdf,
+        inv: invgamma.inv,
+        mean: invgamma.mean,
+        mode: invgamma.mode,
+        sample: bindSampler2(jStat, invgamma.sample),
+        variance: invgamma.variance,
+    });
+    jStat.invgamma = ctor;
+    jStat.fn.invgamma = boundFactory;
+}
+function attachChisquare(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: chisquare.pdf,
+        cdf: chisquare.cdf,
+        inv: chisquare.inv,
+        mean: chisquare.mean,
+        median: chisquare.median,
+        mode: chisquare.mode,
+        sample: bindSampler1(jStat, chisquare.sample),
+        variance: chisquare.variance,
+    });
+    jStat.chisquare = ctor;
+    jStat.fn.chisquare = boundFactory;
+}
+function attachExponential(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: exponential.pdf,
+        cdf: exponential.cdf,
+        inv: exponential.inv,
+        mean: exponential.mean,
+        median: exponential.median,
+        mode: exponential.mode,
+        sample: bindSampler1(jStat, exponential.sample),
+        variance: exponential.variance,
+    });
+    jStat.exponential = ctor;
+    jStat.fn.exponential = boundFactory;
+}
+function attachWeibull(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: weibull.pdf,
+        cdf: weibull.cdf,
+        inv: weibull.inv,
+        mean: weibull.mean,
+        median: weibull.median,
+        mode: weibull.mode,
+        sample: bindSampler2(jStat, weibull.sample),
+        variance: weibull.variance,
+    });
+    jStat.weibull = ctor;
+    jStat.fn.weibull = boundFactory;
+}
+function attachCentralF(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: centralF.pdf,
+        cdf: centralF.cdf,
+        inv: centralF.inv,
+        mean: centralF.mean,
+        mode: centralF.mode,
+        sample: bindSampler2(jStat, centralF.sample),
+        variance: centralF.variance,
+    });
+    jStat.centralF = ctor;
+    jStat.fn.centralF = boundFactory;
+}
+/**
+ * Attaches the 6 continuous gamma-family distributions
+ * (`gamma`, `invgamma`, `chisquare`, `exponential`, `weibull`, `centralF`) onto `jStat` and `jStat.fn`.
+ */
+function attachContinuousGammaDistributions(jStat) {
+    attachGamma(jStat);
+    attachInvgamma(jStat);
+    attachChisquare(jStat);
+    attachExponential(jStat);
+    attachWeibull(jStat);
+    attachCentralF(jStat);
+}
+
+function attachNormal(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: normal.pdf,
+        cdf: normal.cdf,
+        inv: normal.inv,
+        mean: normal.mean,
+        median: normal.median,
+        mode: normal.mode,
+        sample: bindSampler2(jStat, normal.sample),
+        variance: normal.variance,
+    });
+    jStat.normal = ctor;
+    jStat.fn.normal = boundFactory;
+}
+function attachLognormal(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: lognormal.pdf,
+        cdf: lognormal.cdf,
+        inv: lognormal.inv,
+        mean: lognormal.mean,
+        median: lognormal.median,
+        mode: lognormal.mode,
+        sample: bindSampler2(jStat, lognormal.sample),
+        variance: lognormal.variance,
+    });
+    jStat.lognormal = ctor;
+    jStat.fn.lognormal = boundFactory;
+}
+function attachCauchy(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: cauchy.pdf,
+        cdf: cauchy.cdf,
+        inv: cauchy.inv,
+        median: cauchy.median,
+        mode: cauchy.mode,
+        sample: bindSampler2(jStat, cauchy.sample),
+    });
+    jStat.cauchy = ctor;
+    jStat.fn.cauchy = boundFactory;
+}
+function attachLaplace(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: laplace.pdf,
+        cdf: laplace.cdf,
+        mean: laplace.mean,
+        median: laplace.median,
+        mode: laplace.mode,
+        sample: bindSampler2(jStat, laplace.sample),
+        variance: laplace.variance,
+    });
+    jStat.laplace = ctor;
+    jStat.fn.laplace = boundFactory;
+}
+function attachStudentt(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: studentt.pdf,
+        cdf: studentt.cdf,
+        inv: studentt.inv,
+        mean: studentt.mean,
+        median: studentt.median,
+        mode: studentt.mode,
+        sample: bindSampler1(jStat, studentt.sample),
+        variance: studentt.variance,
+    });
+    jStat.studentt = ctor;
+    jStat.fn.studentt = boundFactory;
+}
+function attachNoncentralt(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: noncentralt.pdf,
+        cdf: noncentralt.cdf,
+    });
+    jStat.noncentralt = ctor;
+    jStat.fn.noncentralt = boundFactory;
+}
+/**
+ * Attaches the 6 continuous location-scale family distributions
+ * (`normal`, `lognormal`, `cauchy`, `laplace`, `studentt`, `noncentralt`) onto `jStat` and `jStat.fn`.
+ */
+function attachContinuousLocationDistributions(jStat) {
+    attachNormal(jStat);
+    attachLognormal(jStat);
+    attachCauchy(jStat);
+    attachLaplace(jStat);
+    attachStudentt(jStat);
+    attachNoncentralt(jStat);
+}
+
+function attachBinomial(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: binomial.pdf,
+        cdf: binomial.cdf,
+    });
+    jStat.binomial = ctor;
+    jStat.fn.binomial = boundFactory;
+}
+function attachNegbin(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: negbin.pdf,
+        cdf: negbin.cdf,
+    });
+    jStat.negbin = ctor;
+    jStat.fn.negbin = boundFactory;
+}
+function attachHypgeom(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: hypgeom.pdf,
+        cdf: hypgeom.cdf,
+    });
+    jStat.hypgeom = ctor;
+    jStat.fn.hypgeom = boundFactory;
+}
+function attachPoisson(jStat) {
+    const { ctor, boundFactory } = createDistribution(jStat, {
+        pdf: poisson.pdf,
+        cdf: poisson.cdf,
+        mean: poisson.mean,
+        sample: bindSampler1(jStat, poisson.sample),
+        sampleLarge: bindSampler1(jStat, poisson.sampleLarge),
+        sampleSmall: bindSampler1(jStat, poisson.sampleSmall),
+        variance: poisson.variance,
+    });
+    jStat.poisson = ctor;
+    jStat.fn.poisson = boundFactory;
+}
+/**
+ * Attaches the 4 discrete distributions (`binomial`, `negbin`, `hypgeom`, `poisson`)
+ * onto `jStat` and `jStat.fn`.
+ */
+function attachDiscreteDistributions(jStat) {
+    attachBinomial(jStat);
+    attachNegbin(jStat);
+    attachHypgeom(jStat);
+    attachPoisson(jStat);
+}
+
+/**
+ * Attaches all 23 distribution constructors, exact 145 static methods (with dynamic `_random_fn`
+ * binding across all 18 samplers), exact 8 prototype methods per distribution, and `jStat.fn`
+ * data-binding factories onto `jStat` (`REQ-014`, `REQ-038`, `ADR-001`, `ADR-006`, `ADR-009`, `ADR-011`).
+ */
+function attachDistributions(jStat) {
+    attachContinuousLocationDistributions(jStat);
+    attachContinuousGammaDistributions(jStat);
+    attachContinuousBoundedDistributions(jStat);
+    attachDiscreteDistributions(jStat);
+}
+
+/**
+ * Returns an independent deep copy of a 2D numeric matrix without mutating the input.
+ */
+function copyMatrix(mat) {
+    const result = [];
+    for (let r = 0; r < mat.length; r += 1) {
+        const sourceRow = mat[r];
+        const rowCopy = [];
+        for (let c = 0; c < sourceRow.length; c += 1) {
+            rowCopy.push(sourceRow[c]);
+        }
+        result.push(rowCopy);
+    }
+    return result;
+}
+/**
+ * Updates a single numeric vector entry in place via `splice` to avoid computed-key writes.
+ */
+function setCell$1(row, index, value) {
+    if (Number.isInteger(index) && index >= 0 && index < row.length) {
+        row.splice(index, 1, value);
+    }
+}
+/**
+ * Swaps two rows of a mutable matrix in place via `splice` when their indices differ.
+ */
+function swapRows(mat, rowA, rowB) {
+    if (rowA === rowB) {
+        return;
+    }
+    const first = mat[rowA];
+    const second = mat[rowB];
+    mat.splice(rowA, 1, second);
+    mat.splice(rowB, 1, first);
+}
+/**
+ * Normalizes IEEE-754 negative zero (`-0`) to `+0` while preserving all other numbers and `NaN`.
+ */
+function normalizeZero$1(value) {
+    return value === 0 ? 0 : value;
+}
+/**
+ * Returns `true` when `b` is a non-empty 2D column matrix (`number[][]`) rather than a 1D vector.
+ */
+function isColumnMatrix(b) {
+    return b.length > 0 && isArray(b[0]);
+}
+/**
+ * Extracts a fresh 1D numeric vector from either a 1D vector or an `n x 1` column matrix.
+ */
+function extractColumnVector(b) {
+    const vec = [];
+    if (isColumnMatrix(b)) {
+        for (let i = 0; i < b.length; i += 1) {
+            vec.push(b[i][0]);
+        }
+        return vec;
+    }
+    for (let i = 0; i < b.length; i += 1) {
+        vec.push(b[i]);
+    }
+    return vec;
+}
+/**
+ * Converts a 1D numeric vector `[x0, x1, ...]` into an `n x 1` column matrix `[[x0], [x1], ...]`.
+ */
+function toColumnMatrix(vec) {
+    const colMat = [];
+    for (let i = 0; i < vec.length; i += 1) {
+        colMat.push([vec[i]]);
+    }
+    return colMat;
+}
+/**
+ * Selects the partial-pivoting row index in `[startRow, rowLimit)` maximizing `|mat[r][col]|`,
+ * propagating `NaN` immediately so zero-diagonal rows cannot mask `NaN` entries below them.
+ */
+function findPivotRow(mat, col, startRow, rowLimit) {
+    let bestRow = startRow;
+    let bestAbs = Math.abs(mat[startRow][col]);
+    if (Number.isNaN(bestAbs)) {
+        return bestRow;
+    }
+    for (let r = startRow + 1; r < rowLimit; r += 1) {
+        const candAbs = Math.abs(mat[r][col]);
+        if (Number.isNaN(candAbs)) {
+            return r;
+        }
+        if (candAbs > bestAbs) {
+            bestAbs = candAbs;
+            bestRow = r;
+        }
+    }
+    return bestRow;
+}
+
+/**
+ * Horizontally concatenates matrices `a` and `b` (`[a | b]`) without mutating either input.
+ */
+function aug(a, b) {
+    const rowCount = a.length;
+    if (rowCount === 0) {
+        return [];
+    }
+    const result = [];
+    for (let i = 0; i < rowCount; i += 1) {
+        const rowA = a[i];
+        const rowB = b[i];
+        const combined = [];
+        for (let j = 0; j < rowA.length; j += 1) {
+            combined.push(rowA[j]);
+        }
+        for (let j = 0; j < rowB.length; j += 1) {
+            combined.push(rowB[j]);
+        }
+        result.push(combined);
+    }
+    return result;
+}
+/**
+ * Performs Gauss-Jordan elimination with `Math.abs` partial pivoting on the augmented matrix
+ * `[a | b]`, reducing it to `[I | X]` without mutating either input.
+ */
+function gauss_jordan(a, b) {
+    if (a.length === 0) {
+        return [];
+    }
+    const m = aug(a, b);
+    const h = m.length;
+    const w = m[0].length;
+    for (let y = 0; y < h; y += 1) {
+        const maxRow = findPivotRow(m, y, y, h);
+        swapRows(m, y, maxRow);
+        const pivotRow = m[y];
+        const pivotVal = pivotRow[y];
+        for (let y2 = y + 1; y2 < h; y2 += 1) {
+            const rowY2 = m[y2];
+            const factor = rowY2[y] / pivotVal;
+            if (Number.isFinite(factor)) {
+                setCell$1(rowY2, y, 0);
+                for (let col = y + 1; col < w; col += 1) {
+                    setCell$1(rowY2, col, rowY2[col] - pivotRow[col] * factor);
+                }
+            }
+            else {
+                for (let col = y; col < w; col += 1) {
+                    setCell$1(rowY2, col, rowY2[col] - pivotRow[col] * factor);
+                }
+            }
+        }
+    }
+    for (let y = h - 1; y >= 0; y -= 1) {
+        const rowY = m[y];
+        const pivot = rowY[y];
+        for (let y2 = 0; y2 < y; y2 += 1) {
+            const rowY2 = m[y2];
+            const lead = rowY2[y];
+            const ratio = lead / pivot;
+            if (Number.isFinite(ratio)) {
+                setCell$1(rowY2, y, 0);
+                for (let col = w - 1; col > y; col -= 1) {
+                    setCell$1(rowY2, col, rowY2[col] - (rowY[col] * lead) / pivot);
+                }
+            }
+            else {
+                for (let col = w - 1; col >= y; col -= 1) {
+                    setCell$1(rowY2, col, rowY2[col] - (rowY[col] * lead) / pivot);
+                }
+            }
+        }
+        setCell$1(rowY, y, normalizeZero$1(rowY[y] / pivot));
+        for (let col = h; col < w; col += 1) {
+            setCell$1(rowY, col, normalizeZero$1(rowY[col] / pivot));
+        }
+    }
+    return m;
+}
+/**
+ * Computes the inverse of a square matrix via `gauss_jordan(a, identity(rows, cols))`
+ * without mutating the input.
+ */
+function inv(a) {
+    const rows = a.length;
+    if (rows === 0) {
+        return [];
+    }
+    const cols = a[0].length;
+    if (cols === 0) {
+        return [];
+    }
+    const ident = identity(rows, cols);
+    const reduced = gauss_jordan(a, ident);
+    const totalCols = reduced[0].length;
+    const result = [];
+    for (let i = 0; i < rows; i += 1) {
+        const reducedRow = reduced[i];
+        const invRow = [];
+        for (let j = cols; j < totalCols; j += 1) {
+            invRow.push(reducedRow[j]);
+        }
+        result.push(invRow);
+    }
+    return result;
+}
+/**
+ * Computes the determinant of a square matrix in O(n^3) time via Gaussian elimination
+ * with `Math.abs` partial pivoting (REQ-021 / AC-02), normalizing `-0` to `0` without
+ * mutating the input.
+ */
+function det(a) {
+    const n = a.length;
+    if (n === 0) {
+        return 1;
+    }
+    if (n === 1) {
+        return normalizeZero$1(a[0][0]);
+    }
+    if (n === 2) {
+        return normalizeZero$1(a[0][0] * a[1][1] - a[0][1] * a[1][0]);
+    }
+    const work = copyMatrix(a);
+    let sign = 1;
+    let determinant = 1;
+    for (let col = 0; col < n; col += 1) {
+        const pivotRow = findPivotRow(work, col, col, n);
+        if (pivotRow !== col) {
+            swapRows(work, col, pivotRow);
+            sign = -sign;
+        }
+        const pivotRowVals = work[col];
+        const pivot = pivotRowVals[col];
+        if (Number.isNaN(pivot)) {
+            return NaN;
+        }
+        if (pivot === 0) {
+            return 0;
+        }
+        determinant *= pivot;
+        for (let row = col + 1; row < n; row += 1) {
+            const targetRow = work[row];
+            const factor = targetRow[col] / pivot;
+            if (factor !== 0) {
+                for (let c = col + 1; c < n; c += 1) {
+                    setCell$1(targetRow, c, targetRow[c] - factor * pivotRowVals[c]);
+                }
+            }
+        }
+    }
+    return normalizeZero$1(sign * determinant);
+}
+/**
+ * Solves `a * x = b` via Gaussian elimination with absolute-value partial pivoting
+ * (REQ-022 / AC-02) and back-substitution without mutating inputs.
+ */
+function gauss_elimination(a, b) {
+    const n = a.length;
+    if (n === 0 || a[0].length === 0) {
+        return [];
+    }
+    const work = aug(a, b);
+    const maug = work[0].length;
+    for (let i = 0; i < n; i += 1) {
+        const pivotRow = findPivotRow(work, i, i, n);
+        swapRows(work, i, pivotRow);
+        const rowI = work[i];
+        const diag = rowI[i];
+        for (let j = i + 1; j < n; j += 1) {
+            const rowJ = work[j];
+            const factor = rowJ[i] / diag;
+            for (let k = i + 1; k < maug; k += 1) {
+                setCell$1(rowJ, k, rowJ[k] - factor * rowI[k]);
+            }
+        }
+    }
+    const solution = [];
+    for (let i = 0; i < n; i += 1) {
+        solution.push(0);
+    }
+    for (let i = n - 1; i >= 0; i -= 1) {
+        const rowI = work[i];
+        let sum = 0;
+        for (let j = i + 1; j < n; j += 1) {
+            sum += solution[j] * rowI[j];
+        }
+        setCell$1(solution, i, normalizeZero$1((rowI[maug - 1] - sum) / rowI[i]));
+    }
+    return solution;
+}
+
+/**
+ * Solves an upper-triangular linear system `A * x = b` via back-substitution.
+ * Accepts either a 1D vector `b` (returns `Vector`) or an `n x 1` column matrix `b`
+ * (returns `Matrix`), without mutating inputs.
+ */
+function triaUpSolve(A, b) {
+    if (A.length === 0 || A[0].length === 0 || b.length === 0) {
+        return [];
+    }
+    const size = A[0].length;
+    const columnMode = isColumnMatrix(b);
+    const rhs = extractColumnVector(b);
+    const x = [];
+    for (let i = 0; i < size; i += 1) {
+        x.push(0);
+    }
+    for (let i = size - 1; i >= 0; i -= 1) {
+        const rowA = A[i];
+        let sum = 0;
+        for (let j = i + 1; j < size; j += 1) {
+            sum += x[j] * rowA[j];
+        }
+        setCell$1(x, i, (rhs[i] - sum) / rowA[i]);
+    }
+    return (columnMode ? toColumnMatrix(x) : x);
+}
+/**
+ * Solves a lower-triangular linear system `A * x = b` via forward-substitution.
+ * Accepts either a 1D vector `b` (returns `Vector`) or an `n x 1` column matrix `b`
+ * (returns `Matrix`), without mutating inputs.
+ */
+function triaLowSolve(A, b) {
+    if (A.length === 0 || A[0].length === 0 || b.length === 0) {
+        return [];
+    }
+    const size = A[0].length;
+    const columnMode = isColumnMatrix(b);
+    const rhs = extractColumnVector(b);
+    const x = [];
+    for (let i = 0; i < size; i += 1) {
+        const rowA = A[i];
+        let sum = 0;
+        for (let j = 0; j < i; j += 1) {
+            sum += rowA[j] * x[j];
+        }
+        x.push((rhs[i] - sum) / rowA[i]);
+    }
+    return (columnMode ? toColumnMatrix(x) : x);
+}
+/**
+ * Computes the Doolittle LU factorization `A = L * U` with unit lower-triangular `L`
+ * and upper-triangular `U`, preserving 1.x behavior without mutating `A`.
+ */
+function lu(A) {
+    const size = A.length;
+    if (size === 0) {
+        return [[], []];
+    }
+    const cols = A[0].length;
+    const L = [];
+    const U = [];
+    const lRow0 = [];
+    for (let c = 0; c < size; c += 1) {
+        lRow0.push(c === 0 ? 1 : 0);
+    }
+    L.push(lRow0);
+    const uRow0 = [];
+    for (let t = 0; t < cols; t += 1) {
+        uRow0.push(A[0][t]);
+    }
+    U.push(uRow0);
+    for (let l = 1; l < size; l += 1) {
+        const rowA = A[l];
+        const lRow = [];
+        const pivotLimit = l < cols ? l : cols;
+        for (let i = 0; i < pivotLimit; i += 1) {
+            let sum = 0;
+            for (let jj = 0; jj < i; jj += 1) {
+                sum += lRow[jj] * U[jj][i];
+            }
+            lRow.push((rowA[i] - sum) / U[i][i]);
+        }
+        for (let i = pivotLimit; i < l; i += 1) {
+            lRow.push(0);
+        }
+        lRow.push(1);
+        for (let c = l + 1; c < size; c += 1) {
+            lRow.push(0);
+        }
+        L.push(lRow);
+        const uRow = [];
+        for (let c = 0; c < pivotLimit; c += 1) {
+            uRow.push(0);
+        }
+        for (let j = l; j < cols; j += 1) {
+            let sum = 0;
+            for (let jj = 0; jj < l; jj += 1) {
+                sum += lRow[jj] * U[jj][j];
+            }
+            uRow.push(rowA[j] - sum);
+        }
+        U.push(uRow);
+    }
+    return [L, U];
+}
+/**
+ * Computes the lower-triangular Cholesky factor `T` satisfying `T * T^T = A`
+ * for a symmetric positive-definite matrix `A`, without mutating `A`.
+ */
+function cholesky(A) {
+    const size = A.length;
+    if (size === 0) {
+        return [];
+    }
+    const cols = A[0].length;
+    const T = [];
+    for (let row = 0; row < size; row += 1) {
+        const tRow = [];
+        for (let col = 0; col < row; col += 1) {
+            const colRow = T[col];
+            let sum = 0;
+            for (let k = 0; k < col; k += 1) {
+                sum += colRow[k] * tRow[k];
+            }
+            tRow.push((A[col][row] - sum) / colRow[col]);
+        }
+        let diagSum = 0;
+        for (let k = 0; k < row; k += 1) {
+            diagSum += tRow[k] * tRow[k];
+        }
+        tRow.push(Math.sqrt(A[row][row] - diagSum));
+        for (let col = row + 1; col < cols; col += 1) {
+            tRow.push(0);
+        }
+        T.push(tRow);
+    }
+    return T;
+}
+
+function extractColumn(mat, colIdx) {
+    const col = [];
+    for (let r = 0; r < mat.length; r += 1) {
+        col.push(mat[r][colIdx]);
+    }
+    return col;
+}
+function dotVectors(u, v) {
+    let sum = 0;
+    for (let i = 0; i < u.length; i += 1) {
+        sum += u[i] * v[i];
+    }
+    return sum;
+}
+function subtractScaledVector(target, basis, scale) {
+    const out = [];
+    for (let i = 0; i < target.length; i += 1) {
+        out.push(target[i] - basis[i] * scale);
+    }
+    return out;
+}
+function unitVector(dim, index) {
+    const vec = [];
+    for (let i = 0; i < dim; i += 1) {
+        vec.push(i === index ? 1 : 0);
+    }
+    return vec;
+}
+function scaleVector(vec, factor) {
+    const out = [];
+    for (let i = 0; i < vec.length; i += 1) {
+        out.push(vec[i] * factor);
+    }
+    return out;
+}
+function orthogonalizeAgainst(initial, basis) {
+    let current = initial;
+    for (let pass = 0; pass < 2; pass += 1) {
+        for (let b = 0; b < basis.length; b += 1) {
+            const q = basis[b];
+            const proj = dotVectors(q, current);
+            current = subtractScaledVector(current, q, proj);
+        }
+    }
+    const out = [];
+    for (let i = 0; i < current.length; i += 1) {
+        out.push(current[i]);
+    }
+    return out;
+}
+function reorthogonalizeColumn(col, colIndex, activeQCols, activeRowIndices, rMatrix) {
+    let current = col;
+    for (let m = 0; m < activeQCols.length; m += 1) {
+        const prevQ = activeQCols[m];
+        const prevRowIdx = activeRowIndices[m];
+        const delta = dotVectors(prevQ, current);
+        if (delta !== 0) {
+            const prevRRow = rMatrix[prevRowIdx];
+            setCell$1(prevRRow, colIndex, prevRRow[colIndex] + delta);
+            current = subtractScaledVector(current, prevQ, delta);
+        }
+    }
+    const out = [];
+    for (let i = 0; i < current.length; i += 1) {
+        out.push(current[i]);
+    }
+    return out;
+}
+function findOrthonormalCompletion(basis, dim) {
+    let bestIdx = 0;
+    let bestNorm = -1;
+    for (let e = 0; e < dim; e += 1) {
+        const cand = orthogonalizeAgainst(unitVector(dim, e), basis);
+        const candNorm = Math.sqrt(dotVectors(cand, cand));
+        if (candNorm > bestNorm) {
+            bestNorm = candNorm;
+            bestIdx = e;
+        }
+    }
+    const chosen = orthogonalizeAgainst(unitVector(dim, bestIdx), basis);
+    const chosenNorm = Math.sqrt(dotVectors(chosen, chosen));
+    return chosenNorm > 0 ? scaleVector(chosen, 1 / chosenNorm) : unitVector(dim, bestIdx);
+}
+function solveUpperRankAware(r, qtb) {
+    const p = r.length;
+    const indepIndices = [];
+    for (let j = 0; j < p; j += 1) {
+        if (r[j][j] !== 0) {
+            indepIndices.push(j);
+        }
+    }
+    if (indepIndices.length === p) {
+        return triaUpSolve(r, qtb);
+    }
+    if (indepIndices.length === 0) {
+        const zerosVec = [];
+        for (let j = 0; j < p; j += 1) {
+            zerosVec.push(0);
+        }
+        return zerosVec;
+    }
+    const rSub = [];
+    const qtbSub = [];
+    for (let a = 0; a < indepIndices.length; a += 1) {
+        const rowIdx = indepIndices[a];
+        const sourceRow = r[rowIdx];
+        const subRow = [];
+        for (let b = 0; b < indepIndices.length; b += 1) {
+            subRow.push(sourceRow[indepIndices[b]]);
+        }
+        rSub.push(subRow);
+        qtbSub.push(qtb[rowIdx]);
+    }
+    const xSub = triaUpSolve(rSub, qtbSub);
+    const result = [];
+    let subPos = 0;
+    for (let j = 0; j < p; j += 1) {
+        if (subPos < indepIndices.length && indepIndices[subPos] === j) {
+            result.push(xSub[subPos]);
+            subPos += 1;
+        }
+        else {
+            result.push(0);
+        }
+    }
+    return result;
+}
+function multiplyMatrices(left, right) {
+    const rows = left.length;
+    if (rows === 0 || right.length === 0) {
+        return [];
+    }
+    const inner = left[0].length;
+    const cols = right[0].length;
+    const result = [];
+    for (let i = 0; i < rows; i += 1) {
+        const leftRow = left[i];
+        const outRow = [];
+        for (let j = 0; j < cols; j += 1) {
+            let sum = 0;
+            for (let k = 0; k < inner; k += 1) {
+                sum += leftRow[k] * right[k][j];
+            }
+            outRow.push(sum);
+        }
+        result.push(outRow);
+    }
+    return result;
+}
+function householderStep(mat, col) {
+    const m = mat.length;
+    let tailSq = 0;
+    for (let k = col + 2; k < m; k += 1) {
+        const val = mat[k][col];
+        tailSq += val * val;
+    }
+    if (tailSq === 0) {
+        return mat;
+    }
+    const sub = mat[col + 1][col];
+    const factor = sub > 0 ? -1 : 1;
+    const alpha = factor * Math.sqrt(sub * sub + tailSq);
+    const r = Math.sqrt((alpha * alpha - sub * alpha) / 2);
+    if (r === 0 || !Number.isFinite(r)) {
+        return mat;
+    }
+    const twoR = 2 * r;
+    const w = [];
+    for (let k = 0; k < m; k += 1) {
+        if (k <= col) {
+            w.push(0);
+        }
+        else if (k === col + 1) {
+            w.push((sub - alpha) / twoR);
+        }
+        else {
+            w.push(mat[k][col] / twoR);
+        }
+    }
+    const p = [];
+    for (let row = 0; row < m; row += 1) {
+        const wRow = w[row];
+        const pRow = [];
+        for (let c = 0; c < m; c += 1) {
+            const diag = row === c ? 1 : 0;
+            pRow.push(diag - 2 * wRow * w[c]);
+        }
+        p.push(pRow);
+    }
+    return multiplyMatrices(p, multiplyMatrices(mat, p));
+}
+/**
+ * Computes the thin Modified Gram-Schmidt QR factorization `[Q, R]` of an `n x p` (`n >= p`)
+ * matrix (`Q` is `n x p` with orthonormal columns, `R` is `p x p` upper triangular, `Q * R = A`)
+ * without mutating `A`.
+ */
+function QR(A) {
+    const n = A.length;
+    if (n === 0) {
+        return [[], []];
+    }
+    const p = A[0].length;
+    if (p === 0) {
+        const emptyQ = [];
+        for (let i = 0; i < n; i += 1) {
+            emptyQ.push([]);
+        }
+        return [emptyQ, []];
+    }
+    const workCols = [];
+    const origNorms = [];
+    for (let j = 0; j < p; j += 1) {
+        const col = extractColumn(A, j);
+        workCols.push(col);
+        origNorms.push(Math.sqrt(dotVectors(col, col)));
+    }
+    const tolScale = Math.max(n, p) * 64 * Number.EPSILON;
+    const qCols = [];
+    const activeQCols = [];
+    const activeRowIndices = [];
+    const depIndices = [];
+    const rMatrix = [];
+    for (let j = 0; j < p; j += 1) {
+        const colJ = reorthogonalizeColumn(workCols[j], j, activeQCols, activeRowIndices, rMatrix);
+        const norm = Math.sqrt(dotVectors(colJ, colJ));
+        const rankTol = tolScale * origNorms[j];
+        if (norm <= rankTol) {
+            qCols.push([]);
+            depIndices.push(j);
+            const zeroRow = [];
+            for (let c = 0; c < p; c += 1) {
+                zeroRow.push(0);
+            }
+            rMatrix.push(zeroRow);
+        }
+        else {
+            const qCol = scaleVector(colJ, 1 / norm);
+            qCols.push(qCol);
+            activeQCols.push(qCol);
+            activeRowIndices.push(j);
+            const rRow = [];
+            for (let z = 0; z < j; z += 1) {
+                rRow.push(0);
+            }
+            rRow.push(norm);
+            for (let k = j + 1; k < p; k += 1) {
+                const colK = workCols[k];
+                const proj = dotVectors(qCol, colK);
+                rRow.push(proj);
+                workCols.splice(k, 1, subtractScaledVector(colK, qCol, proj));
+            }
+            rMatrix.push(rRow);
+        }
+    }
+    for (let d = 0; d < depIndices.length; d += 1) {
+        const depCol = depIndices[d];
+        const completed = findOrthonormalCompletion(activeQCols, n);
+        activeQCols.push(completed);
+        qCols.splice(depCol, 1, completed);
+    }
+    const qMatrix = [];
+    for (let i = 0; i < n; i += 1) {
+        const qRow = [];
+        for (let j = 0; j < p; j += 1) {
+            qRow.push(qCols[j][i]);
+        }
+        qMatrix.push(qRow);
+    }
+    return [qMatrix, rMatrix];
+}
+/**
+ * Reduces a real symmetric matrix to symmetric tridiagonal form via orthogonal Householder
+ * similarity transformations `P * A * P` (`HOUSEHOLDER-TRIDIAG-001`), preserving symmetry
+ * and trace without mutating the input.
+ */
+function householder(a) {
+    const m = a.length;
+    if (m === 0) {
+        return [];
+    }
+    let current = copyMatrix(a);
+    if (m <= 2) {
+        return current;
+    }
+    for (let i = 0; i < m - 2; i += 1) {
+        current = householderStep(current, i);
+    }
+    return current;
+}
+/**
+ * Solves the linear least-squares problem `min ||A * x - b||_2` via thin QR factorization
+ * (`R * x = Q^T * b`) without importing `arithmetic.ts` or mutating inputs.
+ * Accepts either a 1D vector `b` (returns `Vector`) or an `n x 1` column matrix `b`
+ * (returns `Matrix`), including 1-regressor (`m x 1`) design matrices.
+ */
+function lstsq(A, b) {
+    if (A.length === 0 || A[0].length === 0 || b.length === 0) {
+        return [];
+    }
+    const columnMode = isColumnMatrix(b);
+    const rhs = extractColumnVector(b);
+    const [q, r] = QR(A);
+    const n = A.length;
+    const p = A[0].length;
+    const qtb = [];
+    for (let j = 0; j < p; j += 1) {
+        let sum = 0;
+        for (let i = 0; i < n; i += 1) {
+            sum += q[i][j] * rhs[i];
+        }
+        qtb.push(sum);
+    }
+    const x = solveUpperRankAware(r, qtb);
+    return (columnMode ? toColumnMatrix(x) : x);
+}
+
+function isReadonlyData(value) {
+    return isArray(value);
+}
+function isReadonlyMatrix$1(arr) {
+    return arr.length > 0 && isArray(arr[0]);
+}
+function toReadonlyMatrix(arr) {
+    return isReadonlyMatrix$1(arr) ? arr : [arr];
+}
+function extractFirstRow(arr) {
+    return isReadonlyMatrix$1(arr) ? arr[0] : arr;
+}
+function readCell(mat, row, col) {
+    if (row < 0 || row >= mat.length) {
+        return NaN;
+    }
+    const targetRow = mat[row];
+    if (col < 0 || col >= targetRow.length) {
+        return NaN;
+    }
+    return targetRow[col];
+}
+function normalizeDotMatrix(arr) {
+    const mat = toReadonlyMatrix(arr);
+    if (mat.length !== 1 && mat[0].length === 1) {
+        return toReadonlyMatrix(transpose(mat));
+    }
+    return mat;
+}
+function dotRow(left, right) {
+    let sum = 0;
+    for (let i = 0; i < left.length; i += 1) {
+        sum += left[i] * (i < right.length ? right[i] : NaN);
+    }
+    return sum;
+}
+/**
+ * Adds a scalar or element-wise vector/matrix operand to `arr` without mutating inputs.
+ * Missing or shape-mismatched indices in `arg` yield `NaN` rather than throwing.
+ */
+function add(arr, arg) {
+    if (isReadonlyData(arg)) {
+        const other = toReadonlyMatrix(arg);
+        return map(arr, (value, row, col) => value + readCell(other, row, col));
+    }
+    return map(arr, (value) => value + arg);
+}
+/**
+ * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs
+ * (REQ-023 / AC-02). Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
+ * shape-mismatched entries without 1.x's `|| 0` coercion.
+ */
+function subtract(arr, arg) {
+    if (isReadonlyData(arg)) {
+        const other = toReadonlyMatrix(arg);
+        return map(arr, (value, row, col) => value - readCell(other, row, col));
+    }
+    return map(arr, (value) => value - arg);
+}
+/**
+ * Divides `arr` element-wise by a scalar, or right-divides by a square matrix via
+ * `multiply(arr, inv(arg))` (returning a scalar `number` for `1x1 / 1x1`) without mutating inputs.
+ */
+function divide(arr, arg) {
+    if (isReadonlyData(arg)) {
+        return multiply(arr, inv(toReadonlyMatrix(arg)));
+    }
+    return map(arr, (value) => value / arg);
+}
+/**
+ * Multiplies scalars, scalar-by-array/matrix pairs, or matrices via standard matrix product
+ * without mutating inputs. Returns a scalar `number` for scalar-by-scalar and `1xN * Nx1`
+ * products, and `Matrix` for all other matrix products.
+ */
+function multiply(arr, arg) {
+    if (!isReadonlyData(arr)) {
+        if (!isReadonlyData(arg)) {
+            return arr * arg;
+        }
+        return map(arg, (value) => arr * value);
+    }
+    if (!isReadonlyData(arg)) {
+        return map(arr, (value) => value * arg);
+    }
+    if (arr.length === 0 || arg.length === 0) {
+        return [];
+    }
+    const left = toReadonlyMatrix(arr);
+    const right = toReadonlyMatrix(arg);
+    const nrow = left.length;
+    const ncol = left[0].length;
+    const nrescols = right[0].length;
+    const innerMatch = ncol === right.length;
+    const res = [];
+    for (let row = 0; row < nrow; row += 1) {
+        const outRow = [];
+        for (let resCol = 0; resCol < nrescols; resCol += 1) {
+            if (!innerMatch) {
+                outRow.push(NaN);
+                continue;
+            }
+            let sum = 0;
+            for (let col = 0; col < ncol; col += 1) {
+                sum += readCell(left, row, col) * readCell(right, col, resCol);
+            }
+            outRow.push(sum);
+        }
+        res.push(outRow);
+    }
+    return nrow === 1 && nrescols === 1 ? res[0][0] : res;
+}
+/**
+ * Computes the outer product matrix `a[i] * b[j]` of dimensions `a.length x b.length`
+ * without mutating either input vector.
+ */
+function outer(a, b) {
+    const res = [];
+    for (let i = 0; i < a.length; i += 1) {
+        const aVal = a[i];
+        const outRow = [];
+        for (let j = 0; j < b.length; j += 1) {
+            const prod = aVal * b[j];
+            outRow.push(prod === 0 ? 0 : prod);
+        }
+        res.push(outRow);
+    }
+    return res;
+}
+/**
+ * Computes the dot product of 1D vectors, 1-row matrices, column vectors (`n x 1`, `n !== 1`),
+ * or row-wise dot products of multi-row matrices without mutating inputs.
+ */
+function dot(arr, arg) {
+    const left = normalizeDotMatrix(arr);
+    const right = normalizeDotMatrix(arg);
+    const res = [];
+    for (let row = 0; row < left.length; row += 1) {
+        const rightRow = row < right.length ? right[row] : [];
+        res.push(dotRow(left[row], rightRow));
+    }
+    return res.length === 1 ? res[0] : res;
+}
+/**
+ * Raises every element of `arr` to the scalar power `arg` without mutating `arr`.
+ */
+function pow(arr, arg) {
+    return map(arr, (value) => Math.pow(value, arg));
+}
+/**
+ * Computes `Math.exp(value)` element-wise across `arr` without mutating `arr`.
+ */
+function exp(arr) {
+    return map(arr, (value) => Math.exp(value));
+}
+/**
+ * Computes the natural logarithm `Math.log(value)` element-wise across `arr` without mutating `arr`.
+ */
+function log(arr) {
+    return map(arr, (value) => Math.log(value));
+}
+/**
+ * Computes `Math.abs(value)` element-wise across `arr` without mutating `arr`.
+ */
+function abs(arr) {
+    return map(arr, (value) => Math.abs(value));
+}
+/**
+ * Computes the `p`-norm of a vector (or the first row of a 2D matrix), defaulting `p = 2`
+ * when `p` is omitted or `NaN`.
+ */
+function norm(arr, p) {
+    const effectiveP = p === undefined || Number.isNaN(p) ? 2 : p;
+    const vec = extractFirstRow(arr);
+    let sum = 0;
+    for (let i = 0; i < vec.length; i += 1) {
+        sum += Math.pow(Math.abs(vec[i]), effectiveP);
+    }
+    return Math.pow(sum, 1 / effectiveP);
+}
+/**
+ * Computes the angle in radians between two vectors (or the first rows of 2D matrices),
+ * clamping finite floating-point cosine round-off overshoot to `[-1, 1]` while preserving `NaN`
+ * for zero-norm, non-finite, or `NaN` inputs.
+ */
+function angle(arr, arg) {
+    const left = extractFirstRow(arr);
+    const right = extractFirstRow(arg);
+    if (left.length !== right.length) {
+        return NaN;
+    }
+    const cosTheta = dotRow(left, right) / (norm(left) * norm(right));
+    if (Number.isFinite(cosTheta)) {
+        const clamped = cosTheta > 1 ? 1 : cosTheta < -1 ? -1 : cosTheta;
+        return Math.acos(clamped);
+    }
+    return Math.acos(cosTheta);
+}
+
+const MAX_SOLVER_ITERATIONS = 100000;
+const JACOBI_TOLERANCE = 1e-12;
+const JACOBI_MAX_ITER_MULTIPLIER = 100;
+function isMatrixValue(value) {
+    return value.length > 0 && Array.isArray(value[0]);
+}
+function asMatrix(value) {
+    if (typeof value === 'number') {
+        return [[value]];
+    }
+    if (value.length === 0) {
+        return [];
+    }
+    return isMatrixValue(value) ? value : [value];
+}
+function normalizeZero(value) {
+    return value === 0 ? 0 : value;
+}
+function setCell(row, index, value) {
+    if (Number.isInteger(index) && index >= 0 && index < row.length) {
+        row.splice(index, 1, value);
+    }
+}
+function scalarDot(u, v) {
+    const value = dot(u, v);
+    return typeof value === 'number' ? value : value[0];
+}
+function matAdd(left, right) {
+    return asMatrix(add(left, right));
+}
+function matMul(left, right) {
+    return asMatrix(multiply(left, right));
+}
+function matScale(mat, factor) {
+    return asMatrix(multiply(mat, factor));
+}
+function hasEmptySolverInput(a, b, x) {
+    return (a.length === 0 ||
+        a[0].length === 0 ||
+        b.length === 0 ||
+        b[0].length === 0 ||
+        x.length === 0 ||
+        x[0].length === 0);
+}
+function splitLdu(a) {
+    const n = a.length;
+    const l = [];
+    const d = [];
+    const u = [];
+    for (let i = 0; i < n; i += 1) {
+        const row = a[i];
+        const lRow = [];
+        const dRow = [];
+        const uRow = [];
+        for (let j = 0; j < n; j += 1) {
+            const val = row[j];
+            if (i > j) {
+                lRow.push(val);
+                dRow.push(0);
+                uRow.push(0);
+            }
+            else if (i < j) {
+                lRow.push(0);
+                dRow.push(0);
+                uRow.push(val);
+            }
+            else {
+                lRow.push(0);
+                dRow.push(val);
+                uRow.push(0);
+            }
+        }
+        l.push(lRow);
+        d.push(dRow);
+        u.push(uRow);
+    }
+    return { l, d, u };
+}
+function euclideanDiffNorm(leftMat, rightMat) {
+    let maxAbs = 0;
+    for (let i = 0; i < leftMat.length; i += 1) {
+        if (i >= rightMat.length) {
+            return NaN;
+        }
+        const leftRow = leftMat[i];
+        const rightRow = rightMat[i];
+        for (let j = 0; j < leftRow.length; j += 1) {
+            if (j >= rightRow.length) {
+                return NaN;
+            }
+            const delta = Math.abs(leftRow[j] - rightRow[j]);
+            if (Number.isNaN(delta)) {
+                return NaN;
+            }
+            if (delta > maxAbs) {
+                maxAbs = delta;
+            }
+        }
+    }
+    if (!Number.isFinite(maxAbs) || maxAbs === 0) {
+        return maxAbs;
+    }
+    let scaledSumSq = 0;
+    for (let i = 0; i < leftMat.length; i += 1) {
+        const leftRow = leftMat[i];
+        const rightRow = rightMat[i];
+        for (let j = 0; j < leftRow.length; j += 1) {
+            const scaled = (leftRow[j] - rightRow[j]) / maxAbs;
+            scaledSumSq += scaled * scaled;
+        }
+    }
+    return maxAbs * Math.sqrt(scaledSumSq);
+}
+function iterateLinearSystem(h, c, x, r) {
+    let prev = x;
+    let curr = matAdd(matMul(h, prev), c);
+    let diffNorm = euclideanDiffNorm(curr, prev);
+    let iter = 1;
+    while (Number.isFinite(diffNorm) &&
+        diffNorm > 0 &&
+        diffNorm > r &&
+        iter < MAX_SOLVER_ITERATIONS) {
+        prev = curr;
+        curr = matAdd(matMul(h, prev), c);
+        diffNorm = euclideanDiffNorm(curr, prev);
+        iter += 1;
+    }
+    return curr;
+}
+function findMaxOffDiagonal(mat) {
+    const n = mat.length;
+    let p = 0;
+    let q = 1;
+    let maxAbs = -1;
+    for (let i = 0; i < n; i += 1) {
+        const row = mat[i];
+        for (let j = 0; j < n; j += 1) {
+            const val = row[j];
+            if (Number.isNaN(val)) {
+                return { p: i, q: j, maxAbs: NaN, hasNaN: true };
+            }
+            if (i !== j) {
+                const absVal = Math.abs(val);
+                if (absVal > maxAbs) {
+                    maxAbs = absVal;
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+    }
+    return { p, q, maxAbs: maxAbs < 0 ? 0 : maxAbs, hasNaN: false };
+}
+function applyJacobiRotation(work, eigvecs, p, q) {
+    const rowP = work[p];
+    const rowQ = work[q];
+    const app = rowP[p];
+    const aqq = rowQ[q];
+    const apq = rowP[q];
+    if (!Number.isFinite(app) || !Number.isFinite(aqq) || !Number.isFinite(apq) || apq === 0) {
+        return false;
+    }
+    const tau = (0.5 * app - 0.5 * aqq) / apq;
+    const absTau = Math.abs(tau);
+    let t;
+    if (absTau > 1e154) {
+        t = 0.5 / tau;
+    }
+    else if (tau >= 0) {
+        t = 1 / (tau + Math.hypot(1, tau));
+    }
+    else {
+        t = -1 / (-tau + Math.hypot(1, tau));
+    }
+    const c = 1 / Math.hypot(1, t);
+    const s = t * c;
+    const rho = s / (1 + c);
+    const delta = t * apq;
+    setCell(rowP, p, app + delta);
+    setCell(rowQ, q, aqq - delta);
+    setCell(rowP, q, 0);
+    setCell(rowQ, p, 0);
+    const n = work.length;
+    for (let k = 0; k < n; k += 1) {
+        if (k !== p && k !== q) {
+            const rowK = work[k];
+            const akp = rowK[p];
+            const akq = rowK[q];
+            const newAkp = akp + s * (akq - rho * akp);
+            const newAkq = akq - s * (akp + rho * akq);
+            setCell(rowK, p, newAkp);
+            setCell(rowK, q, newAkq);
+            setCell(rowP, k, newAkp);
+            setCell(rowQ, k, newAkq);
+        }
+    }
+    for (let i = 0; i < n; i += 1) {
+        const eigRow = eigvecs[i];
+        const eip = eigRow[p];
+        const eiq = eigRow[q];
+        setCell(eigRow, p, eip + s * (eiq - rho * eip));
+        setCell(eigRow, q, eiq - s * (eip + rho * eiq));
+    }
+    return true;
+}
+function compareEigenPairsDesc(a, b) {
+    const aNaN = Number.isNaN(a.value);
+    const bNaN = Number.isNaN(b.value);
+    if (aNaN && bNaN) {
+        return 0;
+    }
+    if (aNaN) {
+        return 1;
+    }
+    if (bNaN) {
+        return -1;
+    }
+    if (a.value === b.value) {
+        return 0;
+    }
+    return b.value > a.value ? 1 : -1;
+}
+/**
+ * Solves `a * x = b` iteratively using the Gauss-Jacobi splitting `A = L + D + U`
+ * until the full Euclidean step norm `||x_{k+1} - x_k||_2 <= r` (capped at 100,000
+ * iterations) without mutating inputs.
+ */
+function gauss_jacobi(a, b, x, r) {
+    if (hasEmptySolverInput(a, b, x)) {
+        return [];
+    }
+    const { l, d, u } = splitLdu(a);
+    const invD = inv(d);
+    const h = matScale(matMul(invD, matAdd(l, u)), -1);
+    const c = matMul(invD, b);
+    return iterateLinearSystem(h, c, x, r);
+}
+/**
+ * Solves `a * x = b` iteratively using the Gauss-Seidel splitting `A = L + D + U`
+ * until the full Euclidean step norm `||x_{k+1} - x_k||_2 <= r` (capped at 100,000
+ * iterations) without mutating inputs.
+ */
+function gauss_seidel(a, b, x, r) {
+    if (hasEmptySolverInput(a, b, x)) {
+        return [];
+    }
+    const { l, d, u } = splitLdu(a);
+    const invDL = inv(matAdd(d, l));
+    const h = matScale(matMul(invDL, u), -1);
+    const c = matMul(invDL, b);
+    return iterateLinearSystem(h, c, x, r);
+}
+/**
+ * Solves `a * x = b` iteratively using Successive Over-Relaxation (SOR) with relaxation
+ * factor `w` until the full Euclidean step norm `||x_{k+1} - x_k||_2 <= r` (capped at
+ * 100,000 iterations) without mutating inputs.
+ */
+function SOR(a, b, x, r, w) {
+    if (hasEmptySolverInput(a, b, x)) {
+        return [];
+    }
+    if (w === 0) {
+        return asMatrix(copy(x));
+    }
+    const { l, d, u } = splitLdu(a);
+    const invDWL = inv(matAdd(d, matScale(l, w)));
+    const rhs = asMatrix(subtract(matScale(d, 1 - w), matScale(u, w)));
+    const h = matMul(invDWL, rhs);
+    const c = matScale(matMul(invDWL, b), w);
+    return iterateLinearSystem(h, c, x, r);
+}
+/**
+ * Computes `[eigenvectors, eigenvalues]` of a real symmetric matrix `a` via orthogonal
+ * Jacobi Givens rotations until all off-diagonal entries satisfy `|a[i][j]| <= 1e-12`
+ * (capped at `100 * n * n` rotations) without mutating `a`.
+ */
+function jacobi(a) {
+    const n = a.length;
+    if (n === 0 || a[0].length === 0) {
+        return [[], []];
+    }
+    if (n === 1) {
+        return [identity(1, 1), [normalizeZero(a[0][0])]];
+    }
+    const work = asMatrix(copy(a));
+    const eigvecs = identity(n, n);
+    const maxIter = JACOBI_MAX_ITER_MULTIPLIER * n * n;
+    for (let iter = 0; iter < maxIter; iter += 1) {
+        const pivot = findMaxOffDiagonal(work);
+        if (pivot.hasNaN || !Number.isFinite(pivot.maxAbs) || pivot.maxAbs <= JACOBI_TOLERANCE) {
+            break;
+        }
+        if (!applyJacobiRotation(work, eigvecs, pivot.p, pivot.q)) {
+            break;
+        }
+    }
+    const eigenvalues = [];
+    for (let i = 0; i < n; i += 1) {
+        eigenvalues.push(normalizeZero(work[i][i]));
+    }
+    return [eigvecs, eigenvalues];
+}
+/**
+ * Performs Principal Component Analysis on an `m x n` (`m` features by `n` observations)
+ * matrix `X`, returning `[copy(X), D, Vt, Y]` with eigenvalues `D` sorted descending,
+ * orthonormal component rows `Vt`, and projected scores `Y = Vt * B` without mutating `X`.
+ */
+function PCA(X) {
+    const m = X.length;
+    if (m === 0) {
+        return [[], [], [], []];
+    }
+    const n = X[0].length;
+    if (n === 0) {
+        return [asMatrix(copy(X)), [], [], []];
+    }
+    const centered = [];
+    for (let i = 0; i < m; i += 1) {
+        const row = X[i];
+        const rowMean = sum(row) / n;
+        const centeredRow = [];
+        for (let j = 0; j < n; j += 1) {
+            centeredRow.push(row[j] - rowMean);
+        }
+        centered.push(centeredRow);
+    }
+    const denom = n - 1;
+    const cov = [];
+    for (let i = 0; i < m; i += 1) {
+        const covRow = [];
+        for (let j = 0; j < m; j += 1) {
+            covRow.push(scalarDot(centered[i], centered[j]) / denom);
+        }
+        cov.push(covRow);
+    }
+    const [eigenvectors, rawEigenvalues] = jacobi(cov);
+    const rawVt = asMatrix(transpose(eigenvectors));
+    const pairs = [];
+    for (let i = 0; i < m; i += 1) {
+        pairs.push({ value: rawEigenvalues[i], vector: rawVt[i] });
+    }
+    pairs.sort(compareEigenPairsDesc);
+    const sortedD = [];
+    const sortedVt = [];
+    for (let i = 0; i < m; i += 1) {
+        sortedD.push(pairs[i].value);
+        sortedVt.push(pairs[i].vector);
+    }
+    const scores = asMatrix(multiply(sortedVt, centered));
+    return [asMatrix(copy(X)), sortedD, sortedVt, scores];
+}
+
+function richardsonExtrapolate(initial) {
+    if (initial.length === 0) {
+        return [];
+    }
+    if (initial.length === 1) {
+        return [initial[0]];
+    }
+    let current = initial;
+    let m = 1;
+    while (current.length > 1) {
+        const factor = Math.pow(4, m);
+        const denom = factor - 1;
+        const next = [];
+        for (let j = 0; j < current.length - 1; j += 1) {
+            next.push((factor * current[j + 1] - current[j]) / denom);
+        }
+        current = next;
+        m += 1;
+    }
+    return [current[0]];
+}
+function findGridIndex(grid, target, tol) {
+    let found = -1;
+    for (let i = 0; i < grid.length; i += 1) {
+        if (Math.abs(grid[i] - target) <= tol) {
+            found = i;
+        }
+    }
+    return found;
+}
+function evalLegendre(n, z) {
+    let p1 = 1;
+    let p2 = 0;
+    for (let j = 1; j <= n; j += 1) {
+        const p3 = p2;
+        p2 = p1;
+        p1 = ((2 * j - 1) * z * p2 - (j - 1) * p3) / j;
+    }
+    const dp = (n * (z * p1 - p2)) / (z * z - 1);
+    return { p: p1, dp };
+}
+/**
+ * Solves the initial-value ODE `u'(t) = f(t, u)` starting at `(t0, u0)` with step `h`
+ * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`
+ * (ADR-006). Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
+ */
+function rungekutta(options) {
+    const { f, h, p, t0, u0, order } = options;
+    if (!Number.isFinite(h) || h <= 0) {
+        throw new RangeError('rungekutta requires a finite positive step size h > 0');
+    }
+    let t = t0;
+    let u = u0;
+    if (order === 2) {
+        if (t <= p && !Number.isFinite(p)) {
+            throw new RangeError('rungekutta requires a finite upper bound p when stepping');
+        }
+        while (t <= p) {
+            const nextT = t + h;
+            if (!(nextT > t)) {
+                throw new RangeError('rungekutta step size h does not advance t');
+            }
+            const k1 = h * invokeBinary(f, t, u);
+            const k2 = h * invokeBinary(f, nextT, u + k1);
+            u = u + (k1 + k2) / 2;
+            t = nextT;
+        }
+    }
+    else if (order === 4) {
+        if (t <= p && !Number.isFinite(p)) {
+            throw new RangeError('rungekutta requires a finite upper bound p when stepping');
+        }
+        const halfH = h / 2;
+        while (t <= p) {
+            const nextT = t + h;
+            if (!(nextT > t)) {
+                throw new RangeError('rungekutta step size h does not advance t');
+            }
+            const k1 = h * invokeBinary(f, t, u);
+            const k2 = h * invokeBinary(f, t + halfH, u + k1 / 2);
+            const k3 = h * invokeBinary(f, t + halfH, u + k2 / 2);
+            const k4 = h * invokeBinary(f, nextT, u + k3);
+            u = u + (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+            t = nextT;
+        }
+    }
+    return u;
+}
+/**
+ * Integrates `f(x)` over `[a, b]` using composite Simpson's rule with an even integer `n >= 2`
+ * subintervals (returns `NaN` for non-integer, `< 2`, or odd `n`).
+ */
+function simpson(f, a, b, n) {
+    if (!Number.isInteger(n) || n < 2 || n % 2 !== 0) {
+        return NaN;
+    }
+    const h = (b - a) / n;
+    let integral = invokeUnary(f, a);
+    for (let i = 1; i < n; i += 1) {
+        const weight = i % 2 !== 0 ? 4 : 2;
+        integral += weight * invokeUnary(f, a + i * h);
+    }
+    return (h / 3) * (integral + invokeUnary(f, b));
+}
+/**
+ * Integrates `f(x)` over `[a, b]` via Simpson-based Romberg Richardson extrapolation,
+ * returning a 1-element `[estimate]` vector (or `[]` when `order` is non-positive or non-finite).
+ */
+function romberg(f, a, b, order) {
+    if (!Number.isFinite(order) || order <= 0) {
+        return [];
+    }
+    const estimates = [];
+    const limit = order / 2;
+    let intervals = 2;
+    for (let i = 0; i < limit; i += 1) {
+        estimates.push(simpson(f, a, b, intervals));
+        intervals *= 2;
+    }
+    return richardsonExtrapolate(estimates);
+}
+/**
+ * Approximates the second derivative `f''(x)` from tabulated `(X, f)` samples via
+ * central-difference Richardson extrapolation starting at step `h`, returning `[estimate]`.
+ */
+function richardson(X, f, x, h) {
+    const centerIdx = findGridIndex(X, x, 0);
+    if (centerIdx < 0 || centerIdx + 1 >= X.length) {
+        return [];
+    }
+    const hMin = Math.abs(x - X[centerIdx + 1]);
+    if (!Number.isFinite(hMin) || !Number.isFinite(h) || h <= 0) {
+        return [];
+    }
+    const scale = Math.max(Math.abs(x), Math.abs(X[centerIdx + 1]), hMin);
+    const stepTol = Math.min(hMin * 1e-6, scale * 1e-12);
+    const minStep = hMin - stepTol;
+    const estimates = [];
+    let step = h;
+    while (step >= minStep) {
+        const coordScale = Math.max(Math.abs(x), step, hMin);
+        const lookupTol = Math.min(hMin * 1e-6, coordScale * 1e-12);
+        const rightIdx = findGridIndex(X, x + step, lookupTol);
+        const leftIdx = findGridIndex(X, x - step, lookupTol);
+        if (rightIdx < 0 || leftIdx < 0) {
+            estimates.push(NaN);
+        }
+        else {
+            estimates.push((f[rightIdx] - 2 * f[centerIdx] + f[leftIdx]) / (step * step));
+        }
+        step /= 2;
+    }
+    return richardsonExtrapolate(estimates);
+}
+/**
+ * Integrates `f(x)` over `[a, b]` using `n`-point Gauss-Legendre numerical quadrature
+ * (exact for polynomials of degree `<= 2n - 1`; REQ-029 / AC-04).
+ * Throws `RangeError` if `n` is not an integer `>= 1`.
+ */
+function gauss_quadrature(f, a, b, n) {
+    if (!Number.isInteger(n) || n < 1) {
+        throw new RangeError('gauss_quadrature requires an integer order n >= 1');
+    }
+    if (a === b) {
+        return 0;
+    }
+    const mid = 0.5 * (a + b);
+    const half = 0.5 * (b - a);
+    const halfCount = Math.floor(n / 2);
+    let total = 0;
+    for (let k = 1; k <= halfCount; k += 1) {
+        let root = Math.cos((Math.PI * (k - 0.25)) / (n + 0.5));
+        let pp = 1;
+        for (let iter = 0; iter < 64; iter += 1) {
+            const evalResult = evalLegendre(n, root);
+            pp = evalResult.dp;
+            const delta = evalResult.p / pp;
+            root -= delta;
+            if (Math.abs(delta) <= 1e-15) {
+                if (delta !== 0) {
+                    pp = evalLegendre(n, root).dp;
+                }
+                break;
+            }
+        }
+        const weight = 2 / ((1 - root * root) * pp * pp);
+        const dx = half * root;
+        total += weight * (invokeUnary(f, mid - dx) + invokeUnary(f, mid + dx));
+    }
+    if (n % 2 === 1) {
+        const centerDp = evalLegendre(n, 0).dp;
+        const centerWeight = 2 / (centerDp * centerDp);
+        total += centerWeight * invokeUnary(f, mid);
+    }
+    return half * total;
+}
+/**
+ * Evaluates the Hermite interpolating polynomial matching `(X[i], F[i])` and derivatives `dF[i]`
+ * at `value` without mutating inputs.
+ */
+function hermite(X, F, dF, value) {
+    const n = X.length;
+    let result = 0;
+    for (let i = 0; i < n; i += 1) {
+        const xi = X[i];
+        let li = 1;
+        let dli = 0;
+        for (let j = 0; j < n; j += 1) {
+            if (i !== j) {
+                const diff = xi - X[j];
+                li *= (value - X[j]) / diff;
+                dli += 1 / diff;
+            }
+        }
+        const liSq = li * li;
+        const dx = value - xi;
+        const ai = (1 - 2 * dx * dli) * liSq;
+        const bi = dx * liSq;
+        result += ai * F[i] + bi * dF[i];
+    }
+    return result;
+}
+/**
+ * Evaluates the Lagrange interpolating polynomial through `(X[i], F[i])` at `value`
+ * without mutating inputs.
+ */
+function lagrange(X, F, value) {
+    const n = X.length;
+    let result = 0;
+    for (let i = 0; i < n; i += 1) {
+        const xi = X[i];
+        let term = F[i];
+        for (let j = 0; j < n; j += 1) {
+            if (i !== j) {
+                term *= (value - X[j]) / (xi - X[j]);
+            }
+        }
+        result += term;
+    }
+    return result;
+}
+/**
+ * Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])`
+ * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (ADR-004).
+ */
+function cubic_spline(X, F, value) {
+    const n = X.length;
+    if (n === 0) {
+        return NaN;
+    }
+    if (n === 1) {
+        return F[0];
+    }
+    const h = [];
+    for (let i = 0; i < n - 1; i += 1) {
+        h.push(X[i + 1] - X[i]);
+    }
+    if (n === 2) {
+        return F[0] + ((F[1] - F[0]) / h[0]) * (value - X[0]);
+    }
+    let s = 0;
+    while (s < n - 2 && X[s + 1] <= value) {
+        s += 1;
+    }
+    const mu = [0];
+    const sweepRhs = [0];
+    for (let i = 1; i < n - 1; i += 1) {
+        const hPrev = h[i - 1];
+        const hCurr = h[i];
+        const alpha = (3 / hCurr) * (F[i + 1] - F[i]) - (3 / hPrev) * (F[i] - F[i - 1]);
+        const l = 2 * (hPrev + hCurr) - hPrev * mu[i - 1];
+        mu.push(hCurr / l);
+        sweepRhs.push((alpha - hPrev * sweepRhs[i - 1]) / l);
+    }
+    let cNext = 0;
+    let cCurr = 0;
+    for (let j = n - 2; j >= s; j -= 1) {
+        cCurr = sweepRhs[j] - mu[j] * cNext;
+        if (j > s) {
+            cNext = cCurr;
+        }
+    }
+    const hs = h[s];
+    const dx = value - X[s];
+    const bs = (F[s + 1] - F[s]) / hs - (hs * (cNext + 2 * cCurr)) / 3;
+    const ds = (cNext - cCurr) / (3 * hs);
+    return F[s] + dx * (bs + dx * (cCurr + dx * ds));
+}
+
+/**
+ * Normalizes a scalar or numeric data / `JStatInstance` operand to a plain scalar or array.
+ */
+function normalizeScalarOrData(value, ctor) {
+    return typeof value === 'number' ? value : toPlainNumericData(value, ctor);
+}
+/**
+ * Normalizes a plain 1D vector or `JStatInstance` (1-row vector or `n x 1` column matrix)
+ * to a plain 1D `ReadonlyVector` without mutating inputs.
+ */
+function toPlainVector(value, ctor) {
+    if (isJStatInstance(value, ctor)) {
+        if (value.length === 0) {
+            return [];
+        }
+        return value.length === 1 ? value[0] : flattenInstance(value);
+    }
+    return value;
+}
+/**
+ * Returns scalar numeric results directly while wrapping vector/matrix outputs in `jStat(...)`.
+ */
+function wrapScalarOrData(result, jStat) {
+    return typeof result === 'number' ? result : jStat(result);
+}
+
+/**
+ * Attaches all 12 static linear-algebra arithmetic functions to `jStat` (`REQ-015`).
+ */
+function attachLinalgArithmeticStatics(jStat) {
+    function abs$1(arr) {
+        return abs(toPlainNumericData(arr, jStat));
+    }
+    function add$1(arr, arg) {
+        return add(toPlainNumericData(arr, jStat), normalizeScalarOrData(arg, jStat));
+    }
+    function angle$1(arr, arg) {
+        return angle(toPlainNumericData(arr, jStat), toPlainNumericData(arg, jStat));
+    }
+    function divide$1(arr, arg) {
+        return divide(toPlainNumericData(arr, jStat), normalizeScalarOrData(arg, jStat));
+    }
+    function dot$1(arr, arg) {
+        return dot(toPlainNumericData(arr, jStat), toPlainNumericData(arg, jStat));
+    }
+    function exp$1(arr) {
+        return exp(toPlainNumericData(arr, jStat));
+    }
+    function log$1(arr) {
+        return log(toPlainNumericData(arr, jStat));
+    }
+    function multiply$1(arr, arg) {
+        return multiply(normalizeScalarOrData(arr, jStat), normalizeScalarOrData(arg, jStat));
+    }
+    function norm$1(arr, p) {
+        return norm(toPlainNumericData(arr, jStat), p);
+    }
+    function outer$1(a, b) {
+        return outer(toPlainVector(a, jStat), toPlainVector(b, jStat));
+    }
+    function pow$1(arr, arg) {
+        return pow(toPlainNumericData(arr, jStat), arg);
+    }
+    function subtract$1(arr, arg) {
+        return subtract(toPlainNumericData(arr, jStat), normalizeScalarOrData(arg, jStat));
+    }
+    jStat.abs = abs$1;
+    jStat.add = add$1;
+    jStat.angle = angle$1;
+    jStat.divide = divide$1;
+    jStat.dot = dot$1;
+    jStat.exp = exp$1;
+    jStat.log = log$1;
+    jStat.multiply = multiply$1;
+    jStat.norm = norm$1;
+    jStat.outer = outer$1;
+    jStat.pow = pow$1;
+    jStat.subtract = subtract$1;
+}
+
+function attachFactorizationStatics(jStat) {
+    function QR$1(A) {
+        return QR(toPlainNumericData(A, jStat));
+    }
+    function aug$1(a, b) {
+        return aug(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat));
+    }
+    function cholesky$1(A) {
+        return cholesky(toPlainNumericData(A, jStat));
+    }
+    function det$1(a) {
+        return det(toPlainNumericData(a, jStat));
+    }
+    function gauss_elimination$1(a, b) {
+        return gauss_elimination(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat));
+    }
+    function gauss_jordan$1(a, b) {
+        return gauss_jordan(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat));
+    }
+    function householder$1(a) {
+        return householder(toPlainNumericData(a, jStat));
+    }
+    function inv$1(a) {
+        return inv(toPlainNumericData(a, jStat));
+    }
+    function lu$1(A) {
+        return lu(toPlainNumericData(A, jStat));
+    }
+    jStat.QR = QR$1;
+    jStat.aug = aug$1;
+    jStat.cholesky = cholesky$1;
+    jStat.det = det$1;
+    jStat.gauss_elimination = gauss_elimination$1;
+    jStat.gauss_jordan = gauss_jordan$1;
+    jStat.householder = householder$1;
+    jStat.inv = inv$1;
+    jStat.lu = lu$1;
+}
+function attachSolverAndPcaStatics(jStat) {
+    function lstsq$1(A, b) {
+        return lstsq(toPlainNumericData(A, jStat), toPlainNumericData(b, jStat));
+    }
+    function triaLowSolve$1(A, b) {
+        return triaLowSolve(toPlainNumericData(A, jStat), toPlainNumericData(b, jStat));
+    }
+    function triaUpSolve$1(A, b) {
+        return triaUpSolve(toPlainNumericData(A, jStat), toPlainNumericData(b, jStat));
+    }
+    function PCA$1(X) {
+        return PCA(toPlainNumericData(X, jStat));
+    }
+    function SOR$1(a, b, x, r, w) {
+        return SOR(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat), toPlainNumericData(x, jStat), r, w);
+    }
+    function gauss_jacobi$1(a, b, x, r) {
+        return gauss_jacobi(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat), toPlainNumericData(x, jStat), r);
+    }
+    function gauss_seidel$1(a, b, x, r) {
+        return gauss_seidel(toPlainNumericData(a, jStat), toPlainNumericData(b, jStat), toPlainNumericData(x, jStat), r);
+    }
+    function jacobi$1(a) {
+        return jacobi(toPlainNumericData(a, jStat));
+    }
+    jStat.lstsq = lstsq$1;
+    jStat.triaLowSolve = triaLowSolve$1;
+    jStat.triaUpSolve = triaUpSolve$1;
+    jStat.PCA = PCA$1;
+    jStat.SOR = SOR$1;
+    jStat.gauss_jacobi = gauss_jacobi$1;
+    jStat.gauss_seidel = gauss_seidel$1;
+    jStat.jacobi = jacobi$1;
+}
+/**
+ * Attaches all 17 static linear-algebra decomposition, solver, and PCA functions to `jStat`
+ * (`REQ-015`, `AC-02`).
+ */
+function attachLinalgDecompositionStatics(jStat) {
+    attachFactorizationStatics(jStat);
+    attachSolverAndPcaStatics(jStat);
+}
+
+/**
+ * Attaches all 8 numerical analysis statics to `jStat`, preserving 1.x's 6-positional-argument
+ * `rungekutta(f, h, p, t_j, u_j, order)` signature (`REQ-015`, `ADR-006`, `AC-04`).
+ */
+function attachLinalgNumericalStatics(jStat) {
+    function cubic_spline$1(X, F, value) {
+        return cubic_spline(toPlainVector(X, jStat), toPlainVector(F, jStat), value);
+    }
+    function gauss_quadrature$1(f, a, b, n) {
+        return gauss_quadrature(f, a, b, n);
+    }
+    function hermite$1(X, F, dF, value) {
+        return hermite(toPlainVector(X, jStat), toPlainVector(F, jStat), toPlainVector(dF, jStat), value);
+    }
+    function lagrange$1(X, F, value) {
+        return lagrange(toPlainVector(X, jStat), toPlainVector(F, jStat), value);
+    }
+    function richardson$1(X, f, x, h) {
+        return richardson(toPlainVector(X, jStat), toPlainVector(f, jStat), x, h);
+    }
+    function romberg$1(f, a, b, order) {
+        return romberg(f, a, b, order);
+    }
+    function rungekutta$1(f, h, p, t_j, u_j, order) {
+        return rungekutta({ f, h, p, t0: t_j, u0: u_j, order });
+    }
+    function simpson$1(f, a, b, n) {
+        return simpson(f, a, b, n);
+    }
+    jStat.cubic_spline = cubic_spline$1;
+    jStat.gauss_quadrature = gauss_quadrature$1;
+    jStat.hermite = hermite$1;
+    jStat.lagrange = lagrange$1;
+    jStat.richardson = richardson$1;
+    jStat.romberg = romberg$1;
+    jStat.rungekutta = rungekutta$1;
+    jStat.simpson = simpson$1;
+}
+
+const DELAY_MS = 15;
+function attachWrappedProtoOps(jStat) {
+    const proto = jStat.prototype;
+    function add$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(add(toRowMatrix(this), normalizeScalarOrData(arg, jStat))), DELAY_MS);
+        }
+        return jStat(add(toRowMatrix(this), normalizeScalarOrData(arg, jStat)));
+    }
+    function subtract$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(subtract(toRowMatrix(this), normalizeScalarOrData(arg, jStat))), DELAY_MS);
+        }
+        return jStat(subtract(toRowMatrix(this), normalizeScalarOrData(arg, jStat)));
+    }
+    function pow$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(pow(toRowMatrix(this), arg)), DELAY_MS);
+        }
+        return jStat(pow(toRowMatrix(this), arg));
+    }
+    function exp$1(_arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(exp(toRowMatrix(this))), DELAY_MS);
+        }
+        return jStat(exp(toRowMatrix(this)));
+    }
+    function log$1(_arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(log(toRowMatrix(this))), DELAY_MS);
+        }
+        return jStat(log(toRowMatrix(this)));
+    }
+    function abs$1(_arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => jStat(abs(toRowMatrix(this))), DELAY_MS);
+        }
+        return jStat(abs(toRowMatrix(this)));
+    }
+    proto.add = add$1;
+    proto.subtract = subtract$1;
+    proto.pow = pow$1;
+    proto.exp = exp$1;
+    proto.log = log$1;
+    proto.abs = abs$1;
+}
+function attachScalarOrDataProtoOps(jStat) {
+    const proto = jStat.prototype;
+    function divide$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => wrapScalarOrData(divide(toRowMatrix(this), normalizeScalarOrData(arg, jStat)), jStat), DELAY_MS);
+        }
+        return wrapScalarOrData(divide(toRowMatrix(this), normalizeScalarOrData(arg, jStat)), jStat);
+    }
+    function multiply$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => wrapScalarOrData(multiply(toRowMatrix(this), normalizeScalarOrData(arg, jStat)), jStat), DELAY_MS);
+        }
+        return wrapScalarOrData(multiply(toRowMatrix(this), normalizeScalarOrData(arg, jStat)), jStat);
+    }
+    function dot$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => wrapScalarOrData(dot(toRowMatrix(this), toPlainNumericData(arg, jStat)), jStat), DELAY_MS);
+        }
+        return wrapScalarOrData(dot(toRowMatrix(this), toPlainNumericData(arg, jStat)), jStat);
+    }
+    function norm$1(p, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => norm(toRowMatrix(this), p), DELAY_MS);
+        }
+        return norm(toRowMatrix(this), p);
+    }
+    function angle$1(arg, cb) {
+        if (typeof cb === 'function') {
+            return scheduleDeferred(this, cb, () => angle(toRowMatrix(this), toPlainNumericData(arg, jStat)), DELAY_MS);
+        }
+        return angle(toRowMatrix(this), toPlainNumericData(arg, jStat));
+    }
+    proto.divide = divide$1;
+    proto.multiply = multiply$1;
+    proto.dot = dot$1;
+    proto.norm = norm$1;
+    proto.angle = angle$1;
+}
+/**
+ * Attaches all 11 linear-algebra arithmetic prototype methods to `jStat.prototype` (`REQ-015`).
+ * Each method accepts an optional 2nd-argument callback scheduled via 15 ms `setTimeout`
+ * returning `this`, and returns scalars directly while wrapping array/matrix outputs in `jStat`.
+ */
+function attachLinalgPrototypeMethods(jStat) {
+    attachWrappedProtoOps(jStat);
+    attachScalarOrDataProtoOps(jStat);
+}
+
+/**
+ * Attaches all 37 linear-algebra/numerical statics and 11 prototype arithmetic methods
+ * onto a `jStat` facade builder target (`REQ-015`, `ADR-006`, `AC-02`, `AC-04`).
+ */
+function attachLinalgMethods(jStat) {
+    attachLinalgArithmeticStatics(jStat);
+    attachLinalgDecompositionStatics(jStat);
+    attachLinalgNumericalStatics(jStat);
+    attachLinalgPrototypeMethods(jStat);
+}
+
+function isZScoreArrayArgs(args) {
+    return isArray(args[1]);
+}
+function isZTestArrayArgs(args) {
+    return isArray(args[1]);
+}
+function isTTestArrayArgs(args) {
+    return isArray(args[1]);
+}
+function isAnovaFTestScoreArgs(args) {
+    return typeof args[0] === 'number';
+}
+function isSingleMatrixArg(args) {
+    if (args.length !== 1) {
+        return false;
+    }
+    const first = args[0];
+    return isArray(first) && (first.length === 0 || isArray(first[0]));
+}
+function normalizeAnovaGroups(args) {
+    return isSingleMatrixArg(args) ? args[0] : args;
+}
+function constantGroupValue(group) {
+    if (group.length === 0) {
+        return undefined;
+    }
+    const first = group[0];
+    if (!Number.isFinite(first)) {
+        return undefined;
+    }
+    for (let i = 1; i < group.length; i += 1) {
+        if (group[i] !== first) {
+            return undefined;
+        }
+    }
+    return first;
+}
+function anovaFScoreFromGroups(groups) {
+    const groupCount = groups.length;
+    const sample = [];
+    for (let i = 0; i < groupCount; i += 1) {
+        const group = groups[i];
+        for (let j = 0; j < group.length; j += 1) {
+            sample.push(group[j]);
+        }
+    }
+    const grandConst = constantGroupValue(sample);
+    const grandMean = grandConst === undefined ? mean(sample) : grandConst;
+    let expVar = 0;
+    let unexpVar = 0;
+    for (let i = 0; i < groupCount; i += 1) {
+        const group = groups[i];
+        const groupConst = constantGroupValue(group);
+        const groupMean = groupConst === undefined ? mean(group) : groupConst;
+        expVar += group.length * Math.pow(groupMean - grandMean, 2);
+        if (groupConst === undefined) {
+            for (let j = 0; j < group.length; j += 1) {
+                unexpVar += Math.pow(group[j] - groupMean, 2);
+            }
+        }
+    }
+    expVar /= groupCount - 1;
+    unexpVar /= sample.length - groupCount;
+    return expVar / unexpVar;
+}
+function differenceOfProportionsZ(p1, n1, p2, n2) {
+    if (p1 > 1 || p2 > 1 || p1 <= 0 || p2 <= 0) {
+        throw new Error('Proportions should be greater than 0 and less than 1');
+    }
+    const pooled = (p1 * n1 + p2 * n2) / (n1 + n2);
+    const se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));
+    return (p1 - p2) / se;
+}
+/**
+ * Computes the signed z-score `(value - mean) / sd` from explicit parameters or from a data vector.
+ * When given an array, `flag === true` uses the sample standard deviation; otherwise population `stdev`.
+ */
+function zscore(...args) {
+    if (isZScoreArrayArgs(args)) {
+        return (args[0] - mean(args[1])) / stdev(args[1], args[2]);
+    }
+    return (args[0] - args[1]) / args[2];
+}
+/**
+ * Computes the p-value of a one-sided (`sides === 1`) or two-sided (default) z-test from
+ * `(zscore, sides?)`, `(value, mean, sd, sides?)`, or `(value, array, sides?, flag?)`.
+ */
+function ztest(...args) {
+    let z;
+    let sides;
+    if (isZTestArrayArgs(args)) {
+        z = zscore(args[0], args[1], args[3]);
+        sides = args[2];
+    }
+    else if (args.length === 3 || args.length === 4) {
+        z = zscore(args[0], args[1], args[2]);
+        sides = args[3];
+    }
+    else {
+        z = args[0];
+        sides = args[1];
+    }
+    const p = normalCdf(-Math.abs(z), 0, 1);
+    return sides === 1 ? p : 2 * p;
+}
+/**
+ * Computes the signed t-score `(value - mean) / (sd / Math.sqrt(n))` from explicit parameters
+ * or from a data vector (using sample standard deviation `stdev(array, true)`).
+ */
+function tscore(...args) {
+    if (args.length === 4) {
+        return (args[0] - args[1]) / (args[2] / Math.sqrt(args[3]));
+    }
+    return (args[0] - mean(args[1])) / (stdev(args[1], true) / Math.sqrt(args[1].length));
+}
+/**
+ * Computes the p-value of a one-sided (`sides === 1`) or two-sided (default) Student's t-test
+ * from `(tscore, n, sides?)`, `(value, array, sides?)`, or `(value, mean, sd, n, sides?)`
+ * with `df = n - 1`.
+ */
+function ttest(...args) {
+    let t;
+    let df;
+    let sides;
+    if (isTTestArrayArgs(args)) {
+        t = Math.abs(tscore(args[0], args[1]));
+        df = args[1].length - 1;
+        sides = args[2];
+    }
+    else if (args.length === 4 || args.length === 5) {
+        t = Math.abs(tscore(args[0], args[1], args[2], args[3]));
+        df = args[3] - 1;
+        sides = args[4];
+    }
+    else {
+        t = Math.abs(args[0]);
+        df = args[1] - 1;
+        sides = args[2];
+    }
+    const p = studenttCdf(-t, df);
+    return sides === 1 ? p : 2 * p;
+}
+/**
+ * Computes the one-way ANOVA F-statistic for variadic group vectors or a single nested matrix of groups.
+ */
+function anovafscore(...args) {
+    return anovaFScoreFromGroups(normalizeAnovaGroups(args));
+}
+/**
+ * Computes the upper-tail p-value of a one-way ANOVA F-test from `(fscore, df1, df2)`,
+ * variadic group vectors, or a single nested matrix of groups.
+ */
+function anovaftest(...args) {
+    if (isAnovaFTestScoreArgs(args)) {
+        return 1 - centralFCdf(args[0], args[1], args[2]);
+    }
+    const groups = normalizeAnovaGroups(args);
+    const f = anovaFScoreFromGroups(groups);
+    const df1 = groups.length - 1;
+    let totalN = 0;
+    for (let i = 0; i < groups.length; i += 1) {
+        totalN += groups[i].length;
+    }
+    const df2 = totalN - df1 - 1;
+    return 1 - centralFCdf(f, df1, df2);
+}
+/**
+ * Computes the upper-tail F-test p-value `1 - centralFCdf(fscore, df1, df2)`.
+ */
+function ftest(fscore, df1, df2) {
+    return 1 - centralFCdf(fscore, df1, df2);
+}
+/**
+ * Computes Tukey's studentized range statistic `q` from `(mean1, mean2, n1, n2, sd)` or
+ * `(array1, array2, sd)`.
+ */
+function qscore(...args) {
+    let mean1;
+    let mean2;
+    let n1;
+    let n2;
+    let sd;
+    if (args.length === 5) {
+        mean1 = args[0];
+        mean2 = args[1];
+        n1 = args[2];
+        n2 = args[3];
+        sd = args[4];
+    }
+    else {
+        const const1 = constantGroupValue(args[0]);
+        const const2 = constantGroupValue(args[1]);
+        mean1 = const1 === undefined ? mean(args[0]) : const1;
+        mean2 = const2 === undefined ? mean(args[1]) : const2;
+        n1 = args[0].length;
+        n2 = args[1].length;
+        sd = args[2];
+    }
+    return Math.abs(mean1 - mean2) / (sd * Math.sqrt((1 / n1 + 1 / n2) / 2));
+}
+/**
+ * Computes the upper-tail Tukey studentized range p-value `1 - tukeyCdf(q, k, n - k)` from
+ * `(qscore, n, k)`, `(array1, array2, sd, n, k)`, or `(mean1, mean2, n1, n2, sd, n, k)`.
+ */
+function qtest(...args) {
+    let q;
+    let n;
+    let k;
+    if (args.length === 3) {
+        q = args[0];
+        n = args[1];
+        k = args[2];
+    }
+    else if (args.length === 7) {
+        q = qscore(args[0], args[1], args[2], args[3], args[4]);
+        n = args[5];
+        k = args[6];
+    }
+    else {
+        q = qscore(args[0], args[1], args[2]);
+        n = args[3];
+        k = args[4];
+    }
+    if (Number.isNaN(q)) {
+        return NaN;
+    }
+    return 1 - tukeyCdf(q, k, n - k);
+}
+/**
+ * Performs Tukey's Honestly Significant Difference (HSD) test across all `k * (k - 1) / 2`
+ * lexicographic group pairs `[[i, j], pValue]`.
+ */
+function tukeyhsd(arrays) {
+    const k = arrays.length;
+    const means = [];
+    let n = 0;
+    let allConstant = k > 0;
+    for (let i = 0; i < k; i += 1) {
+        const group = arrays[i];
+        const groupConst = constantGroupValue(group);
+        if (groupConst === undefined) {
+            allConstant = false;
+            means.push(mean(group));
+        }
+        else {
+            means.push(groupConst);
+        }
+        n += group.length;
+    }
+    const sd = allConstant ? 0 : pooledstdev(arrays);
+    const results = [];
+    for (let i = 0; i < k; i += 1) {
+        for (let j = i + 1; j < k; j += 1) {
+            const p = qtest(means[i], means[j], arrays[i].length, arrays[j].length, sd, n, k);
+            results.push([[i, j], p]);
+        }
+    }
+    return results;
+}
+/**
+ * Computes a `(1 - alpha)` normal confidence interval `[low, high]` around `value` from
+ * `(value, alpha, sd, n)` or `(value, alpha, array)` (using population `stdev(array)`).
+ */
+function normalci(...args) {
+    let change;
+    if (args.length === 4) {
+        change = Math.abs((normalInv(args[1] / 2, 0, 1) * args[2]) / Math.sqrt(args[3]));
+    }
+    else {
+        change = Math.abs((normalInv(args[1] / 2, 0, 1) * stdev(args[2])) / Math.sqrt(args[2].length));
+    }
+    return [args[0] - change, args[0] + change];
+}
+/**
+ * Computes a `(1 - alpha)` Student's t confidence interval `[low, high]` around `value` from
+ * `(value, alpha, sd, n)` or `(value, alpha, array)` (using sample `stdev(array, true)` and `df = n - 1`).
+ */
+function tci(...args) {
+    let change;
+    if (args.length === 4) {
+        change = Math.abs((studenttInv(args[1] / 2, args[3] - 1) * args[2]) / Math.sqrt(args[3]));
+    }
+    else {
+        change = Math.abs((studenttInv(args[1] / 2, args[2].length - 1) * stdev(args[2], true)) /
+            Math.sqrt(args[2].length));
+    }
+    return [args[0] - change, args[0] + change];
+}
+/**
+ * Returns `true` when `pvalue` is strictly less than significance level `alpha`.
+ */
+function significant(pvalue, alpha) {
+    return pvalue < alpha;
+}
+/**
+ * Computes the one-sided p-value for a two-sample pooled z-test of difference of proportions.
+ */
+function oneSidedDifferenceOfProportions(p1, n1, p2, n2) {
+    return ztest(differenceOfProportionsZ(p1, n1, p2, n2), 1);
+}
+/**
+ * Computes the two-sided p-value for a two-sample pooled z-test of difference of proportions.
+ */
+function twoSidedDifferenceOfProportions(p1, n1, p2, n2) {
+    return ztest(differenceOfProportionsZ(p1, n1, p2, n2), 2);
+}
+
+/**
+ * Returns `true` for plain arrays and `JStatInstance` values while rejecting scalar numbers
+ * including `NaN` so multi-overload dispatch never misroutes scalar `NaN` into array branches.
+ */
+function isVectorOrInstance(value, ctor) {
+    return isArray(value) || isJStatInstance(value, ctor);
+}
+/**
+ * Normalizes a grouped matrix (`number[][]`, `jStat([[...], [...]])`, or `[jStat([...]), ...]`)
+ * into a plain 2D array of group vectors.
+ */
+function normalizeGroupMatrix(value, ctor) {
+    if (isJStatInstance(value, ctor)) {
+        return toRowMatrix(value);
+    }
+    const rows = value;
+    const out = [];
+    for (let i = 0; i < rows.length; i += 1) {
+        out.push(toPlainVector(rows[i], ctor));
+    }
+    return out;
+}
+/**
+ * Normalizes variadic or nested ANOVA group arguments into a plain 2D `ReadonlyMatrix`.
+ */
+function normalizeAnovaArgs(args, ctor) {
+    if (args.length === 1) {
+        const first = args[0];
+        if (isJStatInstance(first, ctor)) {
+            return toRowMatrix(first);
+        }
+        if (isArray(first) &&
+            (first.length === 0 || isArray(first[0]) || isJStatInstance(first[0], ctor))) {
+            return normalizeGroupMatrix(first, ctor);
+        }
+    }
+    return normalizeGroupMatrix(args, ctor);
+}
+/**
+ * Normalizes column-matrix or vector regression inputs (`ssr`, `sse`, `sst`) so 1-row `jStat`
+ * vectors (`[[v0, v1, ...]]`) unwrap to 1D vectors while multi-row `n x 1` `jStat` matrices
+ * remain 2D column matrices.
+ */
+function toColumnOrVectorData(value, ctor) {
+    if (isJStatInstance(value, ctor)) {
+        if (value.length === 0) {
+            return [];
+        }
+        return value.length === 1 ? value[0] : toRowMatrix(value);
+    }
+    return value;
+}
+/**
+ * Normalizes `yAverage` arguments (`number`, `[mean]`, or runtime `JStatInstance`) for `ssr`/`sst`.
+ */
+function toScalarOrVectorArg(value, ctor) {
+    return isJStatInstance(value, ctor) ? toPlainVector(value, ctor) : value;
+}
+
+function attachZAndTStatics(jStat) {
+    function zscore$1(value, arg1, arg2) {
+        if (isVectorOrInstance(arg1, jStat)) {
+            return zscore(value, toPlainVector(arg1, jStat), arg2);
+        }
+        return zscore(value, arg1, arg2);
+    }
+    function ztest$1(...args) {
+        if (isVectorOrInstance(args[1], jStat)) {
+            return ztest(args[0], toPlainVector(args[1], jStat), args[2], args[3]);
+        }
+        if (args.length === 3 || args.length === 4) {
+            return ztest(args[0], args[1], args[2], args[3]);
+        }
+        return ztest(args[0], args[1]);
+    }
+    function tscore$1(...args) {
+        if (args.length === 4) {
+            return tscore(args[0], args[1], args[2], args[3]);
+        }
+        return tscore(args[0], toPlainVector(args[1], jStat));
+    }
+    function ttest$1(...args) {
+        if (isVectorOrInstance(args[1], jStat)) {
+            return ttest(args[0], toPlainVector(args[1], jStat), args[2]);
+        }
+        if (args.length === 4 || args.length === 5) {
+            return ttest(args[0], args[1], args[2], args[3], args[4]);
+        }
+        return ttest(args[0], args[1], args[2]);
+    }
+    jStat.zscore = zscore$1;
+    jStat.ztest = ztest$1;
+    jStat.tscore = tscore$1;
+    jStat.ttest = ttest$1;
+}
+function attachAnovaAndTukeyStatics(jStat) {
+    function anovafscore$1(...args) {
+        return anovafscore(normalizeAnovaArgs(args, jStat));
+    }
+    function anovaftest$1(...args) {
+        if (typeof args[0] === 'number') {
+            return anovaftest(args[0], args[1], args[2]);
+        }
+        return anovaftest(normalizeAnovaArgs(args, jStat));
+    }
+    function ftest$1(fscore, df1, df2) {
+        return ftest(fscore, df1, df2);
+    }
+    function qscore$1(...args) {
+        if (args.length === 5) {
+            return qscore(args[0], args[1], args[2], args[3], args[4]);
+        }
+        return qscore(toPlainVector(args[0], jStat), toPlainVector(args[1], jStat), args[2]);
+    }
+    function qtest$1(...args) {
+        if (args.length === 3) {
+            return qtest(args[0], args[1], args[2]);
+        }
+        if (args.length === 7) {
+            return qtest(args[0], args[1], args[2], args[3], args[4], args[5], args[6]);
+        }
+        return qtest(toPlainVector(args[0], jStat), toPlainVector(args[1], jStat), args[2], args[3], args[4]);
+    }
+    function tukeyhsd$1(arrays) {
+        return tukeyhsd(normalizeGroupMatrix(arrays, jStat));
+    }
+    jStat.anovafscore = anovafscore$1;
+    jStat.anovaftest = anovaftest$1;
+    jStat.ftest = ftest$1;
+    jStat.qscore = qscore$1;
+    jStat.qtest = qtest$1;
+    jStat.tukeyhsd = tukeyhsd$1;
+}
+function attachIntervalStatics(jStat) {
+    function normalci$1(...args) {
+        if (args.length === 4) {
+            return normalci(args[0], args[1], args[2], args[3]);
+        }
+        return normalci(args[0], args[1], toPlainVector(args[2], jStat));
+    }
+    function tci$1(...args) {
+        if (args.length === 4) {
+            return tci(args[0], args[1], args[2], args[3]);
+        }
+        return tci(args[0], args[1], toPlainVector(args[2], jStat));
+    }
+    function significant$1(pvalue, alpha) {
+        return significant(pvalue, alpha);
+    }
+    jStat.normalci = normalci$1;
+    jStat.tci = tci$1;
+    jStat.significant = significant$1;
+}
+/**
+ * Attaches all 13 static hypothesis-testing and confidence-interval functions to `jStat`
+ * (`REQ-016`).
+ */
+function attachHypothesisStatics(jStat) {
+    attachZAndTStatics(jStat);
+    attachAnovaAndTukeyStatics(jStat);
+    attachIntervalStatics(jStat);
+}
+
+function computeInstanceZScore(inst, value, flag) {
+    if (inst.length === 0) {
+        return NaN;
+    }
+    if (inst.length === 1) {
+        const row = inst[0];
+        return (value - mean(row)) / stdev(row, flag);
+    }
+    const firstRow = inst[0];
+    if (!Array.isArray(firstRow) || firstRow.length !== 1) {
+        return NaN;
+    }
+    const values = flattenInstance(inst);
+    return (value - mean(values)) / stdev(values);
+}
+function computeInstanceTScore(inst, value) {
+    if (inst.length === 0) {
+        return undefined;
+    }
+    const colCount = cols(toRowMatrix(inst));
+    if (inst.length === 1) {
+        const row = inst[0];
+        const t = (value - mean(row)) / (stdev(row, true) / Math.sqrt(colCount));
+        return { t, colCount };
+    }
+    const firstRow = inst[0];
+    if (!Array.isArray(firstRow) || firstRow.length !== 1) {
+        return undefined;
+    }
+    const values = flattenInstance(inst);
+    const t = (value - mean(values)) / (stdev(values) / Math.sqrt(colCount));
+    return { t, colCount };
+}
+/**
+ * Attaches all 11 hypothesis-testing and confidence-interval prototype methods onto
+ * `jStat.prototype`, including the v2 enumerable `anovaftest` alias (`REQ-016`, `REQ-031`).
+ * Uses direct `src/core/` imports to stay 100% independent of Wave 2 sibling tickets.
+ */
+function attachHypothesisPrototypeMethods(jStat) {
+    const proto = jStat.prototype;
+    function zscore(value, flag) {
+        return computeInstanceZScore(this, value, flag);
+    }
+    function ztest$1(value, sides, flag) {
+        return ztest(computeInstanceZScore(this, value, flag), sides);
+    }
+    function tscore(value) {
+        const result = computeInstanceTScore(this, value);
+        return result === undefined ? NaN : result.t;
+    }
+    function ttest$1(value, sides) {
+        const result = computeInstanceTScore(this, value);
+        return result === undefined ? NaN : ttest(result.t, result.colCount, sides);
+    }
+    function anovafscore$1() {
+        return anovafscore(toRowMatrix(this));
+    }
+    function anovaftes() {
+        return anovaftest(toRowMatrix(this));
+    }
+    function normalci$1(value, alpha) {
+        return normalci(value, alpha, this.toArray());
+    }
+    function tci$1(value, alpha) {
+        return tci(value, alpha, this.toArray());
+    }
+    function oneSidedDifferenceOfProportions$1(p1, n1, p2, n2) {
+        return oneSidedDifferenceOfProportions(p1, n1, p2, n2);
+    }
+    function twoSidedDifferenceOfProportions$1(p1, n1, p2, n2) {
+        return twoSidedDifferenceOfProportions(p1, n1, p2, n2);
+    }
+    proto.zscore = zscore;
+    proto.ztest = ztest$1;
+    proto.tscore = tscore;
+    proto.ttest = ttest$1;
+    proto.anovafscore = anovafscore$1;
+    proto.anovaftes = anovaftes;
+    proto.anovaftest = anovaftes;
+    proto.normalci = normalci$1;
+    proto.tci = tci$1;
+    proto.oneSidedDifferenceOfProportions = oneSidedDifferenceOfProportions$1;
+    proto.twoSidedDifferenceOfProportions = twoSidedDifferenceOfProportions$1;
+}
+
+function multiplyMatrixVector(exog, coef) {
+    const rowCount = exog.length;
+    const colCount = coef.length;
+    const out = [];
+    for (let i = 0; i < rowCount; i += 1) {
+        const row = exog[i];
+        let acc = 0;
+        for (let j = 0; j < colCount; j += 1) {
+            acc += row[j] * coef[j];
+        }
+        out.push(acc);
+    }
+    return out;
+}
+function subtractVectors(left, right) {
+    const len = left.length;
+    const out = [];
+    for (let i = 0; i < len; i += 1) {
+        out.push(left[i] - right[i]);
+    }
+    return out;
+}
+function fitOlsCore(endog, exog) {
+    const nobs = endog.length;
+    const df_model = exog[0].length - 1;
+    const df_resid = nobs - df_model - 1;
+    const coef = lstsq(exog, endog);
+    const predict = multiplyMatrixVector(exog, coef);
+    const resid = subtractVectors(endog, predict);
+    const ybar = mean(endog);
+    const sseTerms = [];
+    const ssrTerms = [];
+    for (let i = 0; i < nobs; i += 1) {
+        const explainedDiff = predict[i] - ybar;
+        sseTerms.push(explainedDiff * explainedDiff);
+        const residual = resid[i];
+        ssrTerms.push(residual * residual);
+    }
+    // Lock 1.x convention: SSE = explained SS, SSR = residual SS, SST = SSE + SSR.
+    // Defining SST = SSE + SSR is also required by subRegress for constant intercept columns.
+    const SSE = sum(sseTerms);
+    const SSR = sum(ssrTerms);
+    const SST = SSE + SSR;
+    const R2 = SSE / SST;
+    return {
+        nobs,
+        df_model,
+        df_resid,
+        coef,
+        predict,
+        resid,
+        ybar,
+        SST,
+        SSE,
+        SSR,
+        R2,
+    };
+}
+function subRegress(exog) {
+    const varCount = exog[0].length;
+    const models = [];
+    for (let endogIndex = 0; endogIndex < varCount; endogIndex += 1) {
+        const exogIndices = [];
+        for (let i = 0; i < varCount; i += 1) {
+            if (i !== endogIndex) {
+                exogIndices.push(i);
+            }
+        }
+        const subEndog = cola(exog, endogIndex);
+        const subExog = col(exog, exogIndices);
+        models.push(fitOlsCore(subEndog, subExog));
+    }
+    return models;
+}
+function computeTTest(exog, core) {
+    const subModels = subRegress(exog);
+    const sigmaHat = Math.sqrt(core.SSR / core.df_resid);
+    const crit = studenttInv(0.975, core.df_resid);
+    const se = [];
+    const t = [];
+    const p = [];
+    const interval95 = [];
+    for (let j = 0; j < core.coef.length; j += 1) {
+        const sub = subModels[j];
+        const seVal = sigmaHat / Math.sqrt(sub.SST * (1 - sub.R2));
+        const coefVal = core.coef[j];
+        const tVal = coefVal / seVal;
+        const left = studenttCdf(tVal, core.df_resid);
+        const pVal = (left > 0.5 ? 1 - left : left) * 2;
+        const halfWidth = crit * seVal;
+        se.push(seVal);
+        t.push(tVal);
+        p.push(pVal);
+        interval95.push([coefVal - halfWidth, coefVal + halfWidth]);
+    }
+    return {
+        se,
+        t,
+        p,
+        sigmaHat,
+        interval95,
+    };
+}
+function computeFTest(core) {
+    const msModel = core.R2 / core.df_model;
+    const msResid = (1 - core.R2) / core.df_resid;
+    const F_statistic = msModel / msResid;
+    const x = F_statistic / (core.df_resid / core.df_model + F_statistic);
+    const pvalue = 1 - betaCdf(x, core.df_model / 2, core.df_resid / 2);
+    return {
+        F_statistic,
+        pvalue,
+    };
+}
+/**
+ * Fits an Ordinary Least Squares (OLS) linear regression model of `endog` on design matrix `exog`
+ * without mutating inputs. The caller must include any desired intercept column in `exog`.
+ */
+function ols(endog, exog) {
+    const core = fitOlsCore(endog, exog);
+    const t = computeTTest(exog, core);
+    const f = computeFTest(core);
+    const adjust_R2 = 1 - (1 - core.R2) * ((core.nobs - 1) / core.df_resid);
+    return {
+        exog: copy(exog),
+        endog: endog.slice(),
+        nobs: core.nobs,
+        df_model: core.df_model,
+        df_resid: core.df_resid,
+        coef: core.coef,
+        predict: core.predict,
+        resid: core.resid,
+        ybar: core.ybar,
+        SST: core.SST,
+        SSE: core.SSE,
+        SSR: core.SSR,
+        R2: core.R2,
+        t,
+        f,
+        adjust_R2,
+    };
+}
+
+function isReadonlyVector(value) {
+    return isArray(value);
+}
+function isReadonlyMatrix(value) {
+    return value.length > 0 && isArray(value[0]);
+}
+function transpose2D(mat) {
+    const rowCount = mat.length;
+    if (rowCount === 0) {
+        return [];
+    }
+    const colCount = mat[0].length;
+    if (colCount === 0) {
+        return [];
+    }
+    const result = [];
+    for (let c = 0; c < colCount; c += 1) {
+        const outRow = [];
+        for (let r = 0; r < rowCount; r += 1) {
+            outRow.push(mat[r][c]);
+        }
+        result.push(outRow);
+    }
+    return result;
+}
+function extractColumnValues(data) {
+    const values = [];
+    if (isReadonlyMatrix(data)) {
+        for (let i = 0; i < data.length; i += 1) {
+            values.push(data[i][0]);
+        }
+        return values;
+    }
+    for (let i = 0; i < data.length; i += 1) {
+        values.push(data[i]);
+    }
+    return values;
+}
+function extractScalar(value) {
+    if (isReadonlyVector(value)) {
+        return value.length > 0 ? value[0] : NaN;
+    }
+    return value;
+}
+function regressWithInv(covar, X, Y) {
+    const xtransp = transpose2D(X);
+    const next = matrixmult(covar, xtransp);
+    if (next === undefined) {
+        return [];
+    }
+    const beta = matrixmult(next, Y);
+    return beta === undefined ? [] : beta;
+}
+/**
+ * Prepends a leading intercept `1` to each variadic observation (scalar or vector row),
+ * returning an `n x (1 + k)` plain 2D design matrix without mutating inputs.
+ */
+function buildxmatrix(...rows) {
+    return builddxmatrix(rows);
+}
+/**
+ * Prepends a leading intercept `1` to each observation in an array of scalar or vector rows,
+ * returning an `n x (1 + k)` plain 2D design matrix without mutating inputs.
+ */
+function builddxmatrix(rows) {
+    const result = [];
+    for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const outRow = [1];
+        if (isReadonlyVector(row)) {
+            for (let j = 0; j < row.length; j += 1) {
+                outRow.push(row[j]);
+            }
+        }
+        else {
+            outRow.push(row);
+        }
+        result.push(outRow);
+    }
+    return result;
+}
+/**
+ * Prepends a leading intercept `1` to each row of an existing 2D matrix without mutating the input.
+ */
+function buildjxmatrix(mat) {
+    return builddxmatrix(mat);
+}
+/**
+ * Converts a 1D response vector into an `n x 1` column matrix (always 2D, even when `n === 1`).
+ */
+function buildymatrix(array) {
+    const result = [];
+    for (let i = 0; i < array.length; i += 1) {
+        result.push([array[i]]);
+    }
+    return result;
+}
+/**
+ * Converts a 1D response vector to an `n x 1` column matrix, or transposes a 2D matrix to
+ * `cols x rows`, always returning a 2D `Matrix` without unwrapping single-row results.
+ */
+function buildjymatrix(mat) {
+    if (mat.length === 0) {
+        return [];
+    }
+    if (isReadonlyMatrix(mat)) {
+        return transpose2D(mat);
+    }
+    return buildymatrix(mat);
+}
+/**
+ * Computes the 2D matrix product `A * B` directly on plain matrices without inner-loop
+ * re-allocations (REQ-030), returning `undefined` when operands are empty or shape-incompatible.
+ */
+function matrixmult(A, B) {
+    if (A.length === 0 || B.length === 0 || A[0].length !== B.length) {
+        return undefined;
+    }
+    const aRows = A.length;
+    const inner = A[0].length;
+    const bCols = B[0].length;
+    const result = [];
+    for (let i = 0; i < aRows; i += 1) {
+        const rowA = A[i];
+        const outRow = [];
+        for (let j = 0; j < bCols; j += 1) {
+            let sum = 0;
+            for (let k = 0; k < inner; k += 1) {
+                sum += rowA[k] * B[k][j];
+            }
+            outRow.push(sum);
+        }
+        result.push(outRow);
+    }
+    return result;
+}
+/**
+ * Subtracts equal-shape matrices element-wise (`A[i][j] - B[i][j]`), returning a fresh `Matrix`.
+ */
+function matrixsubtract(A, B) {
+    const result = [];
+    for (let i = 0; i < A.length; i += 1) {
+        const rowA = A[i];
+        const rowB = B[i];
+        const outRow = [];
+        for (let j = 0; j < rowA.length; j += 1) {
+            outRow.push(rowA[j] - rowB[j]);
+        }
+        result.push(outRow);
+    }
+    return result;
+}
+/**
+ * Computes the Gram matrix `X^T * X` using a 2D-preserving transpose (safe for 1-column `X`).
+ */
+function xtranspx(X) {
+    const product = matrixmult(transpose2D(X), X);
+    return product === undefined ? [] : product;
+}
+/**
+ * Computes the inverse Gram matrix `(X^T * X)^(-1)`.
+ */
+function xtranspxinv(X) {
+    return inv(xtranspx(X));
+}
+/**
+ * Computes OLS regression coefficients `(X^T * X)^(-1) * X^T * Y` as a `p x 1` matrix.
+ */
+function regress(X, Y) {
+    return regressWithInv(xtranspxinv(X), X, Y);
+}
+/**
+ * Computes fitted response values `X * beta` as an `n x 1` matrix.
+ */
+function jMatYBar(X, beta) {
+    const product = matrixmult(X, beta);
+    return product === undefined ? [] : product;
+}
+/**
+ * Computes residual values `Y - yBar` as an `n x 1` matrix.
+ */
+function residuals(Y, yBar) {
+    return matrixsubtract(Y, yBar);
+}
+/**
+ * Computes the regression (explained) sum of squares `sum((yBar_i - yAverage)^2)`,
+ * accepting `n x 1` matrix or 1D vector `yBar` and scalar or 1-element `[mean]` `yAverage`.
+ */
+function ssr(yBar, yAverage) {
+    const fitted = extractColumnValues(yBar);
+    const avg = extractScalar(yAverage);
+    let total = 0;
+    for (let i = 0; i < fitted.length; i += 1) {
+        const diff = fitted[i] - avg;
+        total += diff * diff;
+    }
+    return total;
+}
+/**
+ * Computes the residual (error) sum of squares `sum((Y_i - yBar_i)^2)`,
+ * accepting `n x 1` matrix or 1D vector inputs for `Y` and `yBar`.
+ */
+function sse(Y, yBar) {
+    const actual = extractColumnValues(Y);
+    const fitted = extractColumnValues(yBar);
+    let total = 0;
+    for (let i = 0; i < actual.length; i += 1) {
+        const diff = actual[i] - fitted[i];
+        total += diff * diff;
+    }
+    return total;
+}
+/**
+ * Computes the total sum of squares `sum((Y_i - yAverage)^2)`,
+ * accepting `n x 1` matrix or 1D vector `Y` and scalar or 1-element `[mean]` `yAverage`.
+ */
+function sst(Y, yAverage) {
+    const actual = extractColumnValues(Y);
+    const avg = extractScalar(yAverage);
+    let total = 0;
+    for (let i = 0; i < actual.length; i += 1) {
+        const diff = actual[i] - avg;
+        total += diff * diff;
+    }
+    return total;
+}
+/**
+ * Fits OLS regression on design matrix `X` (`n x p`) and response column `Y` (`n x 1`),
+ * returning fitted values, ANOVA table, coefficients, and per-coefficient t-test statistics
+ * using residual degrees of freedom `df = n - p` (REQ-030 / AC-05).
+ */
+function regresst(X, Y, sides) {
+    const covar = xtranspxinv(X);
+    const beta = regressWithInv(covar, X, Y);
+    const yBar = jMatYBar(X, beta);
+    const yAverage = mean(extractColumnValues(Y));
+    const resid = residuals(Y, yBar);
+    const n = Y.length;
+    const p = X.length > 0 ? X[0].length : 0;
+    const dfModel = p - 1;
+    const dfResid = n - p;
+    const dfTotal = n - 1;
+    const ssrVal = ssr(yBar, yAverage);
+    const msr = ssrVal / dfModel;
+    const sseVal = sse(Y, yBar);
+    const mse = sseVal / dfResid;
+    const sstVal = sst(Y, yAverage);
+    const mst = sstVal / dfTotal;
+    const rawR2 = 1 - sseVal / sstVal;
+    const r2 = rawR2 < 0 ? 0 : rawR2;
+    const fratio = msr / mse;
+    const pvalue = anovaftest(fratio, dfModel, dfResid);
+    const rmse = Math.sqrt(mse);
+    const rawR2Adj = 1 - mse / mst;
+    const r2adj = rawR2Adj < 0 ? 0 : rawR2Adj;
+    const stats = [];
+    for (let i = 0; i < beta.length; i += 1) {
+        const coef = beta[i][0];
+        const se = Math.sqrt(mse * Math.abs(covar[i][i]));
+        const absT = Math.abs(coef / se);
+        const pVal = dfResid > 0 && absT === Infinity ? 0 : ttest(absT, dfResid + 1, sides);
+        stats.push([[coef], se, absT, pVal]);
+    }
+    const anova = {
+        residuals: resid,
+        ssr: ssrVal,
+        msr,
+        sse: sseVal,
+        mse,
+        sst: sstVal,
+        mst,
+        r2,
+        fratio,
+        pvalue,
+        rmse,
+        r2adj,
+    };
+    return {
+        yBar,
+        anova,
+        stats,
+        regress: beta,
+    };
+}
+
+function normalizeDesignRows(rows, ctor) {
+    const source = isJStatInstance(rows, ctor) ? toRowMatrix(rows) : rows;
+    const normalized = [];
+    for (let i = 0; i < source.length; i += 1) {
+        const item = source[i];
+        normalized.push(typeof item === 'number' ? item : toPlainVector(item, ctor));
+    }
+    return normalized;
+}
+function attachModelsAndMatrixBuilders(jStat) {
+    function ols$1(endog, exog) {
+        return ols(toPlainVector(endog, jStat), toPlainNumericData(exog, jStat));
+    }
+    function buildxmatrix$1(...rows) {
+        return jStat(buildxmatrix(...normalizeDesignRows(rows, jStat)));
+    }
+    function builddxmatrix$1(rows) {
+        return jStat(builddxmatrix(normalizeDesignRows(rows, jStat)));
+    }
+    function buildjxmatrix$1(jMat) {
+        return jStat(buildjxmatrix(toPlainNumericData(jMat, jStat)));
+    }
+    function buildymatrix$1(array) {
+        return jStat(buildymatrix(toPlainVector(array, jStat)));
+    }
+    function buildjymatrix$1(jMat) {
+        return jStat(buildjymatrix(toPlainNumericData(jMat, jStat)));
+    }
+    function matrixmult$1(A, B) {
+        const result = matrixmult(toPlainNumericData(A, jStat), toPlainNumericData(B, jStat));
+        return result === undefined ? undefined : jStat(result);
+    }
+    function matrixsubtract$1(A, B) {
+        return jStat(matrixsubtract(toPlainNumericData(A, jStat), toPlainNumericData(B, jStat)));
+    }
+    jStat.models = { ols: ols$1 };
+    jStat.buildxmatrix = buildxmatrix$1;
+    jStat.builddxmatrix = builddxmatrix$1;
+    jStat.buildjxmatrix = buildjxmatrix$1;
+    jStat.buildymatrix = buildymatrix$1;
+    jStat.buildjymatrix = buildjymatrix$1;
+    jStat.matrixmult = matrixmult$1;
+    jStat.matrixsubtract = matrixsubtract$1;
+}
+function attachRegressionFitStatics(jStat) {
+    function xtranspx$1(jMatX) {
+        return jStat(xtranspx(toPlainNumericData(jMatX, jStat)));
+    }
+    function xtranspxinv$1(jMatX) {
+        return xtranspxinv(toPlainNumericData(jMatX, jStat));
+    }
+    function regress$1(jMatX, jMatY) {
+        return jStat(regress(toPlainNumericData(jMatX, jStat), toPlainNumericData(jMatY, jStat)));
+    }
+    function regresst$1(jMatX, jMatY, sides) {
+        const res = regresst(toPlainNumericData(jMatX, jStat), toPlainNumericData(jMatY, jStat), sides);
+        return {
+            yBar: jStat(res.yBar),
+            anova: {
+                residuals: jStat(res.anova.residuals),
+                ssr: res.anova.ssr,
+                msr: res.anova.msr,
+                sse: res.anova.sse,
+                mse: res.anova.mse,
+                sst: res.anova.sst,
+                mst: res.anova.mst,
+                r2: res.anova.r2,
+                fratio: res.anova.fratio,
+                pvalue: res.anova.pvalue,
+                rmse: res.anova.rmse,
+                r2adj: res.anova.r2adj,
+            },
+            stats: res.stats,
+            regress: jStat(res.regress),
+        };
+    }
+    function jMatYBar$1(jMatX, beta) {
+        return jStat(jMatYBar(toPlainNumericData(jMatX, jStat), toPlainNumericData(beta, jStat)));
+    }
+    function residuals$1(jMatY, jMatYBarVal) {
+        return jStat(residuals(toPlainNumericData(jMatY, jStat), toPlainNumericData(jMatYBarVal, jStat)));
+    }
+    function ssr$1(jMatYBarVal, yAverage) {
+        return ssr(toColumnOrVectorData(jMatYBarVal, jStat), toScalarOrVectorArg(yAverage, jStat));
+    }
+    function sse$1(jMatY, jMatYBarVal) {
+        return sse(toColumnOrVectorData(jMatY, jStat), toColumnOrVectorData(jMatYBarVal, jStat));
+    }
+    function sst$1(jMatY, yAverage) {
+        return sst(toColumnOrVectorData(jMatY, jStat), toScalarOrVectorArg(yAverage, jStat));
+    }
+    jStat.xtranspx = xtranspx$1;
+    jStat.xtranspxinv = xtranspxinv$1;
+    jStat.regress = regress$1;
+    jStat.regresst = regresst$1;
+    jStat.jMatYBar = jMatYBar$1;
+    jStat.residuals = residuals$1;
+    jStat.ssr = ssr$1;
+    jStat.sse = sse$1;
+    jStat.sst = sst$1;
+}
+/**
+ * Attaches `jStat.models = { ols }` and all 16 regression statics onto `jStat`
+ * (`REQ-017`, `AC-05`).
+ */
+function attachModelsAndRegression(jStat) {
+    attachModelsAndMatrixBuilders(jStat);
+    attachRegressionFitStatics(jStat);
+}
+
+/**
+ * Attaches all 13 hypothesis-test statics, 11 prototype wrappers (including v2 enumerable
+ * `anovaftest` alias), `jStat.models = { ols }`, and all 16 regression statics onto a `jStat`
+ * facade builder target (`REQ-016`, `REQ-017`, `REQ-031`, `AC-05`).
+ */
+function attachInferenceMethods(jStat) {
+    attachHypothesisStatics(jStat);
+    attachHypothesisPrototypeMethods(jStat);
+    attachModelsAndRegression(jStat);
+}
+
+/**
+ * Constructs a fresh, isolated v2 `jStat` facade with all 181 static keys, all 104 v2
+ * enumerable prototype keys (including `anovaftest`), `utils` (5), `models` (1), and all
+ * 23 distributions (`REQ-009`, `REQ-010`, `REQ-018`, `REQ-038`, `REQ-039`, `AC-07`, `AC-08`).
+ */
+function createJStatFacade() {
+    const base = createBaseJStat();
+    attachMatrixMethods(base);
+    attachVectorMethods(base);
+    attachDistributions(base);
+    attachLinalgMethods(base);
+    attachInferenceMethods(base);
+    return base;
+}
+const jStat = /*#__PURE__*/ createJStatFacade();
+
+/**
+ * Target semantic version for the jStat v2 clean-room TypeScript core.
+ * Serves as the initial pure-core anchor for Setsumei strict gating during M01.
+ */
+const JSTAT_V2_VERSION = '2.0.0';
+
+export { JSTAT_V2_VERSION, PCA, QR, SOR, abs, add, alter, angle, anovafscore, anovaftest, antidiag, arange, arcsine, aug, beta, betacf, betafn, betaln, binomial, builddxmatrix, buildjxmatrix, buildjymatrix, buildxmatrix, buildymatrix, calcRdx, cauchy, centralF, chisquare, cholesky, clear, coeffvar, col, cola, cols, combination, combinationln, copy, corrcoeff, covariance, create, cubic_spline, cumprod, cumreduce, cumsum, jStat as default, det, deviation, diag, diagonal, diff, dimensions, divide, dot, erf, erfc, erfcinv, exp, exponential, factorial, factorialln, ftest, gamma, gammafn, gammaln, gammap, gammapinv, gauss_elimination, gauss_jacobi, gauss_jordan, gauss_quadrature, gauss_seidel, geomean, hermite, histogram, householder, hypgeom, ibeta, ibetainv, identity, inv, invgamma, isArray, isFunction, isNumber, jMatYBar, jStat, jacobi, kumaraswamy, kurtosis, lagrange, laplace, log, loggam, lognormal, lowRegGamma, lstsq, lu, map, matrixmult, matrixsubtract, max, mean, meandev, meansqerr, meddev, median, min, mode, multiply, negbin, noncentralt, norm, normal, normalci, ols, oneSidedDifferenceOfProportions, ones, outer, pareto, percentile, percentileOfScore, permutation, poisson, pooledstdev, pooledvariance, pow, product, qscore, qtest, quantiles, quartiles, rand, randg, randn, range, rank, regress, regresst, residuals, richardson, romberg, row, rowa, rows, rungekutta, seq, significant, simpson, skewness, slice, sliceAssign, spearmancoeff, sse, ssr, sst, stanMoment, stdev, studentt, subtract, sum, sumrow, sumsqerr, sumsqrd, symmetric, tci, toVector, transpose, triaLowSolve, triaUpSolve, triangular, tscore, ttest, tukey, tukeyhsd, twoSidedDifferenceOfProportions, uniform, unique, variance, weibull, xtranspx, xtranspxinv, zeros, zscore, ztest };
+//# sourceMappingURL=jstat.esm.mjs.map

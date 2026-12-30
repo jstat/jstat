@@ -1,9 +1,31 @@
 {
   "name": "jstat",
-  "version": "1.9.6",
+  "version": "2.0.0",
   "description": "Statistical Library for JavaScript",
   "homepage": "http://github.com/jstat/jstat",
   "main": "./dist/jstat.js",
+  "module": "./dist/jstat.esm.mjs",
+  "types": "./dist/jstat.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/jstat.d.mts",
+        "default": "./dist/jstat.esm.mjs"
+      },
+      "require": {
+        "types": "./dist/jstat.d.cts",
+        "default": "./dist/jstat.cjs.js"
+      }
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/jstat.*",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": false,
   "author": {
     "name": "Trevor Norris",
     "email": "trev.norris@gmail.com",
@@ -31,8 +53,7 @@
     "rollup-plugin-dts": "^6.2.1",
     "tslib": "^2.8.1",
     "typescript": "^5.8.3",
-    "typescript-eslint": "^8.31.0",
-    "uglify-js": "^3.6.7"
+    "typescript-eslint": "^8.31.0"
   },
   "scripts": {
     "build": "rollup -c",
