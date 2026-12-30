@@ -1,51 +1,57 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.mean');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'mean': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic mean': function(jStat) {
-      assert.equal(jStat.mean([1, 2, 3]), 2);
-    },
-    'mean from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).mean(), 2);
-    },
-    'mean matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).mean(), [2, 3]);
-    },
-    'mean full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).mean(true), 2.5);
-    }
-  },
-  '#mean vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).mean(this.callback);
-    },
-    'mean callback': function(val, stat) {
-      assert.equal(val, 2);
-    }
-  },
-  '#mean matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).mean(this.callback);
-    },
-    'mean matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [2, 3]);
-    }
-  },
-  '#mean full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).mean(true, this.callback);
-    },
-    'mean full matrix callback': function(val, stat) {
-      assert.equal(val, 2.5);
-    }
-  }
+describe('jStat.mean', () => {
+  test('return basic mean', () => {
+    assert.equal(jStat.mean([1, 2, 3]), 2);
+  });
+
+  test('mean from instance', () => {
+    assert.equal(jStat([1, 2, 3]).mean(), 2);
+  });
+
+  test('mean matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).mean(), [2, 3]);
+  });
+
+  test('mean full matrix (square and rectangular)', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).mean(true), 2.5);
+    assert.equal(jStat([[1, 2, 3], [4, 5, 6]]).mean(true), 3.5);
+  });
+
+  test('#mean vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.mean(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 2);
+  });
+
+  test('#mean matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.mean(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [2, 3]);
+  });
+
+  test('#mean full matrix callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.mean(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 2.5);
+  });
 });
-
-suite.export(module);

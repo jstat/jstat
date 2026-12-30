@@ -1,51 +1,56 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.sum');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'sum': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic sum': function(jStat) {
-      assert.equal(jStat.sum([1, 2, 3]), 6);
-    },
-    'sum from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).sum(), 6);
-    },
-    'sum matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).sum(), [4, 6]);
-    },
-    'sum full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).sum(true), 10);
-    }
-  },
-  '#sum vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).sum(this.callback);
-    },
-    'sum callback': function(val, stat) {
-      assert.equal(val, 6);
-    }
-  },
-  '#sum matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).sum(this.callback);
-    },
-    'sum matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [4, 6]);
-    }
-  },
-  '#sum full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).sum(true, this.callback);
-    },
-    'sum full matrix callback': function(val, stat) {
-      assert.equal(val, 10);
-    }
-  }
+describe('jStat.sum', () => {
+  test('return basic sum', () => {
+    assert.equal(jStat.sum([1, 2, 3]), 6);
+  });
+
+  test('sum from instance', () => {
+    assert.equal(jStat([1, 2, 3]).sum(), 6);
+  });
+
+  test('sum matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).sum(), [4, 6]);
+  });
+
+  test('sum full matrix', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).sum(true), 10);
+  });
+
+  test('#sum vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sum(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 6);
+  });
+
+  test('#sum matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sum(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [4, 6]);
+  });
+
+  test('#sum full matrix callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sum(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 10);
+  });
 });
-
-suite.export(module);

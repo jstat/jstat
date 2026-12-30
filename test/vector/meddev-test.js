@@ -1,40 +1,45 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.meddev');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred, v1Test } = require('../helpers.js');
 
-suite.addBatch({
-  'meddev': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic meddev': function(jStat) {
-      assert.equal(jStat.meddev([4, 5, 7, 22, 90, 1, 4, 5]), 1.5);
-    },
-    'meddev from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3, 4]).meddev(), 1);
-    },
-    'meddev matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).meddev(), [1, 1]);
-    }
-  },
-  '#meddev vector': {
-    'topic': function() {
-      jStat([1, 2, 3, 4]).meddev(this.callback);
-    },
-    'meddev callback': function(val, stat) {
-      assert.equal(val, 1);
-    }
-  },
-  '#meddev matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).meddev(this.callback);
-    },
-    'meddev matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [1, 1]);
-    }
-  }
+describe('jStat.meddev', () => {
+  test('return basic meddev', () => {
+    assert.equal(jStat.meddev([4, 5, 7, 22, 90, 1, 4, 5]), 1.5);
+  });
+
+  test('meddev from instance', () => {
+    assert.equal(jStat([1, 2, 3, 4]).meddev(), 1);
+  });
+
+  test('meddev matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).meddev(), [1, 1]);
+  });
+
+  test('#meddev vector callback', async () => {
+    const instance = jStat([1, 2, 3, 4]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.meddev(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 1);
+  });
+
+  test('#meddev matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.meddev(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [1, 1]);
+  });
+
+  v1Test('meddev full matrix (1.x row-wise then reapplied)', () => {
+    assert.equal(jStat([[1, 2], [3, 5]]).meddev(true), 0.25);
+  });
 });
-
-suite.export(module);

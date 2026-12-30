@@ -1,51 +1,64 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.median');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'median': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic median': function(jStat) {
-      assert.equal(jStat.median([1, 2, 3]), 2);
-    },
-    'median from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).median(), 2);
-    },
-    'median matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).median(), [2, 3]);
-    },
-    'median full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).median(true), 2.5);
-    }
-  },
-  '#median vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).median(this.callback);
-    },
-    'median callback': function(val, stat) {
-      assert.equal(val, 2);
-    }
-  },
-  '#median matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).median(this.callback);
-    },
-    'median matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [2, 3]);
-    }
-  },
-  '#median full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).median(true, this.callback);
-    },
-    'median full matrix callback': function(val, stat) {
-      assert.equal(val, 2.5);
-    }
-  }
+describe('jStat.median', () => {
+  test('return basic median (odd and even lengths)', () => {
+    assert.equal(jStat.median([1, 2, 3]), 2);
+    assert.equal(jStat.median([4, 1, 3, 2]), 2.5);
+  });
+
+  test('does not mutate input array', () => {
+    const input = [4, 1, 3, 2];
+    const snapshot = input.slice();
+    assert.equal(jStat.median(input), 2.5);
+    assert.deepEqual(input, snapshot);
+  });
+
+  test('median from instance', () => {
+    assert.equal(jStat([1, 2, 3]).median(), 2);
+  });
+
+  test('median matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).median(), [2, 3]);
+  });
+
+  test('median full matrix (legacy example agrees with flattened)', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).median(true), 2.5);
+  });
+
+  test('#median vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.median(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 2);
+  });
+
+  test('#median matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.median(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [2, 3]);
+  });
+
+  test('#median full matrix callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.median(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 2.5);
+  });
 });
-
-suite.export(module);

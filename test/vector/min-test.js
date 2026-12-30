@@ -1,51 +1,56 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.min');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'min': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic min': function(jStat) {
-      assert.equal(jStat.min([1, 2, 3]), 1);
-    },
-    'min from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).min(), 1);
-    },
-    'min matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).min(), [1, 2]);
-    },
-    'min full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).min(true), 1);
-    }
-  },
-  '#min vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).min(this.callback);
-    },
-    'min callback': function(val, stat) {
-      assert.equal(val, 1);
-    }
-  },
-  '#min matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).min(this.callback);
-    },
-    'min matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [1, 2]);
-    }
-  },
-  '#min full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).min(true, this.callback);
-    },
-    'min full matrix callback': function(val, stat) {
-      assert.equal(val, 1);
-    }
-  }
+describe('jStat.min', () => {
+  test('return basic min', () => {
+    assert.equal(jStat.min([1, 2, 3]), 1);
+  });
+
+  test('min from instance', () => {
+    assert.equal(jStat([1, 2, 3]).min(), 1);
+  });
+
+  test('min matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).min(), [1, 2]);
+  });
+
+  test('min full matrix', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).min(true), 1);
+  });
+
+  test('#min vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.min(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 1);
+  });
+
+  test('#min matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.min(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [1, 2]);
+  });
+
+  test('#min full matrix callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.min(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 1);
+  });
 });
-
-suite.export(module);
