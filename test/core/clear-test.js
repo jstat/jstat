@@ -1,26 +1,46 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.clear');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'clear': {
-    'topic': function() {
-      return jStat;
-    },
-    'return clear': function(jStat) {
-      var toclear = [[1, 2], [3, 4]];
-      jStat.clear(toclear);
-      assert.deepEqual(toclear, [[0, 0], [0, 0]]);
-    },
-    'clear from empty jStat object': function (jStat) {
-      var toclear = jStat([[1, 2], [3, 4]]);
-      toclear.clear();
-      assert.isTrue(toclear instanceof jStat);
-      assert.deepEqual(toclear.toArray(), [[0, 0], [0, 0]]);
-    }
-  }
+describe('jStat.clear', () => {
+  test('sets matrix and vector elements to zero in place', () => {
+    const mat = [[1, 2], [3, 4]];
+    const matRes = jStat.clear(mat);
+    assert.equal(matRes, mat);
+    assert.deepEqual(mat, [[0, 0], [0, 0]]);
+
+    const vec = [1, 2, 3];
+    const vecRes = jStat.clear(vec);
+    assert.equal(vecRes, vec);
+    assert.deepEqual(vec, [0, 0, 0]);
+  });
+
+  test('prototype clear zeroes matrix and vector instances in immediate mode', () => {
+    const matInst = jStat([[1, 2], [3, 4]]);
+    const matRes = matInst.clear();
+    assert.ok(matRes instanceof jStat);
+    assert.deepEqual(matRes.toArray(), [[0, 0], [0, 0]]);
+    assert.deepEqual(matInst.toArray(), [[0, 0], [0, 0]]);
+
+    const vecInst = jStat([1, 2, 3]);
+    const vecRes = vecInst.clear();
+    assert.ok(vecRes instanceof jStat);
+    assert.deepEqual(vecRes.toArray(), [0, 0, 0]);
+    assert.deepEqual(vecInst.toArray(), [0, 0, 0]);
+  });
+
+  test('prototype clear supports deferred callback chaining', async () => {
+    const matInst = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = matInst.clear(cb);
+    });
+    assert.equal(returned, matInst);
+    assert.equal(context, matInst);
+    assert.ok(value instanceof jStat);
+    assert.deepEqual(value.toArray(), [[0, 0], [0, 0]]);
+    assert.deepEqual(matInst.toArray(), [[0, 0], [0, 0]]);
+  });
 });
-
-suite.export(module);

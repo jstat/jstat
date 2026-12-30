@@ -1,23 +1,23 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.ones');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat } = require('../helpers.js');
 
-suite.addBatch({
-  'ones': {
-    'topic': function() {
-      return jStat;
-    },
-    'return ones': function(jStat) {
-      assert.deepEqual(jStat.ones(2, 3), [[1, 1, 1], [1, 1, 1]]);
-      assert.deepEqual(jStat.ones(2), [[1, 1], [1, 1]]);
-    },
-    'ones from empty jStat object': function (jStat) {
-      assert.isTrue(jStat().ones(2) instanceof jStat);
-      assert.deepEqual(jStat().ones(2, 3).toArray(), [[1, 1, 1], [1, 1, 1]]);
-    }
-  }
+describe('jStat.ones', () => {
+  test('creates square and rectangular ones matrices', () => {
+    assert.deepEqual(jStat.ones(2), [[1, 1], [1, 1]]);
+    assert.deepEqual(jStat.ones(2, 3), [[1, 1, 1], [1, 1, 1]]);
+    assert.deepEqual(jStat.ones(3, 2), [[1, 1], [1, 1], [1, 1]]);
+  });
+
+  test('prototype ones shortcut returns a jStat instance for square and rectangular shapes', () => {
+    const square = jStat().ones(2);
+    assert.ok(square instanceof jStat);
+    assert.deepEqual(square.toArray(), [[1, 1], [1, 1]]);
+
+    const rect = jStat().ones(2, 3);
+    assert.ok(rect instanceof jStat);
+    assert.deepEqual(rect.toArray(), [[1, 1, 1], [1, 1, 1]]);
+  });
 });
-
-suite.export(module);
