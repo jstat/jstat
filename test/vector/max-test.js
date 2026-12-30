@@ -1,51 +1,56 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.max');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred } = require('../helpers.js');
 
-suite.addBatch({
-  'max': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic max': function(jStat) {
-      assert.equal(jStat.max([1, 2, 3]), 3);
-    },
-    'max from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).max(), 3);
-    },
-    'max matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).max(), [3, 4]);
-    },
-    'max full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).max(true), 4);
-    }
-  },
-  '#max vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).max(this.callback);
-    },
-    'max callback': function(val, stat) {
-      assert.equal(val, 3);
-    }
-  },
-  '#max matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).max(this.callback);
-    },
-    'max matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [3, 4]);
-    }
-  },
-  '#max full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).max(true, this.callback);
-    },
-    'max full matrix callback': function(val, stat) {
-      assert.equal(val, 4);
-    }
-  }
+describe('jStat.max', () => {
+  test('return basic max', () => {
+    assert.equal(jStat.max([1, 2, 3]), 3);
+  });
+
+  test('max from instance', () => {
+    assert.equal(jStat([1, 2, 3]).max(), 3);
+  });
+
+  test('max matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).max(), [3, 4]);
+  });
+
+  test('max full matrix', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).max(true), 4);
+  });
+
+  test('#max vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.max(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 3);
+  });
+
+  test('#max matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.max(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [3, 4]);
+  });
+
+  test('#max full matrix callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.max(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 4);
+  });
 });
-
-suite.export(module);

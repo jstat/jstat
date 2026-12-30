@@ -1,40 +1,45 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.diff');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred, v1Test } = require('../helpers.js');
 
-suite.addBatch({
-  'diff': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic diff': function(jStat) {
-      assert.deepEqual(jStat.diff([1, 2, 3]), [1, 1]);
-    },
-    'diff from instance': function(jStat) {
-      assert.deepEqual(jStat([1, 2, 3]).diff(), [1, 1]);
-    },
-    'diff matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).diff(), [[2], [2]]);
-    }
-  },
-  '#diff vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).diff(this.callback);
-    },
-    'diff callback': function(val, stat) {
-      assert.deepEqual(val, [1, 1]);
-    }
-  },
-  '#diff matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).diff(this.callback);
-    },
-    'diff matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [[2], [2]]);
-    }
-  }
+describe('jStat.diff', () => {
+  test('return basic diff', () => {
+    assert.deepEqual(jStat.diff([1, 2, 3]), [1, 1]);
+  });
+
+  test('diff from instance', () => {
+    assert.deepEqual(jStat([1, 2, 3]).diff(), [1, 1]);
+  });
+
+  test('diff matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).diff(), [[2], [2]]);
+  });
+
+  test('#diff vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.diff(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [1, 1]);
+  });
+
+  test('#diff matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.diff(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [[2], [2]]);
+  });
+
+  v1Test('diff full matrix (1.x row-wise then reapplied)', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 5]]).diff(true), [1]);
+  });
 });
-
-suite.export(module);

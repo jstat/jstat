@@ -1,40 +1,45 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.meansqerr');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred, v1Test } = require('../helpers.js');
 
-suite.addBatch({
-  'meansqerr': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic meansqerr': function(jStat) {
-      assert.equal(jStat.meansqerr([1, 2, 3, 4]), 1.25);
-    },
-    'meansqerr from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3, 4]).meansqerr(), 1.25);
-    },
-    'meansqerr matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).meansqerr(), [1, 1]);
-    }
-  },
-  '#meansqerr vector': {
-    'topic': function() {
-      jStat([1, 2, 3, 4]).meansqerr(this.callback);
-    },
-    'meansqerr callback': function(val, stat) {
-      assert.equal(val, 1.25);
-    }
-  },
-  '#meansqerr matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).meansqerr(this.callback);
-    },
-    'meansqerr matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [1, 1]);
-    }
-  }
+describe('jStat.meansqerr', () => {
+  test('return basic meansqerr', () => {
+    assert.equal(jStat.meansqerr([1, 2, 3, 4]), 1.25);
+  });
+
+  test('meansqerr from instance', () => {
+    assert.equal(jStat([1, 2, 3, 4]).meansqerr(), 1.25);
+  });
+
+  test('meansqerr matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).meansqerr(), [1, 1]);
+  });
+
+  test('#meansqerr vector callback', async () => {
+    const instance = jStat([1, 2, 3, 4]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.meansqerr(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 1.25);
+  });
+
+  test('#meansqerr matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.meansqerr(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [1, 1]);
+  });
+
+  v1Test('meansqerr full matrix (1.x row-wise then reapplied)', () => {
+    assert.equal(jStat([[1, 2], [3, 5]]).meansqerr(true), 0.140625);
+  });
 });
-
-suite.export(module);

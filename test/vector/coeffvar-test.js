@@ -1,40 +1,53 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.coeffvar');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  jStat,
+  assertApproxEqual,
+  assertApproxDeepEqual,
+  deferred,
+  v1Test,
+} = require('../helpers.js');
 
-suite.addBatch({
-  'coeffvar': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic coeffvar': function(jStat) {
-      assert.equal(jStat.coeffvar([1, 2, 3, 4]), 0.447213595499958);
-    },
-    'coeffvar from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3, 4]).coeffvar(), 0.447213595499958);
-    },
-    'coeffvar matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [4, 6]]).coeffvar(), [0.6, 0.5]);
-    }
-  },
-  '#coeffvar vector': {
-    'topic': function() {
-      jStat([1, 2, 3, 4]).coeffvar(this.callback);
-    },
-    'coeffvar callback': function(val, stat) {
-      assert.equal(val, 0.447213595499958);
-    }
-  },
-  '#coeffvar matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [4, 6]]).coeffvar(this.callback);
-    },
-    'coeffvar matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [0.6, 0.5]);
-    }
-  }
+const TOL = 1e-12;
+
+describe('jStat.coeffvar', () => {
+  test('return basic coeffvar', () => {
+    assertApproxEqual(jStat.coeffvar([1, 2, 3, 4]), 1 / Math.sqrt(5), TOL);
+  });
+
+  test('coeffvar from instance', () => {
+    assertApproxEqual(jStat([1, 2, 3, 4]).coeffvar(), 1 / Math.sqrt(5), TOL);
+  });
+
+  test('coeffvar matrix cols', () => {
+    assertApproxDeepEqual(jStat([[1, 2], [4, 6]]).coeffvar(), [0.6, 0.5], TOL);
+  });
+
+  test('#coeffvar vector callback', async () => {
+    const instance = jStat([1, 2, 3, 4]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.coeffvar(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assertApproxEqual(value, 1 / Math.sqrt(5), TOL);
+  });
+
+  test('#coeffvar matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [4, 6]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.coeffvar(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assertApproxDeepEqual(value, [0.6, 0.5], TOL);
+  });
+
+  v1Test('coeffvar full matrix (1.x row-wise then reapplied)', () => {
+    assertApproxEqual(jStat([[1, 2], [3, 5]]).coeffvar(true), 1 / 7, TOL);
+  });
 });
-
-suite.export(module);
