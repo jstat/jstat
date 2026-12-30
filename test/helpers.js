@@ -26,7 +26,7 @@ function loadTargetLibrary() {
 }
 
 const jStat = loadTargetLibrary();
-const isV2 = process.env.JSTAT_TEST_CONTRACT === 'v2';
+const isV2 = process.env.JSTAT_TEST_CONTRACT !== '1x';
 
 function formatMessage(base, message) {
   return message ? `${message}: ${base}` : base;

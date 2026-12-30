@@ -1,111 +1,141 @@
-import fs from 'node:fs';
 import typescript from '@rollup/plugin-typescript';
 import terser from '@rollup/plugin-terser';
 import { dts } from 'rollup-plugin-dts';
 
-const CORE_DIR = 'src/core';
-const STAGING_DIR = '.build-staging';
+const DIST_DIR = 'dist';
+const DEFAULT_ENTRY = 'src/default-entry.ts';
+const ESM_ENTRY = 'src/index.ts';
+const BUILD_TSCONFIG = './tsconfig.build.json';
 
-function compareLex(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+const TRAILING_DEFAULT_EXPORT_RE =
+  /(?:^|\r?\n)export\s+(?:\{\s*([A-Za-z_$][\w$]*)\s+as\s+default\s*,?\s*\}|default\s+([A-Za-z_$][\w$]*))\s*;?\s*$/;
 
-function discoverCoreEntrypoints() {
-  const names = fs
-    .readdirSync(CORE_DIR, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')
-    )
-    .map((entry) => entry.name)
-    .sort(compareLex);
-
-  if (names.length === 0) {
-    throw new Error(`No TypeScript entrypoints found under ${CORE_DIR}`);
-  }
-
-  return names.map((fileName) => {
-    const name = fileName.slice(0, -3);
-    const umdName = `jStatCore_${name.replace(/[^A-Za-z0-9_$]/g, '_')}`;
-    return {
-      name,
-      input: `${CORE_DIR}/${fileName}`,
-      umdName,
-    };
+function createTypescriptPlugin() {
+  return typescript({
+    tsconfig: BUILD_TSCONFIG,
+    declaration: false,
+    declarationMap: false,
+    outDir: DIST_DIR,
+    outputToFilesystem: false,
   });
 }
 
-function createJsBundleConfig(entry) {
+function stripDtsComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+}
+
+function rewriteDefaultExportToExportEquals(code) {
+  const match = TRAILING_DEFAULT_EXPORT_RE.exec(code);
+  if (!match) {
+    throw new Error(
+      'Expected dist/jstat.d.cts to end with a single default export (`export { jStat as default };` or `export default jStat;`)'
+    );
+  }
+
+  const exportedName = match[1] ?? match[2];
+  const prefix = code.slice(0, match.index);
+  const leadingNewline = match[0].startsWith('\r\n')
+    ? '\r\n'
+    : match[0].startsWith('\n')
+      ? '\n'
+      : '';
+  const rewritten = `${prefix}${leadingNewline}export = ${exportedName};\n`;
+
+  const stripped = stripDtsComments(rewritten);
+  if (/^\s*export\b(?!\s*=)/m.test(stripped)) {
+    throw new Error(
+      'dist/jstat.d.cts must not contain ES export declarations alongside `export =`'
+    );
+  }
+
+  const exportEqualsMatches = stripped.match(/^\s*export\s*=\s*[A-Za-z_$][\w$]*\s*;/gm) ?? [];
+  if (exportEqualsMatches.length !== 1) {
+    throw new Error(
+      `Expected exactly 1 \`export =\` statement in dist/jstat.d.cts, found ${exportEqualsMatches.length}`
+    );
+  }
+
+  return rewritten;
+}
+
+function createCjsExportEqualsPlugin() {
   return {
-    input: entry.input,
-    plugins: [
-      typescript({
-        tsconfig: './tsconfig.build.json',
-        declaration: false,
-        declarationMap: false,
-        outDir: STAGING_DIR,
-        outputToFilesystem: false,
-      }),
-    ],
+    name: 'jstat-cjs-export-equals',
+    renderChunk(code) {
+      return {
+        code: rewriteDefaultExportToExportEquals(code),
+        map: null,
+      };
+    },
+  };
+}
+
+export default [
+  {
+    input: DEFAULT_ENTRY,
+    plugins: [createTypescriptPlugin()],
     output: [
       {
-        file: `${STAGING_DIR}/${entry.name}.js`,
+        file: `${DIST_DIR}/jstat.js`,
         format: 'umd',
-        name: entry.umdName,
+        name: 'jStat',
+        exports: 'default',
         generatedCode: 'es2015',
         sourcemap: true,
       },
       {
-        file: `${STAGING_DIR}/${entry.name}.min.js`,
+        file: `${DIST_DIR}/jstat.min.js`,
         format: 'umd',
-        name: entry.umdName,
+        name: 'jStat',
+        exports: 'default',
         generatedCode: 'es2015',
         sourcemap: true,
         plugins: [terser({ ecma: 2020 })],
       },
       {
-        file: `${STAGING_DIR}/${entry.name}.cjs.js`,
+        file: `${DIST_DIR}/jstat.cjs.js`,
         format: 'cjs',
-        generatedCode: 'es2015',
-        sourcemap: true,
-      },
-      {
-        file: `${STAGING_DIR}/${entry.name}.esm.mjs`,
-        format: 'es',
+        exports: 'default',
         generatedCode: 'es2015',
         sourcemap: true,
       },
     ],
-    onwarn(warning, warn) {
-      if (warning.code === 'EMPTY_BUNDLE') {
-        return;
-      }
-      warn(warning);
-    },
-  };
-}
-
-function createDtsBundleConfig(entry) {
-  return {
-    input: entry.input,
-    plugins: [dts({ tsconfig: './tsconfig.build.json' })],
+  },
+  {
+    input: ESM_ENTRY,
+    plugins: [createTypescriptPlugin()],
     output: [
       {
-        file: `${STAGING_DIR}/${entry.name}.d.ts`,
+        file: `${DIST_DIR}/jstat.esm.mjs`,
+        format: 'es',
+        generatedCode: 'es2015',
+        sourcemap: true,
+      },
+    ],
+  },
+  {
+    input: DEFAULT_ENTRY,
+    plugins: [dts({ tsconfig: BUILD_TSCONFIG })],
+    output: [
+      {
+        file: `${DIST_DIR}/jstat.d.cts`,
+        format: 'es',
+        plugins: [createCjsExportEqualsPlugin()],
+      },
+    ],
+  },
+  {
+    input: ESM_ENTRY,
+    plugins: [dts({ tsconfig: BUILD_TSCONFIG })],
+    output: [
+      {
+        file: `${DIST_DIR}/jstat.d.mts`,
         format: 'es',
       },
       {
-        file: `${STAGING_DIR}/${entry.name}.d.mts`,
-        format: 'es',
-      },
-      {
-        file: `${STAGING_DIR}/${entry.name}.d.cts`,
+        file: `${DIST_DIR}/jstat.d.ts`,
         format: 'es',
       },
     ],
-  };
-}
-
-export default discoverCoreEntrypoints().flatMap((entry) => [
-  createJsBundleConfig(entry),
-  createDtsBundleConfig(entry),
-]);
+  },
+];
