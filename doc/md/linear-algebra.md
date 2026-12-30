@@ -10,9 +10,9 @@ Adds value to all entries.
 
 ### subtract( arg )
 
-Subtracts all entries by value.
+Subtracts `arg` (scalar or array/matrix) from all entries. In jStat 2.0, `NaN` operands, `Infinity - Infinity`, and missing or shape-mismatched entries propagate `NaN` without coercing to `0`.
 
-    jStat([[4,5,6]]).subtract( 2 ) === [[2,3,4]];
+    jStat([[4,5,6]]).subtract( 2 ) // => [[2,3,4]]
 
 ### divide( arg )
 
@@ -72,7 +72,10 @@ Adds `arg` to all entries of `arr` array.
 
 ### subtract( arr, arg )
 
-Subtracts all entries of the `arr` array by `arg`.
+Subtracts scalar or element-wise vector/matrix `arg` from `arr` without mutating inputs. Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or shape-mismatched entries (removing 1.x's `|| 0` coercion).
+
+    jStat.subtract([NaN], [1]) // => [NaN]
+    jStat.subtract([1, 2, 3], [1]) // => [0, NaN, NaN]
 
 ### divide( arr, arg )
 
@@ -123,7 +126,7 @@ not a jStat object.
 
 ### det( A )
 
-Calculates the determinant of matrix `A`.
+Calculates the determinant of square matrix `A` in `O(n^3)` time using Gaussian elimination with `Math.abs` partial pivoting (without mutating `A`), efficiently handling 20x20+ matrices and returning the scalar entry for 1x1 matrices (`jStat.det([[5]]) === 5`).
 
 ### inv( A )
 
@@ -131,7 +134,7 @@ Returns the inverse of the matrix `A`.
 
 ### gauss_elimination( A, B )
 
-Performs Gaussian Elimination on matrix `A` augmented by matrix `B`.
+Solves the linear system `Ax = B` by Gaussian elimination with absolute-value partial pivoting (`Math.abs`) and back-substitution without mutating inputs, properly handling negative diagonal pivots.
 
 ### gauss_jordan( A, B )
 
@@ -177,17 +180,17 @@ Solves the linear system `Ax = b` using the sucessive over-relaxation method wit
 
 ### householder( A )
 
-Performs the householder transformation on the matrix `A`.
+Reduces a real symmetric matrix `A` to symmetric tridiagonal form via orthogonal Householder similarity transformations (`P * A * P`), preserving symmetry and trace without mutating `A`.
 
 ### QR( A )
 
-Performs the Cholesky decomposition on matrix `A`.
+Performs the thin Modified Gram-Schmidt QR decomposition on matrix `A`.
 
 `A` -> `[Q,R]`
 
-`Q` is the orthogonal matrix.
+`Q` has orthonormal columns.
 
-`R` is the upper triangular.
+`R` is upper triangular.
 
 ### lstsq( A, b )
 
@@ -204,6 +207,25 @@ Otherwise, if `b` is of the  `[b1, b2, b3]` form, the method will return an arra
 
 ### rungekutta()
 
+Solves the initial-value ODE `u'(t) = f(t, u)` starting at `(t_j, u_j)` with step size `h` while `t <= p` using 2nd-order (`order === 2`) or 4th-order (`order === 4`) Runge-Kutta stepping. Throws `RangeError` if `h` is not finite and positive.
+
+On the `jStat` facade, `rungekutta` keeps the 1.x 6-argument signature:
+
+    jStat.rungekutta( f, h, p, t_j, u_j, order )
+
+When imported as a pure-core ESM named export (`ADR-006`), `rungekutta` accepts a single `RungeKuttaOptions` object `{ f, h, p, t0, u0, order }`:
+
+    import { rungekutta } from 'jstat';
+
+    rungekutta({
+        f: ( t, u ) => -2 * t * u,
+        h: 0.0625,
+        p: 0.9375,
+        t0: 0,
+        u0: 1,
+        order: 4
+    }) // ≈ Math.exp(-1)
+
 ### romberg()
 
 ### richardson()
@@ -216,6 +238,18 @@ Otherwise, if `b` is of the  `[b1, b2, b3]` form, the method will return an arra
 
 ### cubic_spline()
 
+**cubic_spline( X, F, value )**
+
+Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])` at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (`ADR-004`).
+
+    jStat.cubic_spline([0, 1, 2], [0, 1, 0], 0.5) === 0.6875
+
 ### gauss_quadrature()
+
+**gauss_quadrature( f, a, b, n )**
+
+Integrates scalar integrand `f(x)` over `[a, b]` using `n`-point Gauss-Legendre numerical quadrature (exact for polynomials of degree `<= 2n - 1`). Throws `RangeError` if `n` is not an integer `>= 1`.
+
+    jStat.gauss_quadrature( function( x ) { return x * x; }, 0, 1, 3 ) // ≈ 1 / 3
 
 ### PCA()

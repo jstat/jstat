@@ -1,5 +1,7 @@
 ## Vector Functionality
 
+In jStat 2.0, passing `true` as the `fullbool` argument to any non-cumulative instance vector method on a matrix flattens the matrix into a single vector before computing the statistic (so `jStat(matrix).stat(true)` matches `jStat.stat(flattenedMatrix)`). The cumulative methods `cumsum(true)` and `cumprod(true)` continue to operate row-wise rather than flattening.
+
 ### sum()
 
 **sum( array )**
@@ -52,14 +54,14 @@ If callback is passed then will pass result as first argument.
         // result === 55
     });
 
-If pass boolean true as first argument, then return sum squared of entire matrix.
+If pass boolean true as first argument, then flatten the matrix and return sum squared of all entries.
 
-    jStat([[1,2],[3,4]]).sumsqrd( true ) === 650
+    jStat([[1,2],[3,4]]).sumsqrd( true ) === 30
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).sumsqrd(true,function( result ) {
-        // result === 650
+    jStat([[1,2],[3,4]]).sumsqrd(true, function( result ) {
+        // result === 30
     });
 
 ### sumsqerr()
@@ -75,22 +77,22 @@ Returns the sum of squared errors of prediction of the `array` vector.
 Returns the sum of squared errors of prediction of a vector or matrix columns.
 
     jStat( 1, 5, 5 ).sumsqerr() === 10
-    jStat([[1,2],[3,4]]).sumsqerr() === [ 2, 2 ]
+    jStat([[1,2],[3,4]]).sumsqerr() // => [ 2, 2 ]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 5, 5 ).sumsqerr(function( result ) {
-        // result === 55
+        // result === 10
     });
 
-If pass boolean true as first argument, then return sum of squared errors of entire matrix.
+If pass boolean true as first argument, then flatten the matrix and return sum of squared errors of all entries.
 
-    jStat([[1,2],[3,4]]).sumsqerr( true ) === 0
+    jStat([[1,2],[3,4]]).sumsqerr( true ) === 5
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).sumsqerr(true,function( result ) {
-        // result === 0
+    jStat([[1,2],[3,4]]).sumsqerr(true, function( result ) {
+        // result === 5
     });
 
 ### sumrow()
@@ -146,7 +148,7 @@ If callback is passed then will pass result as first argument.
         // result === 120
     });
 
-If pass boolean true as first argument, then return sumsqerr of entire matrix.
+If pass boolean true as first argument, then return product of entire matrix.
 
     jStat([[1,2],[3,4]]).product( true ) === 24
 
@@ -226,9 +228,9 @@ Returns the mean of the `array` vector.
 
     jStat.mean([1,2,3]) === 2
 
-**fn.max( [bool,][callback] )**
+**fn.mean( [bool][, callback] )**
 
-Returns the max of a vector or matrix columns.
+Returns the mean of a vector or matrix columns.
 
     jStat( 1, 5, 5 ).mean() === 3
     jStat([[1,2],[3,4]]).mean() === [ 2, 3 ]
@@ -270,45 +272,45 @@ If callback is passed then will pass result as first argument.
         // result === 2
     });
 
-If pass boolean true as first argument, then return mean squared error of entire matrix.
+If pass boolean true as first argument, then flatten the matrix and return mean squared error of all entries.
 
-    jStat([[1,2],[3,4]]).meansqerr( true ) === 0
+    jStat([[1,2],[3,4]]).meansqerr( true ) === 1.25
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).meansqerr(true,function( result ) {
-        // result === 0
+    jStat([[1,2],[3,4]]).meansqerr(true, function( result ) {
+        // result === 1.25
     });
 
 ### geomean()
 
 **geomean( array )**
 
-Returns the geometric mean of the `array` vector.
+Returns the geometric mean of the `array` vector, computed in log space using compensated summation for numerical stability.
 
-    jStat.geomean([4,1,1/32]) === 0.5
+    jStat.geomean([4,1,1/32]) // ≈ 0.5
 
 **fn.geomean( [bool][, callback] )**
 
 Returns the geometric mean of a vector or matrix columns.
 
-    jStat([4,1,1\32]).geomean() === 0.5
-    jStat([[1,2],[3,4]]).geomean() === [ 1.732..., 2.828... ]
+    jStat([4,1,1/32]).geomean() // ≈ 0.5
+    jStat([[1,2],[3,4]]).geomean() // => [ ~1.7321, ~2.8284 ]
 
 If callback is passed then will pass result as first argument.
 
-    jStat([4,1,1\32]).geomean(function( result ) {
-        // result === 0.5
+    jStat([4,1,1/32]).geomean(function( result ) {
+        // result ≈ 0.5
     });
 
 If pass boolean true as first argument, then return geometric mean of entire matrix.
 
-    jStat([[1,2],[3,4]]).geomean( true ) === 2.213...
+    jStat([[1,2],[3,4]]).geomean( true ) // ≈ 2.2134
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).geomean(true,function( result ) {
-        // result === 2.213...
+    jStat([[1,2],[3,4]]).geomean(true, function( result ) {
+        // result ≈ 2.2134
     });
 
 ### median()
@@ -363,14 +365,14 @@ If callback is passed then will pass result as first argument.
         // result === [1,3,6,10,15]
     });
 
-If pass boolean true as first argument, then return cumulative sums of the matrix.
+If pass boolean true as first argument, then return row-wise cumulative sums of the matrix (does not flatten).
 
-    jStat([[1,2],[3,4]]).cumsum( true ) === [[1,3],[3,7]]
+    jStat([[1,2],[3,4]]).cumsum( true ) // => [[1,3],[3,7]]
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).cumsum(true,function( result ) {
-        // result === ...
+    jStat([[1,2],[3,4]]).cumsum(true, function( result ) {
+        // result => [[1,3],[3,7]]
     });
 
 ### cumprod()
@@ -379,29 +381,29 @@ And the two can be combined.
 
 Returns an array of partial products in the sequence.
 
-    jStat.cumprod([2,3,4]) === [2,6,24]
+    jStat.cumprod([2,3,4]) // => [2,6,24]
 
 **fn.cumprod( [bool][, callback] )**
 
 Returns an array of partial products for a vector or matrix columns.
 
-    jStat( 1, 5, 5 ).cumprod() === [1,2,6,24,120]
-    jStat([[1,2],[3,4]]).cumprod() === [[1,3],[2,8]]
+    jStat( 1, 5, 5 ).cumprod() // => [1,2,6,24,120]
+    jStat([[1,2],[3,4]]).cumprod() // => [[1,3],[2,8]]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 5, 5 ).cumprod(function( result ) {
-        // result === [1,2,6,24,120]
+        // result => [1,2,6,24,120]
     });
 
-If pass boolean true as first argument, then return cumulative products of the matrix.
+If pass boolean true as first argument, then return row-wise cumulative products of the matrix (does not flatten).
 
-    jStat([[1,2],[3,4]]).cumprod( true ) === [[1,2],[3,12]]
+    jStat([[1,2],[3,4]]).cumprod( true ) // => [[1,2],[3,12]]
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4]]).cumprod(true,function( result ) {
-        // result === ...
+    jStat([[1,2],[3,4]]).cumprod(true, function( result ) {
+        // result => [[1,2],[3,12]]
     });
 
 ### diff()
@@ -410,60 +412,60 @@ And the two can be combined.
 
 Returns an array of the successive differences of the array.
 
-    jStat.diff([1,2,2,3]) === [1,0,1]
+    jStat.diff([1,2,2,3]) // => [1,0,1]
 
 **fn.diff( [bool][, callback] )**
 
 Returns an array of successive differences for a vector or matrix columns.
 
-    jStat([1,2,2,3]).diff() === [1,0,1]
-    jStat([[1,2],[3,4],[1,4]]).diff() === [[2,-2],[2,0]]
+    jStat([1,2,2,3]).diff() // => [1,0,1]
+    jStat([[1,2],[3,4],[1,4]]).diff() // => [[2,-2],[2,0]]
 
 If callback is passed then will pass result as first argument.
 
     jStat([[1,2],[3,4],[1,4]]).diff(function( result ) {
-        // result === [[2,-2],[2,0]]
+        // result => [[2,-2],[2,0]]
     });
 
-If pass boolean true as first argument, then return successive difference for the whole matrix.
+If pass boolean true as first argument, then flatten the matrix and return successive differences of all entries.
 
-    jStat([[1,2],[3,4],[1,4]]).diff(true) === [0,2]
+    jStat([[1,2],[3,4],[1,4]]).diff( true ) // => [1, 1, 1, -3, 3]
 
 And the two can be combined.
 
-    jStat([[1,2],[3,4],[1,4]]).diff(true,function( result ) {
-        // result === [0,2]
+    jStat([[1,2],[3,4],[1,4]]).diff(true, function( result ) {
+        // result => [1, 1, 1, -3, 3]
     });
 
 ### rank()
 
 **rank( array )**
 
-Returns an array of the ranks of the array.
+Returns an array of 1-based average ranks of the array. Backed by `Map` so `Object.prototype` property names (such as `'constructor'`) are handled safely.
 
-    jStat.rank([1, 2, 2, 3]) === [1, 2.5, 2.5, 4]
+    jStat.rank([1, 2, 2, 3]) // => [1, 2.5, 2.5, 4]
 
 **fn.rank( [bool][, callback] )**
 
 Returns an array of ranks for a vector or matrix columns.
 
-    jStat([1, 2, 2, 3]).rank() === [1, 2.5, 2.5, 4]
-    jStat([[1, 2], [3, 4], [1, 4]]).rank() === [[1.5, 3, 1.5], [1, 2.5, 2.5]]
+    jStat([1, 2, 2, 3]).rank() // => [1, 2.5, 2.5, 4]
+    jStat([[1, 2], [3, 4], [1, 4]]).rank() // => [[1.5, 3, 1.5], [1, 2.5, 2.5]]
 
 If callback is passed then will pass result as first argument.
 
     jStat([[1, 2], [3, 4], [1, 4]]).rank(function( result ) {
-        // result === [[1.5, 3, 1.5], [1, 2.5, 2.5]]
+        // result => [[1.5, 3, 1.5], [1, 2.5, 2.5]]
     });
 
-If pass boolean true as first argument, then return rank for the whole matrix.
+If pass boolean true as first argument, then flatten the matrix and return ranks for all entries.
 
-    jStat([[1, 2], [3, 4], [1, 4]]).rank(true) === [2, 5, 2, 5, 2, 5]
+    jStat([[1, 2], [3, 4], [1, 4]]).rank( true ) // => [1.5, 3, 4, 5.5, 1.5, 5.5]
 
 And the two can be combined.
 
     jStat([[1, 2], [3, 4], [1, 4]]).rank(true, function( result ) {
-        // result === [2, 5, 2, 5, 2, 5]
+        // result => [1.5, 3, 4, 5.5, 1.5, 5.5]
     });
 
 ### mode()
@@ -474,23 +476,22 @@ Returns the mode of the `array` vector.
 If there are multiple modes then `mode()` will return all of them.
 
     jStat.mode([1,2,2,3]) === 2
-    jStat.mode([1,2,3]) === [1,2,3]
+    jStat.mode([1,2,3]) // => [1,2,3]
 
 **fn.mode( [bool][, callback] )**
 
 Returns the mode for a vector or matrix columns.
 
     jStat([1,2,2,3]).mode() === 2
-    jStat([[1,2],[3,4],[1,4]]).mode() === [1,4]
+    jStat([[1,2],[3,4],[1,4]]).mode() // => [1,4]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 5, 5 ).mode(function( result ) {
-        // result === false
+        // result => [1, 2, 3, 4, 5]
     });
 
-If pass boolean true as first argument, then the matrix will be treated as one
-dimensional.
+If pass boolean true as first argument, then the matrix will be flattened into one dimension.
 
     jStat([[5,4],[5, 2], [5,2]]).mode( true ) === 5
 
@@ -507,7 +508,7 @@ Returns the range of the `array` vector.
 Returns the range for a vector or matrix columns.
 
     jStat([1,2,3]).range() === 2
-    jStat([[1,2],[3,4]]).range() === [2,2]
+    jStat([[1,2],[3,4]]).range() // => [2,2]
 
 If callback is passed then will pass result as first argument.
 
@@ -515,14 +516,14 @@ If callback is passed then will pass result as first argument.
         // result === 4
     });
 
-If pass boolean true as first argument, then return range of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return the range of all entries.
 
-    jStat([[1,2],[3,5]]).range( true ) === true
+    jStat([[1,2],[3,5]]).range( true ) === 4
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).range(true,function( result ) {
-        // result === 1
+    jStat([[1,2],[3,5]]).range(true, function( result ) {
+        // result === 4
     });
 
 ### variance()
@@ -534,7 +535,7 @@ By default, the population variance is calculated.
 Passing `true` to `flag` indicates to compute the sample variance instead.
 
     jStat.variance([1,2,3,4]) === 1.25
-    jStat.variance([1,2,3,4],true) === 1.66666...
+    jStat.variance([1,2,3,4], true) // ≈ 1.6667
 
 **fn.variance( [bool][, callback] )**
 
@@ -544,7 +545,7 @@ Returns the variance for a vector or matrix columns.
 There is a feature request for this on [Issue #51](https://github.com/jstat/jstat/issues/51).
 
     jStat([1,2,3,4]).variance() === 1.25
-    jStat([[1,2],[3,4]]).variance() === [1,1]
+    jStat([[1,2],[3,4]]).variance() // => [1,1]
 
 If callback is passed then will pass result as first argument.
 
@@ -552,14 +553,14 @@ If callback is passed then will pass result as first argument.
         // result === 2
     });
 
-If pass boolean true as first argument, then return variance of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return population variance of all entries.
 
-    jStat([[1,2],[3,5]]).variance( true ) === 0.140625
+    jStat([[1,2],[3,5]]).variance( true ) === 2.1875
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).variance(true,function( result ) {
-        // result === 0.140625
+    jStat([[1,2],[3,5]]).variance(true, function( result ) {
+        // result === 2.1875
     });
 
 ### pooledvariance()
@@ -577,29 +578,29 @@ Assumes the population variance of the vectors are the same.
 
 Returns the deviation of the `array` vector.
 
-    jStat.deviation([1,2,3,4]) === [-1.5, -0.5, 0.5, 1.5]
+    jStat.deviation([1,2,3,4]) // => [-1.5, -0.5, 0.5, 1.5]
 
 **fn.deviation( [bool][, callback] )**
 
 Returns the deviation for a vector or matrix columns.
 
-    jStat([1,2,3,4]).deviation() === [-1.5, -0.5, 0.5, 1.5]
-    jStat([[1,2],[3,4]]).deviation() === [[-1,1],[-1,1]]
+    jStat([1,2,3,4]).deviation() // => [-1.5, -0.5, 0.5, 1.5]
+    jStat([[1,2],[3,4]]).deviation() // => [[-1,1],[-1,1]]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 4, 4 ).deviation(function( result ) {
-        // result === [-1.5, -0.5, 0.5, 1.5]
+        // result => [-1.5, -0.5, 0.5, 1.5]
     });
 
-If pass boolean true as first argument, then return variance of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return deviations of all entries.
 
-    jStat([[1,2],[3,5]]).deviation( true ) === [-0.5, 0.5, -1, 1]
+    jStat([[1,2],[3,5]]).deviation( true ) // => [-1.75, -0.75, 0.25, 2.25]
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).deviation(true,function( result ) {
-        // result === [-0.5, 0.5, -1, 1]
+    jStat([[1,2],[3,5]]).deviation(true, function( result ) {
+        // result => [-1.75, -0.75, 0.25, 2.25]
     });
 
 ### stdev()
@@ -613,8 +614,8 @@ Passing `true` to `flag` returns the sample standard deviation.
 The 'sample' standard deviation is also called the 'corrected standard deviation', and is an unbiased estimator of the population standard deviation.
 The population standard deviation is also the 'uncorrected standard deviation', and is a biased but minimum-mean-squared-error estimator.
 
-    jStat.stdev([1,2,3,4]) === 1.118...
-    jStat.stdev([1,2,3,4],true) === 1.290...
+    jStat.stdev([1,2,3,4]) // ≈ 1.1180
+    jStat.stdev([1,2,3,4], true) // ≈ 1.2910
 
 **fn.stdev( [bool][, callback] )**
 
@@ -623,27 +624,27 @@ Returns the standard deviation for a vector or matrix columns.
 **Note:** Cannot pass `flag` to indicate between population or sample for matrices.
 There is a feature request for this on [Issue #51](https://github.com/jstat/jstat/issues/51).
 
-    jStat([1,2,3,4]).stdev() === 1.118...
-    jStat([1,2,3,4]).stdev(true) === 1.290...
-    jStat([[1,2],[3,4]]).stdev() === [1,1]
+    jStat([1,2,3,4]).stdev() // ≈ 1.1180
+    jStat([1,2,3,4]).stdev(true) // ≈ 1.2910
+    jStat([[1,2],[3,4]]).stdev() // => [1,1]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 4, 4 ).stdev(function( result ) {
-        // result === 1.118...
+        // result ≈ 1.1180
     });
-    jStat( 1, 4, 4 ).stdev(true,function( result ) {
-        // result === 1.290...
+    jStat( 1, 4, 4 ).stdev(true, function( result ) {
+        // result ≈ 1.2910
     });
 
-If pass boolean true as first argument, then return variance of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return population standard deviation of all entries.
 
-    jStat([[1,2],[3,5]]).stdev( true ) === 0.25
+    jStat([[1,2],[3,5]]).stdev( true ) // ≈ 1.4790
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).stdev(true,function( result ) {
-        // result === 0.25
+    jStat([[1,2],[3,5]]).stdev(true, function( result ) {
+        // result ≈ 1.4790
     });
 
 ### pooledstdev()
@@ -653,7 +654,7 @@ And the two can be combined.
 Returns the pooled (sample) standard deviation of an array of vectors.
 Assumes the population standard deviation of the vectors are the same.
 
-    jStat.pooledstdev([[1,2],[3,4]]) === 0.707...
+    jStat.pooledstdev([[1,2],[3,4]]) // ≈ 0.7071
 
 ### meandev()
 
@@ -668,7 +669,7 @@ Returns the mean absolute deviation of the `array` vector.
 Returns the mean absolute deviation for a vector or matrix columns.
 
     jStat([1,2,3,4]).meandev() === 1
-    jStat([[1,2],[3,4]]).meandev() === [1,1]
+    jStat([[1,2],[3,4]]).meandev() // => [1,1]
 
 If callback is passed then will pass result as first argument.
 
@@ -676,14 +677,14 @@ If callback is passed then will pass result as first argument.
         // result === 1
     });
 
-If pass boolean true as first argument, then return mean absolute deviation of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return mean absolute deviation of all entries.
 
-    jStat([[1,2],[3,5]]).meandev( true ) === 0.25
+    jStat([[1,2],[3,5]]).meandev( true ) === 1.25
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).meandev(true,function( result ) {
-        // result === 0.25
+    jStat([[1,2],[3,5]]).meandev(true, function( result ) {
+        // result === 1.25
     });
 
 ### meddev()
@@ -699,7 +700,7 @@ Returns the median absolute deviation of the `array` vector.
 Returns the median absolute deviation for a vector or matrix columns.
 
     jStat([1,2,3,4]).meddev() === 1
-    jStat([[1,2],[3,4]]).meddev() === [1,1]
+    jStat([[1,2],[3,4]]).meddev() // => [1,1]
 
 If callback is passed then will pass result as first argument.
 
@@ -707,14 +708,14 @@ If callback is passed then will pass result as first argument.
         // result === 1
     });
 
-If pass boolean true as first argument, then return median absolute deviation of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return median absolute deviation of all entries.
 
-    jStat([[1,2],[3,5]]).meddev( true ) === 0.25
+    jStat([[1,2],[3,5]]).meddev( true ) === 1
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).meddev(true,function( result ) {
-        // result === 0.25
+    jStat([[1,2],[3,5]]).meddev(true, function( result ) {
+        // result === 1
     });
 
 ### skewness()
@@ -723,7 +724,7 @@ And the two can be combined.
 
 Returns the skewness of the `array` vector (third standardized moment).
 
-    jStat.skewness([1,2,2,3,5]) === 0.75003...
+    jStat.skewness([1,2,2,3,5]) // ≈ 0.7500
 
 ### kurtosis()
 
@@ -731,7 +732,7 @@ Returns the skewness of the `array` vector (third standardized moment).
 
 Returns the excess kurtosis of the `array` vector (fourth standardized moment - 3).
 
-    jStat.kurtosis([1,2,3,4]) === -0.63610...
+    jStat.kurtosis([1,2,3,4]) // ≈ -1.36
 
 ### coeffvar()
 
@@ -739,29 +740,29 @@ Returns the excess kurtosis of the `array` vector (fourth standardized moment - 
 
 Returns the coefficient of variation of the `array` vector.
 
-    jStat.coeffvar([1,2,3,4]) === 0.447...
+    jStat.coeffvar([1,2,3,4]) // ≈ 0.4472
 
 **fn.coeffvar( [bool][, callback] )**
 
 Returns the coefficient of variation for a vector or matrix columns.
 
-    jStat([1,2,3,4]).coeffvar() === 0.447...
-    jStat([[1,2],[3,4]]).coeffvar() === [0.5,0.333...]
+    jStat([1,2,3,4]).coeffvar() // ≈ 0.4472
+    jStat([[1,2],[3,4]]).coeffvar() // => [0.5, ~0.3333]
 
 If callback is passed then will pass result as first argument.
 
     jStat( 1, 4, 4 ).coeffvar(function( result ) {
-        // result === 0.447...
+        // result ≈ 0.4472
     });
 
-If pass boolean true as first argument, then return coefficient of variation of the matrix.
+If pass boolean true as first argument, then flatten the matrix and return coefficient of variation of all entries.
 
-    jStat([[1,2],[3,5]]).coeffvar( true ) === 0.142...
+    jStat([[1,2],[3,5]]).coeffvar( true ) // ≈ 0.5378
 
 And the two can be combined.
 
-    jStat([[1,2],[3,5]]).coeffvar(true,function( result ) {
-        // result === 0.142...
+    jStat([[1,2],[3,5]]).coeffvar(true, function( result ) {
+        // result ≈ 0.5378
     });
 
 ### quartiles()
@@ -792,10 +793,10 @@ If callback is passed then will pass result as first argument.
 **quantiles( dataArray, quantilesArray[, alphap[, betap]] )**
 
 Like quartiles, but calculate and return arbitrary quantiles of the `dataArray` vector
-or matrix (column-by-column).
+or matrix (column-by-column). Passing an empty `quantilesArray` returns an empty array `[]`.
 
-    jStat.quantiles([1, 2, 3, 4, 5, 6],
-                    [0.25, 0.5, 0.75]) === [1.9375, 3.5, 5.0625]
+    jStat.quantiles([1, 2, 3, 4, 5, 6], [0.25, 0.5, 0.75]) // => [1.9375, 3.5, 5.0625]
+    jStat.quantiles([1, 2, 3], []) // => []
 
 Optional parameters alphap and betap govern the quantile estimation method.
 For more details see the Wikipedia page on quantiles or scipy.stats.mstats.mquantiles
@@ -805,11 +806,15 @@ documentation.
 
 **percentile( dataArray, k, [exclusive] )**
 
-Returns the k-th percentile of values in the `dataArray` range, where k is in the range 0..1, exclusive.
-Passing true for the exclusive parameter excludes both endpoints of the range.
+Returns the `k`-th percentile of values in `dataArray`, where `k` is in `[0, 1]`.
+Passing `true` for `exclusive` uses exclusive endpoint ranking (`k * (n + 1)`) and clamps out-of-range ranks at or below the minimum or at or above the maximum to `min(dataArray)` and `max(dataArray)` respectively (`ADR-005`). All interior intervals, including the top interval `(n - 1, n)`, are linearly interpolated (`ADR-004`).
 
-     jStat.percentile([1, 2, 3, 4], 0.3) === 1.9;
-     jStat.percentile([1, 2, 3, 4], 0.3, true) === 1.5;
+    jStat.percentile([1, 2, 3, 4], 0.3) === 1.9
+    jStat.percentile([1, 2, 3, 4], 0.3, true) === 1.5
+    jStat.percentile([1, 2, 3, 4], 0.9) // ≈ 3.7
+    jStat.percentile([15, 20, 35, 40, 50], 0, true) === 15
+    jStat.percentile([15, 20, 35, 40, 50], 1, true) === 50
+    jStat.percentile([15, 20, 35, 40, 50], 0.8, true) // ≈ 48
 
 ### percentileOfScore()
 
@@ -819,7 +824,7 @@ The percentile rank of score in a given array. Returns the percentage
 of all values in `dataArray` that are less than (if `kind == 'strict'`) or
 less or equal than (if `kind == 'weak'`) score. Default is `'weak'`.
 
-     jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 3), 0.5, 'weak') === 0.5;
+    jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 3, 'weak') === 0.5
 
 ### histogram()
 
