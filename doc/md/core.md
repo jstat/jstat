@@ -373,9 +373,38 @@ Use this technique to create matrices in jStat instances.
     jStat().ones( 2 );
     // returns jStat([[0,0],[0,0]])
 
+### setRandom()
+
+**jStat.setRandom( fn )**
+
+Sets the random number generator used by `jStat.rand` and other sampling
+functions that use the same generator. Pass a function that returns a
+uniformly distributed number in `[0, 1)`, like `Math.random`. Passing a
+seed directly throws a `TypeError`.
+
+For repeatable draws, create a fresh generator with the same seed before
+each run. For example, with the optional `seedrandom` package:
+
+    var seedrandom = require('seedrandom');
+    function draw() {
+      jStat.setRandom(seedrandom('example'));
+      return jStat.rand(1, 3);
+    }
+
+    try {
+      var first = draw();
+      var second = draw(); // same three values as first
+    } finally {
+      jStat.setRandom(Math.random);
+    }
+
+The setting affects all calls that share this jStat instance. The example
+restores the default generator without changing `Math.random` itself.
+
 ### rand()
 
-Creates a matrix of normally distributed random numbers.
+Creates a matrix of random numbers. By default, entries are uniformly
+distributed in `[0, 1)`.
 If `col` is omitted then it will default to value `row`.
 
 **rand( row[, col] )**
