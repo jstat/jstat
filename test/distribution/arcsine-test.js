@@ -1,127 +1,233 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.distribution');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  jStat,
+  assertApproxEqual,
+  assertApproxDeepEqual,
+  withSeededRandom,
+  v1Test,
+} = require('../helpers.js');
 
-suite.addBatch({
-  'arcsine pdf': {
-    'topic': function() {
-      return jStat;
-    },
-    'check pdf calculation': function(jStat) {
-      // Checked against python scipy.stats.arcsine
-      //>>> from scipy.stats import arcsine
-      var tol = 0.0000001;
-      //>>> arcsine.pdf(0, loc=0, scale=1)
-      assert.epsilon(tol, jStat.arcsine.pdf(0, 0, 1), 0.0);
-      //>>> arcsine.pdf(1, loc=0, scale=1)
-      assert.epsilon(tol, jStat.arcsine.pdf(1, 0, 1), 0.0);
-      //>>> arcsine.pdf(0.001, loc=0, scale=1)
-      assert.epsilon(tol, jStat.arcsine.pdf(0.001, 0, 1), 10.070879119947094);
-      //>>> arcsine.pdf(1 - 0.001, loc=0, scale=1)
-      assert.epsilon(tol, jStat.arcsine.pdf(1 - 0.001, 0, 1), 10.07087911994709);
-      //>>> arcsine.pdf(3, loc=2, scale=4)
-      assert.epsilon(tol, jStat.arcsine.pdf(3, 2, 6), 0.1837762984739307);
-      //>>> arcsine.pdf(4, loc=2, scale=4)
-      assert.epsilon(tol, jStat.arcsine.pdf(4, 2, 6), 0.15915494309189535);
-      //>>> arcsine.pdf(6, loc=2, scale=4)
-      assert.epsilon(tol, jStat.arcsine.pdf(6, 2, 6), 0.0);
-      //>>> arcsine.pdf(10, loc=2, scale=4)
-      assert.epsilon(tol, jStat.arcsine.pdf(10, 2, 6), 0.0);
-      //>>> arcsine.pdf(-10, loc=2, scale=4)
-      assert.epsilon(tol, jStat.arcsine.pdf(-10, 2, 6), 0.0);
-      //>>> arcsine.pdf(-2, loc=-2, scale=2)
-      assert.epsilon(tol, jStat.arcsine.pdf(-2, -2, 0), 0.0);
-      //>>> arcsine.pdf(-1, loc=-2, scale=2)
-      assert.epsilon(tol, jStat.arcsine.pdf(-1, -2, 0), 0.31830988618379069);
-      //>>> arcsine.pdf(0, loc=-2,scale=0)
-      assert(isNaN(jStat.arcsine.pdf(0, -2, -2)));
-      //>>> arcsine.pdf(0, loc=1,scale=0)
-      assert(isNaN(jStat.arcsine.pdf(0, 1, 0)));
-      //>>> arcsine.pdf(0, loc=2,scale=-2)
-      assert(isNaN(jStat.arcsine.pdf(0, 2, 0)));
-    },
+const TOL = 1e-7;
 
-    'check cdf calculation': function(jStat) {
-      var tol = 0.0000001;
-      //>>> arcsine.cdf(1, loc=0, scale=2)
-      assert.epsilon(tol, jStat.arcsine.cdf(1, 0, 2), 0.50000000000000011);
-      //>>> arcsine.cdf(2, loc=0, scale=2)
-      assert.epsilon(tol, jStat.arcsine.cdf(2, 0, 2), 1.0);
-      //>>> arcsine.cdf(0, loc=0, scale=2)
-      assert.epsilon(tol, jStat.arcsine.cdf(0, 0, 2), 0.0);
-      //>>> arcsine.cdf(0, loc=-1, scale=1)
-      assert.epsilon(tol, jStat.arcsine.cdf(0, -1, 0), 1.0);
-      //>>> arcsine.cdf(-3, loc=-1, scale=1)
-      assert.epsilon(tol, jStat.arcsine.cdf(-3, -1, 0), 0.0);
-      //>>> arcsine.cdf(3, loc=-1, scale=1)
-      assert.epsilon(tol, jStat.arcsine.cdf(3, -1, 0), 1.0);
-      //>>> arcsine.cdf(7, loc=5, scale=4)
-      assert.epsilon(tol, jStat.arcsine.cdf(7, 5, 9), 0.50000000000000011);
-      //>>> arcsine.cdf(8, loc=5, scale=4)
-      assert.epsilon(tol, jStat.arcsine.cdf(8, 5, 9), 0.66666666666666663);
-      //>>> arcsine.cdf(6, loc=5, scale=4)
-      assert.epsilon(tol, jStat.arcsine.cdf(6, 5, 9), 0.33333333333333337);
-      //>>> arcsine.cdf(5.1, loc=5, scale=4)
-      assert.epsilon(tol, jStat.arcsine.cdf(5.1, 5, 9), 0.10108262410425969);
-      //>>> arcsine.cdf(5.01, loc=5, scale=4)
-      assert.epsilon(tol, jStat.arcsine.cdf(5.01, 5, 9), 0.031844266473320351);
-    },
+describe('jStat.arcsine', () => {
+  // Reference values checked against scipy.stats.arcsine
+  test('pdf matches SciPy references, support boundaries, and invalid parameters', () => {
+    assertApproxEqual(jStat.arcsine.pdf(0, 0, 1), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(1, 0, 1), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(0.001, 0, 1), 10.070879119947094, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(1 - 0.001, 0, 1), 10.07087911994709, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(3, 2, 6), 0.1837762984739307, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(4, 2, 6), 0.15915494309189535, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(6, 2, 6), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(10, 2, 6), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(-10, 2, 6), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(-2, -2, 0), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.pdf(-1, -2, 0), 0.31830988618379069, TOL);
 
-    'check variance calculation': function(jStat) {
-      var tol = 0.0000001;
-      //>>> arcsine.var(0, 1)
-      assert.epsilon(tol, jStat.arcsine.variance(0, 1), 0.125);
-      //>>> arcsine.var(0, 2)
-      assert.epsilon(tol, jStat.arcsine.variance(0, 2), 0.5);
-      //>>> arcsine.var(0, 10)
-      assert.epsilon(tol, jStat.arcsine.variance(0, 10), 12.5);
-      //>>> arcsine.var(2, 10)
-      assert.epsilon(tol, jStat.arcsine.variance(2, 12), 12.5);
-      //>>> arcsine.var(-10, 2)
-      assert.epsilon(tol, jStat.arcsine.variance(-10, -8), 0.5);
-      //>>> arcsine.var(-10, -2)
-      assert(isNaN(jStat.arcsine.variance(-10, -12)));
-      //>>> arcsine.var(2, 0)
-      assert(isNaN(jStat.arcsine.variance(2, 2)));
-    },
+    assert.ok(Number.isNaN(jStat.arcsine.pdf(0, -2, -2)));
+    assert.ok(Number.isNaN(jStat.arcsine.pdf(0, 1, 0)));
+    assert.ok(Number.isNaN(jStat.arcsine.pdf(0, 2, 0)));
+  });
 
-    'check median calculation': function(jStat) {
-      var tol = 0.0000001;
-      //>>> arcsine.median(0, -1)
-      assert(isNaN(jStat.arcsine.median(0, -1)));
-      //>>> arcsine.median(2, 4)
-      assert.epsilon(tol, jStat.arcsine.median(2, 6), 3.9999999999999996);
+  test('cdf matches SciPy references and support boundaries', () => {
+    assertApproxEqual(jStat.arcsine.cdf(1, 0, 2), 0.50000000000000011, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(2, 0, 2), 1.0, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(0, 0, 2), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(0, -1, 0), 1.0, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(-3, -1, 0), 0.0, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(3, -1, 0), 1.0, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(7, 5, 9), 0.50000000000000011, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(8, 5, 9), 0.66666666666666663, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(6, 5, 9), 0.33333333333333337, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(5.1, 5, 9), 0.10108262410425969, TOL);
+    assertApproxEqual(jStat.arcsine.cdf(5.01, 5, 9), 0.031844266473320351, TOL);
+  });
 
-    },
+  test('inv matches SciPy references and cdf(inv(p)) round-trip', () => {
+    assertApproxEqual(jStat.arcsine.inv(0.50000000000000011, 0, 2), 1, TOL);
+    assertApproxEqual(jStat.arcsine.inv(1.0, 0, 2), 2, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.0, 0, 2), 0, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.0, -1, 0), -1, TOL);
+    assertApproxEqual(jStat.arcsine.inv(1.0, -1, 0), 0, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.50000000000000011, 5, 9), 7, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.66666666666666663, 5, 9), 8, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.33333333333333337, 5, 9), 6, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.10108262410425969, 5, 9), 5.1, TOL);
+    assertApproxEqual(jStat.arcsine.inv(0.031844266473320351, 5, 9), 5.01, TOL);
 
-    'check mean calculation': function(jStat) {
-      var tol = 0.0000001;
-      //>>> arcsine.mean(0, -1)
-      assert(isNaN(jStat.arcsine.mean(0, -1)));
-      //>>> arcsine.mean(2, 4)
-      assert.epsilon(tol, jStat.arcsine.mean(2, 6), 4.0);
-    },
+    const intervals = [[0, 1], [-3, 5], [5, 9]];
+    const probs = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+    for (const [a, b] of intervals) {
+      for (const p of probs) {
+        const x = jStat.arcsine.inv(p, a, b);
+        assertApproxEqual(jStat.arcsine.cdf(x, a, b), p, TOL, `arcsine(${a}, ${b}) at p=${p}`);
+      }
+    }
+  });
 
-    'check inv calculation': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.arcsine.inv(0.50000000000000011, 0, 2), 1);
-      assert.epsilon(tol, jStat.arcsine.inv(1.0, 0, 2), 2);
-      assert.epsilon(tol, jStat.arcsine.inv(0.0, 0, 2), 0);
-      assert.epsilon(tol, jStat.arcsine.inv(1.0, -1, 0), 0);
+  test('mean, median, and variance match closed forms and return NaN when b <= a', () => {
+    assert.ok(Number.isNaN(jStat.arcsine.mean(0, -1)));
+    assert.ok(Number.isNaN(jStat.arcsine.mean(2, 2)));
+    assertApproxEqual(jStat.arcsine.mean(2, 6), 4.0, TOL);
+    assert.equal(jStat.arcsine.mean(-4, 2), -1);
 
-      assert.epsilon(tol, jStat.arcsine.inv(0.0, -1, 0), -1); // boundary
-      assert.epsilon(tol, jStat.arcsine.inv(1.0, -1, 0), 0); // boundary
+    assert.ok(Number.isNaN(jStat.arcsine.median(0, -1)));
+    assert.ok(Number.isNaN(jStat.arcsine.median(2, 2)));
+    assertApproxEqual(jStat.arcsine.median(2, 6), 3.9999999999999996, TOL);
+    assert.equal(jStat.arcsine.median(-4, 2), -1);
 
-      assert.epsilon(tol, jStat.arcsine.inv(0.50000000000000011, 5, 9), 7);
-      assert.epsilon(tol, jStat.arcsine.inv(0.66666666666666663, 5, 9), 8);
-      assert.epsilon(tol, jStat.arcsine.inv(0.33333333333333337, 5, 9), 6);
-      assert.epsilon(tol, jStat.arcsine.inv(0.10108262410425969, 5, 9), 5.1);
-      assert.epsilon(tol, jStat.arcsine.inv(0.031844266473320351, 5, 9), 5.01);
-    },
+    assertApproxEqual(jStat.arcsine.variance(0, 1), 0.125, TOL);
+    assertApproxEqual(jStat.arcsine.variance(0, 2), 0.5, TOL);
+    assertApproxEqual(jStat.arcsine.variance(0, 10), 12.5, TOL);
+    assertApproxEqual(jStat.arcsine.variance(2, 12), 12.5, TOL);
+    assertApproxEqual(jStat.arcsine.variance(-10, -8), 0.5, TOL);
+    assert.ok(Number.isNaN(jStat.arcsine.variance(-10, -12)));
+    assert.ok(Number.isNaN(jStat.arcsine.variance(2, 2)));
+  });
 
-  },
+  v1Test('arcsine.mode throws not-implemented error on 1.x (static and instance)', () => {
+    assert.throws(() => jStat.arcsine.mode(0, 1), /mode is not yet implemented/);
+    assert.throws(() => jStat.arcsine(0, 1).mode(), /mode is not yet implemented/);
+  });
+
+  test('sample is seeded, within [a, b], matches empirical mean, and is deterministic', () => {
+    const n = 5000;
+    withSeededRandom(42, () => {
+      let sum = 0;
+      for (let i = 0; i < n; i += 1) {
+        const s = jStat.arcsine.sample(2, 6);
+        assert.ok(Number.isFinite(s) && s >= 2 && s <= 6, `sample ${s} out of [2, 6]`);
+        sum += s;
+      }
+      assertApproxEqual(sum / n, 4, 0.05);
+    });
+
+    const run1 = withSeededRandom(99, () =>
+      Array.from({ length: 20 }, () => jStat.arcsine.sample(2, 6))
+    );
+    const run2 = withSeededRandom(99, () =>
+      Array.from({ length: 20 }, () => jStat.arcsine.sample(2, 6))
+    );
+    assert.deepEqual(run1, run2);
+  });
+
+  describe('arcsine instance and data-bound forms', () => {
+    test('supports factory, new, scalar, vector, matrix, data-bound, and moment calls', () => {
+      const inst = jStat.arcsine(2, 6);
+      const instNew = new jStat.arcsine(2, 6);
+      assert.ok(inst instanceof jStat.arcsine);
+      assert.ok(instNew instanceof jStat.arcsine);
+
+      assertApproxEqual(inst.pdf(3), jStat.arcsine.pdf(3, 2, 6), TOL);
+      assertApproxEqual(instNew.cdf(4), jStat.arcsine.cdf(4, 2, 6), TOL);
+      assertApproxEqual(inst.inv(0.5), jStat.arcsine.inv(0.5, 2, 6), TOL);
+
+      const vec = [3, 4, 5];
+      const mat = [[2.5, 3.5], [4.5, 5.5]];
+      const probs = [0.25, 0.5, 0.75];
+      const probMat = [[0.1, 0.4], [0.6, 0.9]];
+
+      const boundVec = jStat(vec).arcsine(2, 6);
+      const boundMat = jStat(mat).arcsine(2, 6);
+      const boundProbs = jStat(probs).arcsine(2, 6);
+      const boundProbMat = jStat(probMat).arcsine(2, 6);
+      assert.ok(boundVec instanceof jStat.arcsine);
+      assert.ok(boundMat instanceof jStat.arcsine);
+      assert.ok(boundProbs instanceof jStat.arcsine);
+      assert.ok(boundProbMat instanceof jStat.arcsine);
+
+      const expectedVecPdf = vec.map((x) => jStat.arcsine.pdf(x, 2, 6));
+      const expectedMatPdf = mat.map((row) => row.map((x) => jStat.arcsine.pdf(x, 2, 6)));
+      const expectedVecCdf = vec.map((x) => jStat.arcsine.cdf(x, 2, 6));
+      const expectedMatCdf = mat.map((row) => row.map((x) => jStat.arcsine.cdf(x, 2, 6)));
+      const expectedVecInv = probs.map((p) => jStat.arcsine.inv(p, 2, 6));
+      const expectedMatInv = probMat.map((row) => row.map((p) => jStat.arcsine.inv(p, 2, 6)));
+
+      const vecPdf = inst.pdf(vec);
+      assert.ok(vecPdf instanceof jStat);
+      assertApproxDeepEqual(vecPdf.toArray(), expectedVecPdf, TOL);
+
+      const matPdf = inst.pdf(mat);
+      assert.ok(matPdf instanceof jStat);
+      assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
+
+      const vecCdf = inst.cdf(vec);
+      assert.ok(vecCdf instanceof jStat);
+      assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
+
+      const matCdf = inst.cdf(mat);
+      assert.ok(matCdf instanceof jStat);
+      assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecInv = inst.inv(probs);
+      assert.ok(vecInv instanceof jStat);
+      assertApproxDeepEqual(vecInv.toArray(), expectedVecInv, TOL);
+
+      const matInv = inst.inv(probMat);
+      assert.ok(matInv instanceof jStat);
+      assertApproxDeepEqual(matInv.toArray(), expectedMatInv, TOL);
+
+      const boundVecPdf = boundVec.pdf();
+      assert.ok(boundVecPdf instanceof jStat);
+      assertApproxDeepEqual(boundVecPdf.toArray(), expectedVecPdf, TOL);
+
+      const boundMatPdf = boundMat.pdf();
+      assert.ok(boundMatPdf instanceof jStat);
+      assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
+
+      const boundVecCdf = boundVec.cdf();
+      assert.ok(boundVecCdf instanceof jStat);
+      assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
+
+      const boundMatCdf = boundMat.cdf();
+      assert.ok(boundMatCdf instanceof jStat);
+      assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecInv = boundProbs.inv();
+      assert.ok(boundVecInv instanceof jStat);
+      assertApproxDeepEqual(boundVecInv.toArray(), expectedVecInv, TOL);
+
+      const boundMatInv = boundProbMat.inv();
+      assert.ok(boundMatInv instanceof jStat);
+      assertApproxDeepEqual(boundMatInv.toArray(), expectedMatInv, TOL);
+
+      // Explicit 0 evaluates at scalar 0 rather than mapping bound data
+      const boundZero = jStat([0.5, 1.5]).arcsine(0, 2);
+      assert.equal(boundZero.pdf(0), jStat.arcsine.pdf(0, 0, 2));
+      assert.equal(boundZero.cdf(0), jStat.arcsine.cdf(0, 0, 2));
+      assert.equal(boundZero.inv(0), jStat.arcsine.inv(0, 0, 2));
+
+      assertApproxEqual(inst.mean(), jStat.arcsine.mean(2, 6), TOL);
+      assertApproxEqual(inst.median(), jStat.arcsine.median(2, 6), TOL);
+      assertApproxEqual(inst.variance(), jStat.arcsine.variance(2, 6), TOL);
+    });
+
+    test('supports seeded scalar, vector, and matrix instance sample()', () => {
+      const inst = jStat.arcsine(2, 6);
+      const staticScalar = withSeededRandom(123, () => jStat.arcsine.sample(2, 6));
+      const instScalar = withSeededRandom(123, () => inst.sample());
+      assert.equal(instScalar, staticScalar);
+
+      withSeededRandom(123, () => {
+        const vec = [-1, -1, -1, -1];
+        const vecRes = inst.sample(vec);
+        assert.strictEqual(vecRes, vec);
+        for (const v of vec) {
+          assert.ok(Number.isFinite(v) && v >= 2 && v <= 6);
+        }
+
+        const mat = [[-1, -1], [-1, -1]];
+        const matRes = inst.sample(mat);
+        assert.strictEqual(matRes, mat);
+        for (const row of mat) {
+          for (const v of row) {
+            assert.ok(Number.isFinite(v) && v >= 2 && v <= 6);
+          }
+        }
+      });
+    });
+  });
 });
-
-suite.export(module);
