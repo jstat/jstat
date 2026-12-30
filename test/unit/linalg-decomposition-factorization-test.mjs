@@ -14,7 +14,7 @@ import {
 } from '../../src/core/linalg/decomposition.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertApproxDeepEqual, createSeededRandom } = require('../helpers.js');
 
 function deepFreeze(value) {

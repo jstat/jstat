@@ -56,6 +56,9 @@ const ALLOWED_SUPPORT_FILES = new Set([
   'test/template.js',
   'test/compat/api-surface-data.js',
   'test/compat/surface-assert.js',
+  'test/fixtures/jstat-1.9.6.js',
+  'test/fixtures/jstat-1.9.6.min.js',
+  'test/fixtures/oracle-1.9.6.js',
   'test/v2-fixes/utils.js',
 ]);
 
@@ -236,11 +239,18 @@ describe('test suite hygiene', () => {
   test('rejects unallowlisted non-*-test.js filenames and active deferred stubs', () => {
     const disallowed = findDisallowedJsPaths([
       'test/helpers.js',
+      'test/fixtures/jstat-1.9.6.js',
+      'test/fixtures/jstat-1.9.6.min.js',
+      'test/fixtures/oracle-1.9.6.js',
+      'test/fixtures/unapproved.js',
+      'test/fixtures/nested/jstat-1.9.6.js',
       'test/v2-fixes/expectations/vector.js',
       'test/vector/orphan.js',
       'test/v2-fixes/expectations/nested/bad.js',
     ]);
     assert.deepEqual(disallowed, [
+      'test/fixtures/nested/jstat-1.9.6.js',
+      'test/fixtures/unapproved.js',
       'test/v2-fixes/expectations/nested/bad.js',
       'test/vector/orphan.js',
     ]);

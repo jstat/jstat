@@ -8,9 +8,9 @@ import {
 } from '../../src/core/distributions/continuous-bounded/uniform-triangular-arcsine.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
-const { assertApproxEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const distributionSpecs = require('../v2-fixes/expectations/distributions.js');
 
@@ -423,7 +423,7 @@ describe('pure-core uniform, triangular, and arcsine samplers', () => {
     ];
 
     const legacyRuns = cases.map((c) =>
-      withSeededRandom(c.seed, () => Array.from({ length: 20 }, () => c.legacy()))
+      withOracleSeededRandom(c.seed, () => Array.from({ length: 20 }, () => c.legacy()))
     );
 
     await withPoisonedMathRandom(() => {

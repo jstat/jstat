@@ -4,8 +4,8 @@ import { describe, test } from 'node:test';
 import { randg, randn } from '../../src/core/special.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertApproxEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const specialV2Specs = require('../v2-fixes/expectations/special.js');
 
@@ -50,26 +50,26 @@ describe('randn (REQ-036 / ADR-006 / AC-06)', () => {
       const rng = createSeededRandom(seed);
       return Array.from({ length: 10 }, () => randn(rng));
     })();
-    const legacyScalars = withSeededRandom(seed, () =>
+    const legacyScalars = withOracleSeededRandom(seed, () =>
       Array.from({ length: 10 }, () => jStat.randn())
     );
     assert.deepEqual(coreScalars, legacyScalars);
 
     assert.deepEqual(
       randn(3, createSeededRandom(42)),
-      withSeededRandom(42, () => jStat.randn(3))
+      withOracleSeededRandom(42, () => jStat.randn(3))
     );
     assert.deepEqual(
       randn(2, 3, createSeededRandom(42)),
-      withSeededRandom(42, () => jStat.randn(2, 3))
+      withOracleSeededRandom(42, () => jStat.randn(2, 3))
     );
     assert.deepEqual(
       randn(3, 2, createSeededRandom(12345)),
-      withSeededRandom(12345, () => jStat.randn(3, 2))
+      withOracleSeededRandom(12345, () => jStat.randn(3, 2))
     );
     assert.deepEqual(
       randn(2, undefined, createSeededRandom(99)),
-      withSeededRandom(99, () => jStat.randn(2, undefined))
+      withOracleSeededRandom(99, () => jStat.randn(2, undefined))
     );
   });
 
@@ -118,7 +118,7 @@ describe('randg (REQ-036 / ADR-006 / ADR-004 / V2-SPEC-RANDG-MATRIX)', () => {
         const rng = createSeededRandom(seed);
         return Array.from({ length: 15 }, () => randg(shape, rng));
       })();
-      const legacyDraws = withSeededRandom(seed, () =>
+      const legacyDraws = withOracleSeededRandom(seed, () =>
         Array.from({ length: 15 }, () => jStat.randg(shape))
       );
       assert.deepEqual(coreDraws, legacyDraws, `scalar randg(${shape}) parity`);
@@ -329,5 +329,48 @@ describe('zero Math.random enforcement and statistical moments', () => {
       5 * Math.sqrt((2 * matShape * matShape + 6 * matShape) / N),
       'randg matrix variance'
     );
+  });
+
+  test('withOracleSeededRandom seeds both RNG hooks and restores on return and throw', () => {
+    const origMathRandom = Math.random;
+    const origOracleRandom = jStat._random_fn;
+
+    const seen = withOracleSeededRandom('oracle-dual-seed', (rng) => {
+      assert.strictEqual(Math.random, rng);
+      assert.strictEqual(jStat._random_fn, rng);
+      return jStat.randn();
+    });
+    assert.strictEqual(Number.isFinite(seen), true);
+    assert.strictEqual(Math.random, origMathRandom);
+    assert.strictEqual(jStat._random_fn, origOracleRandom);
+
+    assert.throws(
+      () =>
+        withOracleSeededRandom('oracle-restore-throw', () => {
+          throw new Error('intentional oracle failure');
+        }),
+      /intentional oracle failure/
+    );
+    assert.strictEqual(Math.random, origMathRandom);
+    assert.strictEqual(jStat._random_fn, origOracleRandom);
+
+    assert.throws(() => withOracleSeededRandom('bad-fn', null), TypeError);
+    let asyncRan = false;
+    assert.throws(
+      () =>
+        withOracleSeededRandom('bad-async', async () => {
+          asyncRan = true;
+          await Promise.resolve();
+          return 1;
+        }),
+      TypeError
+    );
+    assert.strictEqual(asyncRan, false);
+    assert.strictEqual(Math.random, origMathRandom);
+    assert.strictEqual(jStat._random_fn, origOracleRandom);
+
+    assert.throws(() => withOracleSeededRandom('bad-then', () => Promise.resolve(1)), TypeError);
+    assert.strictEqual(Math.random, origMathRandom);
+    assert.strictEqual(jStat._random_fn, origOracleRandom);
   });
 });

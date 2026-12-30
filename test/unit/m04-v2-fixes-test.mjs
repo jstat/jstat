@@ -12,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXPECTATIONS_DIR = path.resolve(__dirname, '..', 'v2-fixes', 'expectations');
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const regressionExpectations = require('../v2-fixes/expectations/regression.js');

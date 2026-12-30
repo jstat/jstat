@@ -15,7 +15,7 @@ const CORE_DIR = path.join(ROOT_DIR, 'src', 'core');
 const EXPECTATIONS_DIR = path.resolve(__dirname, '..', 'v2-fixes', 'expectations');
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const { withApiSeededRandom } = require('../v2-fixes/utils.js');

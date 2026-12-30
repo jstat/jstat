@@ -5,8 +5,8 @@ import { centralF, exponential, weibull } from '../../src/core/distributions/con
 import { centralFCdf } from '../../src/core/distributions/continuous-gamma/exponential-weibull-centralf.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertApproxEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
 const TOL_6 = 1e-6;
@@ -477,7 +477,7 @@ describe('exponential, weibull, and centralF seeded sampling (AC-06 / ADR-006)',
         const rng = createSeededRandom(seed);
         return Array.from({ length: 20 }, () => coreDraw(rng));
       });
-      const legacyDraws = withSeededRandom(seed, () =>
+      const legacyDraws = withOracleSeededRandom(seed, () =>
         Array.from({ length: 20 }, () => legacyDraw())
       );
       assert.equal(coreDraws.length, legacyDraws.length);

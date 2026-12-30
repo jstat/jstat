@@ -4,7 +4,7 @@ import { after, describe, test } from 'node:test';
 import * as distributions from '../../src/core/distributions/index.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const {
   EXPECTED_DISTRIBUTION_NAMES,
