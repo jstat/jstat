@@ -1,0 +1,41 @@
+export {
+  cumprod,
+  cumsum,
+  diff,
+  geomean,
+  max,
+  mean,
+  meansqerr,
+  min,
+  product,
+  sum,
+  sumrow,
+  sumsqerr,
+  sumsqrd,
+} from './vector/aggregate.ts';
+export {
+  coeffvar,
+  deviation,
+  kurtosis,
+  meandev,
+  pooledstdev,
+  pooledvariance,
+  range,
+  skewness,
+  stanMoment,
+  stdev,
+  variance,
+} from './vector/dispersion.ts';
+export {
+  histogram,
+  meddev,
+  median,
+  mode,
+  percentile,
+  percentileOfScore,
+  quantiles,
+  quartiles,
+  rank,
+  unique,
+} from './vector/order.ts';
+export { corrcoeff, covariance, spearmancoeff } from './vector/association.ts';
