@@ -20,10 +20,9 @@
     "url": "http://github.com/jstat/jstat.git"
   },
   "devDependencies": {
-    "uglify-js": "^3.6.7",
-    "vows": "^0.8.3"
+    "uglify-js": "^3.6.7"
   },
   "scripts": {
-    "test": "node test/run.js"
+    "test": "node --test \"test/**/*-test.js\""
   }
 }
