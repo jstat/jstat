@@ -1,30 +1,32 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.create');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat } = require('../helpers.js');
 
-suite.addBatch({
-  'create': {
-    'topic': function() {
-      return jStat;
-    },
-    'return create': function(jStat) {
-      assert.deepEqual(jStat.create(2, 3, function(row, col) {
-        return row + col;
-      }), [[0, 1, 2], [1, 2, 3]]);
-      assert.deepEqual(jStat.create(2, function(row, col) {
-        return row + col;
-      }), [[0, 1], [1, 2]]);
-    },
-    'create from empty jStat object': function (jStat) {
-      assert.isTrue(
-          jStat().create(2, function() { return 1; }) instanceof jStat);
-      assert.deepEqual(jStat().create(2, function(row, col) {
-        return row + col;
-      }).toArray(), [[0, 1], [1, 2]]);
-    }
-  }
+describe('jStat.create', () => {
+  test('creates square matrices with (n, fn) and rectangular matrices with (rows, cols, fn)', () => {
+    assert.deepEqual(
+      jStat.create(2, (row, col) => row + col),
+      [[0, 1], [1, 2]]
+    );
+    assert.deepEqual(
+      jStat.create(2, 3, (row, col) => row * 10 + col),
+      [[0, 1, 2], [10, 11, 12]]
+    );
+    assert.deepEqual(
+      jStat.create(3, 2, (row, col) => row + col),
+      [[0, 1], [1, 2], [2, 3]]
+    );
+  });
+
+  test('prototype create shortcut returns a jStat instance for square and rectangular shapes', () => {
+    const square = jStat().create(2, (row, col) => row + col);
+    assert.ok(square instanceof jStat);
+    assert.deepEqual(square.toArray(), [[0, 1], [1, 2]]);
+
+    const rect = jStat().create(2, 3, (row, col) => row * 10 + col);
+    assert.ok(rect instanceof jStat);
+    assert.deepEqual(rect.toArray(), [[0, 1, 2], [10, 11, 12]]);
+  });
 });
-
-suite.export(module);

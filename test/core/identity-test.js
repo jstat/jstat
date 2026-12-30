@@ -1,22 +1,25 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.identity');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat } = require('../helpers.js');
 
-suite.addBatch({
-  'identity': {
-    'topic': function() {
-      return jStat;
-    },
-    'return identity': function(jStat) {
-      assert.deepEqual(jStat.identity(2), [[1, 0], [0, 1]]);
-    },
-    'identity from empty jStat object': function(jStat) {
-      assert.isTrue(jStat().identity(2) instanceof jStat);
-      assert.deepEqual(jStat().identity(2).toArray(), [[1, 0], [0, 1]]);
-    }
-  }
+describe('jStat.identity', () => {
+  test('creates square and rectangular identity matrices', () => {
+    assert.deepEqual(jStat.identity(1), [[1]]);
+    assert.deepEqual(jStat.identity(2), [[1, 0], [0, 1]]);
+    assert.deepEqual(jStat.identity(3), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    assert.deepEqual(jStat.identity(2, 3), [[1, 0, 0], [0, 1, 0]]);
+    assert.deepEqual(jStat.identity(3, 2), [[1, 0], [0, 1], [0, 0]]);
+  });
+
+  test('prototype identity shortcut returns a jStat instance for square and rectangular shapes', () => {
+    const square = jStat().identity(2);
+    assert.ok(square instanceof jStat);
+    assert.deepEqual(square.toArray(), [[1, 0], [0, 1]]);
+
+    const rect = jStat().identity(2, 3);
+    assert.ok(rect instanceof jStat);
+    assert.deepEqual(rect.toArray(), [[1, 0, 0], [0, 1, 0]]);
+  });
 });
-
-suite.export(module);

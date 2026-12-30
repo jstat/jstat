@@ -1,71 +1,101 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.utils');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat } = require('../helpers.js');
 
-suite.addBatch({
-  'jStat': {
-    'topic': function() {
-      return jStat.utils;
-    },
-    'calcRdx': function(utils) {
-      assert.equal(utils.calcRdx(1e5, 1e10), 1e7);
-    },
-    'isArray': function(utils) {
-      assert.isFalse(utils.isArray(true));
-      assert.isFalse(utils.isArray({}));
-      assert.isFalse(utils.isArray('123'));
-      assert.isFalse(utils.isArray(/reg/));
-      assert.isFalse(utils.isArray(1234));
-      assert.isFalse(utils.isArray(function() {}));
-      assert.isTrue(utils.isArray([]));
-    },
-    'isFunction': function(utils) {
-      assert.isFalse(utils.isFunction(true));
-      assert.isFalse(utils.isFunction([]));
-      assert.isFalse(utils.isFunction({}));
-      assert.isFalse(utils.isFunction('123'));
-      assert.isFalse(utils.isFunction(/reg/));
-      assert.isFalse(utils.isFunction(1234));
-      assert.isTrue(utils.isFunction(function() {}));
-    },
-    'isNumber': function(utils) {
-      assert.isTrue(utils.isNumber(5e3));
-      assert.isTrue(utils.isNumber(0xff));
-      assert.isTrue(utils.isNumber(-1.1));
-      assert.isTrue(utils.isNumber(0));
-      assert.isTrue(utils.isNumber(1));
-      assert.isTrue(utils.isNumber(1.1));
-      assert.isTrue(utils.isNumber(10));
-      assert.isTrue(utils.isNumber(10.10));
-      assert.isTrue(utils.isNumber(100));
-      assert.isTrue(utils.isNumber(parseInt('012')));
-      assert.isTrue(utils.isNumber(parseFloat('012')));
+describe('jStat.utils', () => {
+  const { utils } = jStat;
 
-      assert.isFalse(utils.isNumber('-1.1'));
-      assert.isFalse(utils.isNumber('0'));
-      assert.isFalse(utils.isNumber('012'));
-      assert.isFalse(utils.isNumber('0xff'));
-      assert.isFalse(utils.isNumber('1'));
-      assert.isFalse(utils.isNumber('1.1'));
-      assert.isFalse(utils.isNumber('10'));
-      assert.isFalse(utils.isNumber('10.10'));
-      assert.isFalse(utils.isNumber('100'));
-      assert.isFalse(utils.isNumber('5e3'));
-      assert.isFalse(utils.isNumber(Infinity));
-      assert.isFalse(utils.isNumber(NaN));
-      assert.isFalse(utils.isNumber(null));
-      assert.isFalse(utils.isNumber(undefined));
-      assert.isFalse(utils.isNumber(''));
-      assert.isFalse(utils.isNumber('   '));
-      assert.isFalse(utils.isNumber('foo'));
-      assert.isFalse(utils.isNumber([1]));
-      assert.isFalse(utils.isNumber([]));
-      assert.isFalse(utils.isNumber(function () {}));
-      assert.isFalse(utils.isNumber({}));
+  test('calcRdx computes IEEE scaling radix across scales and signs', () => {
+    assert.equal(utils.calcRdx(1e5, 1e10), 1e7);
+    assert.equal(utils.calcRdx(1e10, 1e5), 1e7);
+    assert.equal(utils.calcRdx(-1e5, -1e10), 1e12);
+    assert.equal(utils.calcRdx(0, 1), 1e17);
+  });
+
+  test('isArray identifies arrays and rejects non-arrays', () => {
+    assert.equal(utils.isArray([]), true);
+    assert.equal(utils.isArray([1, 2]), true);
+
+    assert.equal(utils.isArray(true), false);
+    assert.equal(utils.isArray({}), false);
+    assert.equal(utils.isArray('123'), false);
+    assert.equal(utils.isArray(/reg/), false);
+    assert.equal(utils.isArray(1234), false);
+    assert.equal(utils.isArray(() => {}), false);
+    assert.equal(utils.isArray(null), false);
+    assert.equal(utils.isArray(undefined), false);
+  });
+
+  test('isFunction identifies functions and rejects non-functions', () => {
+    assert.equal(utils.isFunction(function () {}), true);
+    assert.equal(utils.isFunction(() => {}), true);
+
+    assert.equal(utils.isFunction(true), false);
+    assert.equal(utils.isFunction([]), false);
+    assert.equal(utils.isFunction({}), false);
+    assert.equal(utils.isFunction('123'), false);
+    assert.equal(utils.isFunction(/reg/), false);
+    assert.equal(utils.isFunction(1234), false);
+    assert.equal(utils.isFunction(null), false);
+    assert.equal(utils.isFunction(undefined), false);
+  });
+
+  test('isNumber identifies finite numbers and rejects strings, specials, and non-numbers', () => {
+    const validNumbers = [
+      5e3,
+      0xff,
+      -1.1,
+      0,
+      -0,
+      1,
+      1.1,
+      10,
+      10.1,
+      100,
+      parseInt('012', 10),
+      parseFloat('012'),
+    ];
+    for (const num of validNumbers) {
+      assert.equal(utils.isNumber(num), true);
     }
-  }
-});
 
-suite.export(module);
+    const nonNumbers = [
+      '-1.1',
+      '0',
+      '012',
+      '0xff',
+      '1',
+      '1.1',
+      '10',
+      '10.10',
+      '100',
+      '5e3',
+      Infinity,
+      -Infinity,
+      NaN,
+      null,
+      undefined,
+      '',
+      '   ',
+      'foo',
+      [1],
+      [],
+      function () {},
+      {},
+      true,
+      false,
+    ];
+    for (const value of nonNumbers) {
+      assert.equal(utils.isNumber(value), false);
+    }
+  });
+
+  test('toVector flattens 2D matrices and preserves flat or empty arrays', () => {
+    assert.deepEqual(utils.toVector([[1, 2], [3, 4]]), [1, 2, 3, 4]);
+    assert.deepEqual(utils.toVector([[1], [2, 3], []]), [1, 2, 3]);
+    assert.deepEqual(utils.toVector([1, 2, 3]), [1, 2, 3]);
+    assert.deepEqual(utils.toVector([]), []);
+  });
+});

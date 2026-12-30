@@ -1,41 +1,78 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat } = require('../helpers.js');
 
-suite.addBatch({
-  'slice-test': {
-    'topic': function() {
-      return jStat;
-    },
-    'example1': function(jStat) {
-      var A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
-      var B = jStat.slice(A, { row: { start: 1 }, col: { start: 1 }});
-      var tol = 0.001;
-      assert.epsilon(tol, B[0][0], A[1][1]);
-      assert.epsilon(tol, B[0][1], A[1][2]);
-      assert.epsilon(tol, B[1][0], A[2][1]);
-      assert.epsilon(tol, B[1][1], A[2][2]);
-    },
-    'example2': function(jStat) {
-      var A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
-      var B = jStat.slice(A, { row: { end: 1 }, col: { start: 1 }});
-      var tol = 0.001;
-      assert.epsilon(tol, B[0][0], A[0][1]);
-      assert.epsilon(tol, B[0][1], A[0][2]);
-    },
-    'example3': function(jStat) {
-      var A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
-      var B = jStat.slice(A, { row: 2 });
-      assert.deepEqual(B, [7, 8, 9]);
-    },
-    'example3': function(jStat) {
-      var A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
-      var n = jStat.slice(A, { row: 2, col: 2 });
-      assert.equal(n,9);
-    }
-  }
+describe('jStat.slice', () => {
+  test('slices row only, column only, both, and scalar cells', () => {
+    const A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+
+    // Row only
+    assert.deepEqual(jStat.slice(A, { row: 2 }), [7, 8, 9]);
+    assert.deepEqual(jStat.slice(A, { row: { end: 2 } }), [[1, 2, 3], [4, 5, 6]]);
+
+    // Column only
+    assert.deepEqual(jStat.slice(A, { col: 1 }), [2, 5, 8]);
+    assert.deepEqual(jStat.slice(A, { col: { start: 1 } }), [[2, 3], [5, 6], [8, 9]]);
+
+    // Both row and column (range + range and mixed scalar + range)
+    assert.deepEqual(
+      jStat.slice(A, { row: { start: 1 }, col: { start: 1 } }),
+      [[5, 6], [8, 9]]
+    );
+    assert.deepEqual(
+      jStat.slice(A, { row: { end: 1 }, col: { start: 1 } }),
+      [[2, 3]]
+    );
+    assert.deepEqual(jStat.slice(A, { row: 1, col: { start: 1 } }), [5, 6]);
+    assert.deepEqual(jStat.slice(A, { col: 1, row: { start: 1 } }), [5, 8]);
+
+    // Scalar cell
+    assert.equal(jStat.slice(A, { row: 2, col: 2 }), 9);
+  });
+
+  test('returns an independent copy when slice spec is omitted or empty', () => {
+    const A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+
+    const fullDefault = jStat.slice(A);
+    assert.deepEqual(fullDefault, A);
+    fullDefault[0][0] = -1;
+    assert.equal(A[0][0], 1);
+
+    const fullEmpty = jStat.slice(A, {});
+    assert.deepEqual(fullEmpty, A);
+    fullEmpty[1][1] = -2;
+    assert.equal(A[1][1], 5);
+  });
+
+  test('supports negative indices, positive and negative steps, and empty bounds', () => {
+    const A = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+
+    assert.deepEqual(
+      jStat.slice(A, { row: { start: -2 }, col: { start: -2, end: -1 } }),
+      [[5], [8]]
+    );
+    assert.deepEqual(
+      jStat.slice(A, { row: { end: -1 } }),
+      [[1, 2, 3], [4, 5, 6]]
+    );
+    assert.deepEqual(
+      jStat.slice(A, {
+        row: { start: 0, end: 3, step: 2 },
+        col: { start: 0, end: 3, step: 2 },
+      }),
+      [[1, 3], [7, 9]]
+    );
+    assert.deepEqual(
+      jStat.slice(A, {
+        row: { start: 2, end: -4, step: -1 },
+        col: { start: -1, end: -3, step: -1 },
+      }),
+      [[9, 8], [6, 5], [3, 2]]
+    );
+
+    assert.deepEqual(jStat.slice(A, { row: { start: 0, end: 3, step: -1 } }), []);
+    assert.deepEqual(jStat.slice(A, { row: { start: 1, end: 1 } }), []);
+  });
 });
-
-suite.export(module);
