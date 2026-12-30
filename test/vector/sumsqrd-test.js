@@ -1,51 +1,56 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.sumsqrd');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, deferred, v1Test } = require('../helpers.js');
 
-suite.addBatch({
-  'sumsqrd': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic sumsqrd': function(jStat) {
-      assert.equal(jStat.sumsqrd([1, 2, 3]), 14);
-    },
-    'sumsqrd from instance': function(jStat) {
-      assert.equal(jStat([1, 2, 3]).sumsqrd(), 14);
-    },
-    'sumsqrd matrix cols': function(jStat) {
-      assert.deepEqual(jStat([[1, 2], [3, 4]]).sumsqrd(), [10, 20]);
-    },
-    'sumsqrd full matrix': function(jStat) {
-      assert.equal(jStat([[1, 2], [3, 4]]).sumsqrd(true), 650);
-    }
-  },
-  '#sumsqrd vector': {
-    'topic': function() {
-      jStat([1, 2, 3]).sumsqrd(this.callback);
-    },
-    'sumsqrd callback': function(val, stat) {
-      assert.equal(val, 14);
-    }
-  },
-  '#sumsqrd matrix cols': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).sumsqrd(this.callback);
-    },
-    'sumsqrd matrix cols callback': function(val, stat) {
-      assert.deepEqual(val, [10, 20]);
-    }
-  },
-  '#sumsqrd full matrix': {
-    'topic': function() {
-      jStat([[1, 2], [3, 4]]).sumsqrd(true, this.callback);
-    },
-    'sumsqrd full matrix callback': function(val, stat) {
-      assert.equal(val, 650);
-    }
-  }
+describe('jStat.sumsqrd', () => {
+  test('return basic sumsqrd', () => {
+    assert.equal(jStat.sumsqrd([1, 2, 3]), 14);
+  });
+
+  test('sumsqrd from instance', () => {
+    assert.equal(jStat([1, 2, 3]).sumsqrd(), 14);
+  });
+
+  test('sumsqrd matrix cols', () => {
+    assert.deepEqual(jStat([[1, 2], [3, 4]]).sumsqrd(), [10, 20]);
+  });
+
+  v1Test('sumsqrd full matrix (1.x row-wise then reapplied)', () => {
+    assert.equal(jStat([[1, 2], [3, 4]]).sumsqrd(true), 650);
+  });
+
+  test('#sumsqrd vector callback', async () => {
+    const instance = jStat([1, 2, 3]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sumsqrd(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 14);
+  });
+
+  test('#sumsqrd matrix cols callback', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sumsqrd(cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [10, 20]);
+  });
+
+  v1Test('#sumsqrd full matrix callback (1.x row-wise then reapplied)', async () => {
+    const instance = jStat([[1, 2], [3, 4]]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.sumsqrd(true, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 650);
+  });
 });
-
-suite.export(module);

@@ -1,40 +1,87 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 
-suite.addBatch({
-  'QR decomposition': {
-    'topic': function() {
-      return jStat;
-    },
-    'example1': function(jStat) {
-      var A = [[12, -51, 4], [6, 167, -68], [-4, 24, -41]];
-      var QR = jStat.QR(A);
-      var Q = QR[0];
-      var R = QR[1];
-      var tol = 0.0001;
-      assert.epsilon(tol, Q[0][0], 0.8571428571428571);
-      assert.epsilon(tol, Q[0][1], -0.39428571428571446);
-      assert.epsilon(tol, Q[0][2], -0.3314285714285714);
-      assert.epsilon(tol, Q[1][0], 0.4285714285714286);
-      assert.epsilon(tol, Q[1][1], 0.902857142857143);
-      assert.epsilon(tol, Q[1][2], 0.034285714285714315);
-      assert.epsilon(tol, Q[2][0], -0.28571428571428575);
-      assert.epsilon(tol, Q[2][1], 0.1714285714285711);
-      assert.epsilon(tol, Q[2][2], -0.9428571428571428);
-      assert.epsilon(tol, R[0][0], 13.999999999999998);
-      assert.epsilon(tol, R[0][1], 21.00000000000001);
-      assert.epsilon(tol, R[0][2], -14.0);
-      assert.epsilon(tol, R[1][0], 5.506706202140777e-16);
-      assert.epsilon(tol, R[1][1], 175.00000000000003);
-      assert.epsilon(tol, R[1][2], -70.0);
-      assert.epsilon(tol, R[2][0], 3.0198066269804255e-16);
-      assert.epsilon(tol, R[2][1], 9.237055564881295e-16);
-      assert.epsilon(tol, R[2][2], 35.0);
+function assertUpperTriangular(R, tol) {
+  for (let i = 0; i < R.length; i += 1) {
+    for (let j = 0; j < i; j += 1) {
+      assertApproxEqual(R[i][j], 0, tol, `R[${i}][${j}]`);
     }
   }
-});
+}
 
-suite.export(module);
+describe('jStat.QR', () => {
+  test('factors the legacy 3x3 example into orthonormal Q and upper-triangular R with Q * R = A', () => {
+    const A = [
+      [12, -51, 4],
+      [6, 167, -68],
+      [-4, 24, -41],
+    ];
+    const [Q, R] = jStat.QR(A);
+
+    assertApproxDeepEqual(
+      Q,
+      [
+        [6 / 7, -69 / 175, -58 / 175],
+        [3 / 7, 158 / 175, 6 / 175],
+        [-2 / 7, 6 / 35, -33 / 35],
+      ],
+      1e-10
+    );
+    assertApproxDeepEqual(
+      R,
+      [
+        [14, 21, -14],
+        [0, 175, -70],
+        [0, 0, 35],
+      ],
+      1e-10
+    );
+    assertUpperTriangular(R, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(Q, R), A, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(jStat.transpose(Q), Q), jStat.identity(3), 1e-10);
+  });
+
+  test('computes thin QR for a rectangular tall 4x2 matrix with orthonormal Q and upper-triangular R', () => {
+    const A = [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+    ];
+    const [Q, R] = jStat.QR(A);
+
+    assert.equal(Q.length, 4);
+    assert.equal(Q[0].length, 2);
+    assert.equal(R.length, 2);
+    assert.equal(R[0].length, 2);
+
+    assertUpperTriangular(R, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(Q, R), A, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(jStat.transpose(Q), Q), jStat.identity(2), 1e-10);
+  });
+
+  test('does not mutate square or rectangular input matrices', () => {
+    const square = [
+      [12, -51, 4],
+      [6, 167, -68],
+      [-4, 24, -41],
+    ];
+    const rect = [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+    ];
+    const snapSquare = structuredClone(square);
+    const snapRect = structuredClone(rect);
+
+    jStat.QR(square);
+    jStat.QR(rect);
+
+    assert.deepEqual(square, snapSquare);
+    assert.deepEqual(rect, snapRect);
+  });
+});

@@ -1,175 +1,312 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.distribution');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  jStat,
+  assertApproxEqual,
+  assertApproxDeepEqual,
+  withSeededRandom,
+} = require('../helpers.js');
 
-suite.addBatch({
-  'triangular pdf': {
-    'topic': function() {
-      return jStat;
-    },
-    // checked against R's dtriang(x, min, mode, max, log=FALSE) from package 'mc2d':
-    //   install.packages("mc2d")
-    //   library("mc2d")
-    //   dtriang(c(0.5, 1, 2.5, 5, 6.5, 11, 20), 1, 5, 11)
-    //   dtriang(c(-20, -5, -2.5, 5, 10), -5, -5, 5)
-    //   dtriang(c(-10, 0, 4, 8, 12), 0, 8, 8)
-    //   dtriang(c(0, 7, 12), 5, 4, 10)
-    //   dtriang(c(17, 30, 88), 23, 50, 47)
-    //   dtriang(c(-17, -10, 0), -10, -10, -10)
+const TOL = 1e-7;
 
-    'check pdf calculation, when a < c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.pdf(0.5, 1, 11, 5), 0);      // x < a
-      assert.epsilon(tol, jStat.triangular.pdf(1, 1, 11, 5), 0);        // x = a
-      assert.epsilon(tol, jStat.triangular.pdf(2.5, 1, 11, 5), 0.075);  // a < x < c
-      assert.epsilon(tol, jStat.triangular.pdf(5, 1, 11, 5), 0.2);      // x = c
-      assert.epsilon(tol, jStat.triangular.pdf(6.5, 1, 11, 5), 0.15);   // c < x < b
-      assert.epsilon(tol, jStat.triangular.pdf(11, 1, 11, 5), 0);       // x = b
-      assert.epsilon(tol, jStat.triangular.pdf(20, 1, 11, 5), 0);       // b < x
-    },
-    'check pdf calculation, when a = c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.pdf(-20, -5, 5, -5), 0);     // x < a
-      assert.epsilon(tol, jStat.triangular.pdf(-5, -5, 5, -5), 0.2);    // x = a = c
-      assert.epsilon(tol, jStat.triangular.pdf(-2.5, -5, 5, -5), 0.15); // a = c < x < b
-      assert.epsilon(tol, jStat.triangular.pdf(5, -5, 5, -5), 0);       // x = b
-      assert.epsilon(tol, jStat.triangular.pdf(10, -5, 5, -5), 0);      // b < x
-    },
-    'check pdf calculation, when a < c = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.pdf(-10, 0, 8, 8), 0);       // x < a
-      assert.epsilon(tol, jStat.triangular.pdf(0, 0, 8, 8), 0);         // x = a < c = b
-      assert.epsilon(tol, jStat.triangular.pdf(4, 0, 8, 8), 0.125);     // a = c < x < b
-      assert.epsilon(tol, jStat.triangular.pdf(8, 0, 8, 8), 0.25);      // x = c = b
-      assert.epsilon(tol, jStat.triangular.pdf(12, 0, 8, 8), 0);        // b < x
-    },
-    'check pdf calculation, when c < a': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.pdf(0, 5, 10, 4));                  // x < a
-      assert.isNaN(jStat.triangular.pdf(7, 5, 10, 4));                  // a < x < b
-      assert.isNaN(jStat.triangular.pdf(12, 5, 10, 4));                 // b < x
-    },
-    'check pdf calculation, when b < c': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.pdf(17, 23, 47, 50));               // x < a
-      assert.isNaN(jStat.triangular.pdf(30, 23, 47, 50));               // a < x < b
-      assert.isNaN(jStat.triangular.pdf(88, 23, 47, 50));               // b < x
-    },
-    'check pdf calculation, when a = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.pdf(-17, -10, -10, -10));           // x < a
-      assert.isNaN(jStat.triangular.pdf(-10, -10, -10, -10));           // a = x = b
-      assert.isNaN(jStat.triangular.pdf(0, -10, -10, -10));             // b < x
+describe('jStat.triangular', () => {
+  describe('pdf', () => {
+    // Checked against R's dtriang(x, min, mode, max, log=FALSE) from package 'mc2d'
+    test('when a < c < b', () => {
+      assertApproxEqual(jStat.triangular.pdf(0.5, 1, 11, 5), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(1, 1, 11, 5), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(2.5, 1, 11, 5), 0.075, TOL);
+      assertApproxEqual(jStat.triangular.pdf(5, 1, 11, 5), 0.2, TOL);
+      assertApproxEqual(jStat.triangular.pdf(6.5, 1, 11, 5), 0.15, TOL);
+      assertApproxEqual(jStat.triangular.pdf(11, 1, 11, 5), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(20, 1, 11, 5), 0, TOL);
+    });
+
+    test('when a = c < b', () => {
+      assertApproxEqual(jStat.triangular.pdf(-20, -5, 5, -5), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(-5, -5, 5, -5), 0.2, TOL);
+      assertApproxEqual(jStat.triangular.pdf(-2.5, -5, 5, -5), 0.15, TOL);
+      assertApproxEqual(jStat.triangular.pdf(5, -5, 5, -5), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(10, -5, 5, -5), 0, TOL);
+    });
+
+    test('when a < c = b', () => {
+      assertApproxEqual(jStat.triangular.pdf(-10, 0, 8, 8), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(0, 0, 8, 8), 0, TOL);
+      assertApproxEqual(jStat.triangular.pdf(4, 0, 8, 8), 0.125, TOL);
+      assertApproxEqual(jStat.triangular.pdf(8, 0, 8, 8), 0.25, TOL);
+      assertApproxEqual(jStat.triangular.pdf(12, 0, 8, 8), 0, TOL);
+    });
+
+    test('returns NaN for invalid parameters (c < a, b < c, a = b, b < a)', () => {
+      assert.ok(Number.isNaN(jStat.triangular.pdf(0, 5, 10, 4)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(7, 5, 10, 4)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(12, 5, 10, 4)));
+
+      assert.ok(Number.isNaN(jStat.triangular.pdf(17, 23, 47, 50)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(30, 23, 47, 50)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(88, 23, 47, 50)));
+
+      assert.ok(Number.isNaN(jStat.triangular.pdf(-17, -10, -10, -10)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(-10, -10, -10, -10)));
+      assert.ok(Number.isNaN(jStat.triangular.pdf(0, -10, -10, -10)));
+
+      assert.ok(Number.isNaN(jStat.triangular.pdf(3, 5, 2, 3)));
+    });
+  });
+
+  describe('cdf', () => {
+    // Checked against R's ptriang(q, min, mode, max) from package 'mc2d'
+    test('when a < c < b', () => {
+      assertApproxEqual(jStat.triangular.cdf(0, 1, 11, 5), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(1, 1, 11, 5), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(3, 1, 11, 5), 0.1, TOL);
+      assertApproxEqual(jStat.triangular.cdf(5, 1, 11, 5), 0.4, TOL);
+      assertApproxEqual(jStat.triangular.cdf(7, 1, 11, 5), 0.7333333333, TOL);
+      assertApproxEqual(jStat.triangular.cdf(11, 1, 11, 5), 1, TOL);
+      assertApproxEqual(jStat.triangular.cdf(13, 1, 11, 5), 1, TOL);
+    });
+
+    test('when a = c < b', () => {
+      assertApproxEqual(jStat.triangular.cdf(-10, -5, 5, -5), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(-5, -5, 5, -5), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(0, -5, 5, -5), 0.75, TOL);
+      assertApproxEqual(jStat.triangular.cdf(5, -5, 5, -5), 1, TOL);
+      assertApproxEqual(jStat.triangular.cdf(10, -5, 5, -5), 1, TOL);
+    });
+
+    test('when a < c = b', () => {
+      assertApproxEqual(jStat.triangular.cdf(-1, 0, 8, 8), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(0, 0, 8, 8), 0, TOL);
+      assertApproxEqual(jStat.triangular.cdf(4, 0, 8, 8), 0.25, TOL);
+      assertApproxEqual(jStat.triangular.cdf(8, 0, 8, 8), 1, TOL);
+      assertApproxEqual(jStat.triangular.cdf(10, 0, 8, 8), 1, TOL);
+    });
+
+    test('returns NaN for invalid parameters (c < a, b < c, a = b, b < a)', () => {
+      assert.ok(Number.isNaN(jStat.triangular.cdf(6, 5, 10, 4)));
+      assert.ok(Number.isNaN(jStat.triangular.cdf(30, 23, 47, 50)));
+      assert.ok(Number.isNaN(jStat.triangular.cdf(-10, -10, -10, -10)));
+      assert.ok(Number.isNaN(jStat.triangular.cdf(3, 5, 2, 3)));
+    });
+  });
+
+  describe('inv', () => {
+    // Checked against R's qtriang(p, min, mode, max) from package 'mc2d'
+    test('matches reference values across valid shapes and returns NaN on invalid params', () => {
+      assertApproxEqual(jStat.triangular.inv(0, 1, 11, 5), 1, TOL);
+      assertApproxEqual(jStat.triangular.inv(0.25, 1, 11, 5), 4.162277660, TOL);
+      assertApproxEqual(jStat.triangular.inv(0.5, 1, 11, 5), 5.522774425, TOL);
+      assertApproxEqual(jStat.triangular.inv(0.75, 1, 11, 5), 7.127016654, TOL);
+      assertApproxEqual(jStat.triangular.inv(1, 1, 11, 5), 11, TOL);
+
+      assertApproxEqual(jStat.triangular.inv(0, -5, 5, -5), -5, TOL);
+      assertApproxEqual(jStat.triangular.inv(0.5, -5, 5, -5), -2.071067812, TOL);
+      assertApproxEqual(jStat.triangular.inv(1, -5, 5, -5), 5, TOL);
+
+      assertApproxEqual(jStat.triangular.inv(0, 0, 8, 8), 0, TOL);
+      assertApproxEqual(jStat.triangular.inv(0.5, 0, 8, 8), 5.656854249, TOL);
+      assertApproxEqual(jStat.triangular.inv(1, 0, 8, 8), 8, TOL);
+
+      for (const p of [0, 0.5, 1]) {
+        assert.ok(Number.isNaN(jStat.triangular.inv(p, 5, 10, 4)));
+        assert.ok(Number.isNaN(jStat.triangular.inv(p, 23, 47, 50)));
+        assert.ok(Number.isNaN(jStat.triangular.inv(p, -10, -10, -10)));
+        assert.ok(Number.isNaN(jStat.triangular.inv(p, 5, 2, 3)));
+      }
+    });
+
+    test('satisfies cdf(inv(p)) round-trip across shapes', () => {
+      const shapes = [[1, 11, 5], [-5, 5, -5], [0, 8, 8]];
+      const probs = [0, 0.1, 0.25, 0.4, 0.5, 0.75, 0.9, 1];
+      for (const [a, b, c] of shapes) {
+        for (const p of probs) {
+          const x = jStat.triangular.inv(p, a, b, c);
+          assertApproxEqual(
+            jStat.triangular.cdf(x, a, b, c),
+            p,
+            TOL,
+            `triangular(${a}, ${b}, ${c}) at p=${p}`
+          );
+        }
+      }
+    });
+  });
+
+  test('moments match closed forms across all shape branches', () => {
+    assertApproxEqual(jStat.triangular.mean(1, 11, 5), 17 / 3, TOL);
+    assertApproxEqual(jStat.triangular.mean(-5, 5, -5), -5 / 3, TOL);
+    assertApproxEqual(jStat.triangular.mean(0, 8, 8), 16 / 3, TOL);
+
+    // Median across c < (a+b)/2, c > (a+b)/2, c == (a+b)/2, c == a, c == b
+    const medianCases = [
+      [1, 11, 5, 11 - Math.sqrt(30)],
+      [1, 11, 7, 1 + Math.sqrt(30)],
+      [-2, 6, 2, 2],
+      [-5, 5, -5, 5 - Math.sqrt(50)],
+      [0, 8, 8, Math.sqrt(32)],
+    ];
+    for (const [a, b, c, expected] of medianCases) {
+      const med = jStat.triangular.median(a, b, c);
+      assertApproxEqual(med, expected, TOL, `median(${a}, ${b}, ${c})`);
+      assertApproxEqual(med, jStat.triangular.inv(0.5, a, b, c), TOL);
     }
-  },
-  'triangular cdf': {
-    'topic': function() {
-      return jStat;
-    },
-    // checked against R's ptriang(q, min=-1, mode=0, max=1, lower.tail=TRUE, log.p=FALSE) from package 'mc2d':
-    //   install.packages("mc2d")
-    //   library("mc2d")
-    //   options(digits=10)
-    //   ptriang(c(0, 1, 3, 5, 7, 11, 13), 1, 5, 11)
-    //   ptriang(c(-10, -5, 0, 5, 10), -5, -5, 5)
-    //   ptriang(c(-1, 0, 4, 8, 10), 0, 8, 8)
-    //   ptriang(6, 5, 4, 10)
-    //   ptriang(30, 23, 50, 47)
-    //   ptriang(-10, -10, -10, -10) # NOTE: This returns: [1] 1, but we don't allow a = b = c!
-    'check cdf calculation, when a < c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.cdf(0, 1, 11, 5), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(1, 1, 11, 5), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(3, 1, 11, 5), 0.1);
-      assert.epsilon(tol, jStat.triangular.cdf(5, 1, 11, 5), 0.4);
-      assert.epsilon(tol, jStat.triangular.cdf(7, 1, 11, 5), 0.7333333333);
-      assert.epsilon(tol, jStat.triangular.cdf(11, 1, 11, 5), 1);
-      assert.epsilon(tol, jStat.triangular.cdf(13, 1, 11, 5), 1);
-    },
-    'check cdf calculation, when a = c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.cdf(-10, -5, 5, -5), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(-5, -5, 5, -5), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(0, -5, 5, -5), 0.75);
-      assert.epsilon(tol, jStat.triangular.cdf(5, -5, 5, -5), 1);
-      assert.epsilon(tol, jStat.triangular.cdf(10, -5, 5, -5), 1);
-    },
-    'check cdf calculation, when a < c = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.cdf(-1, 0, 8, 8), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(0, 0, 8, 8), 0);
-      assert.epsilon(tol, jStat.triangular.cdf(4, 0, 8, 8), 0.25);
-      assert.epsilon(tol, jStat.triangular.cdf(8, 0, 8, 8), 1);
-      assert.epsilon(tol, jStat.triangular.cdf(10, 0, 8, 8), 1);
-    },
-    'check cdf calculation, when c < a': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.cdf(6, 5, 10, 4));
-    },
-    'check cdf calculation, when b < c': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.cdf(30, 23, 47, 50));
-    },
-    'check cdf calculation, when a = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.cdf(-10, -10, -10, -10));
-    }
-  },
-  'triangular inv': {
-    'topic': function() {
-      return jStat;
-    },
-    // checked against R's qtriang(p, min=-1, mode=0, max=1, lower.tail=TRUE, log.p=FALSE) from package 'mc2d':
-    //   install.packages("mc2d")
-    //   library("mc2d")
-    //   options(digits=10)
-    //   qtriang(c(0, 0.25, 0.5, 0.75, 1), 1, 5, 11)
-    //   qtriang(c(0, 0.5, 1), -5, -5, 5)
-    //   qtriang(c(0, 0.5, 1), 0, 8, 8)
-    //   qtriang(c(0, 0.5, 1), 5, 4, 10)
-    //   qtriang(c(0, 0.5, 1), 23, 50, 47)
-    //   qtriang(c(0, 0.5, 1), -10, -10, -10) # NOTE: This returns: [1] 1 1 1, but we don't allow a = b = c!
-    'check inv calculation, when a < c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.inv(0, 1, 11, 5), 1);
-      assert.epsilon(tol, jStat.triangular.inv(0.25, 1, 11, 5), 4.162277660);
-      assert.epsilon(tol, jStat.triangular.inv(0.5, 1, 11, 5), 5.522774425);
-      assert.epsilon(tol, jStat.triangular.inv(0.75, 1, 11, 5), 7.127016654);
-      assert.epsilon(tol, jStat.triangular.inv(1, 1, 11, 5), 11);
-    },
-    'check inv calculation, when a = c < b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.inv(0, -5, 5, -5), -5);
-      assert.epsilon(tol, jStat.triangular.inv(0.5, -5, 5, -5), -2.071067812);
-      assert.epsilon(tol, jStat.triangular.inv(1, -5, 5, -5), 5);
-    },
-    'check inv calculation, when a < c = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.epsilon(tol, jStat.triangular.inv(0, 0, 8, 8), 0);
-      assert.epsilon(tol, jStat.triangular.inv(0.5, 0, 8, 8), 5.656854249);
-      assert.epsilon(tol, jStat.triangular.inv(1, 0, 8, 8), 8);
-    },
-    'check inv calculation, when c < a': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.inv(0, 5, 10, 4));
-      assert.isNaN(jStat.triangular.inv(0.5, 5, 10, 4));
-      assert.isNaN(jStat.triangular.inv(1, 5, 10, 4));
-    },
-    'check inv calculation, when b < c': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.inv(0, 23, 47, 50));
-      assert.isNaN(jStat.triangular.inv(0.5, 23, 47, 50));
-      assert.isNaN(jStat.triangular.inv(1, 23, 47, 50));
-    },
-    'check inv calculation, when a = b': function(jStat) {
-      var tol = 0.0000001;
-      assert.isNaN(jStat.triangular.inv(0, -10, -10, -10));
-      assert.isNaN(jStat.triangular.inv(0.5, -10, -10, -10));
-      assert.isNaN(jStat.triangular.inv(1, -10, -10, -10));
-    }
-  }
+
+    assert.equal(jStat.triangular.mode(1, 11, 5), 5);
+    assert.equal(jStat.triangular.mode(-5, 5, -5), -5);
+    assert.equal(jStat.triangular.mode(0, 8, 8), 8);
+
+    assertApproxEqual(jStat.triangular.variance(1, 11, 5), 76 / 18, TOL);
+    assertApproxEqual(jStat.triangular.variance(-5, 5, -5), 100 / 18, TOL);
+    assertApproxEqual(jStat.triangular.variance(0, 8, 8), 64 / 18, TOL);
+  });
+
+  test('sample is seeded, within [a, b], exercises both branches, and is deterministic', () => {
+    const n = 5000;
+    withSeededRandom(42, () => {
+      let sum = 0;
+      let belowMode = 0;
+      let aboveMode = 0;
+      for (let i = 0; i < n; i += 1) {
+        const s = jStat.triangular.sample(1, 11, 5);
+        assert.ok(Number.isFinite(s) && s >= 1 && s <= 11, `sample ${s} out of [1, 11]`);
+        if (s < 5) {
+          belowMode += 1;
+        } else if (s > 5) {
+          aboveMode += 1;
+        }
+        sum += s;
+      }
+      assert.ok(belowMode > 0 && aboveMode > 0, 'both branches around mode should be sampled');
+      assertApproxEqual(sum / n, 17 / 3, 0.05);
+    });
+
+    const run1 = withSeededRandom(99, () =>
+      Array.from({ length: 20 }, () => jStat.triangular.sample(1, 11, 5))
+    );
+    const run2 = withSeededRandom(99, () =>
+      Array.from({ length: 20 }, () => jStat.triangular.sample(1, 11, 5))
+    );
+    assert.deepEqual(run1, run2);
+  });
+
+  describe('triangular instance and data-bound forms', () => {
+    test('supports 3-parameter factory, new, scalar, vector, matrix, data-bound, and moments', () => {
+      const inst = jStat.triangular(1, 11, 5);
+      const instNew = new jStat.triangular(1, 11, 5);
+      assert.ok(inst instanceof jStat.triangular);
+      assert.ok(instNew instanceof jStat.triangular);
+
+      assertApproxEqual(inst.pdf(5), jStat.triangular.pdf(5, 1, 11, 5), TOL);
+      assertApproxEqual(instNew.cdf(5), jStat.triangular.cdf(5, 1, 11, 5), TOL);
+      assertApproxEqual(inst.inv(0.5), jStat.triangular.inv(0.5, 1, 11, 5), TOL);
+
+      const vec = [2.5, 5, 7];
+      const mat = [[2, 4], [6, 9]];
+      const probs = [0.25, 0.5, 0.75];
+      const probMat = [[0.1, 0.4], [0.6, 0.9]];
+
+      const boundVec = jStat(vec).triangular(1, 11, 5);
+      const boundMat = jStat(mat).triangular(1, 11, 5);
+      const boundProbs = jStat(probs).triangular(1, 11, 5);
+      const boundProbMat = jStat(probMat).triangular(1, 11, 5);
+      assert.ok(boundVec instanceof jStat.triangular);
+      assert.ok(boundMat instanceof jStat.triangular);
+      assert.ok(boundProbs instanceof jStat.triangular);
+      assert.ok(boundProbMat instanceof jStat.triangular);
+
+      const expectedVecPdf = vec.map((x) => jStat.triangular.pdf(x, 1, 11, 5));
+      const expectedMatPdf = mat.map((row) => row.map((x) => jStat.triangular.pdf(x, 1, 11, 5)));
+      const expectedVecCdf = vec.map((x) => jStat.triangular.cdf(x, 1, 11, 5));
+      const expectedMatCdf = mat.map((row) => row.map((x) => jStat.triangular.cdf(x, 1, 11, 5)));
+      const expectedVecInv = probs.map((p) => jStat.triangular.inv(p, 1, 11, 5));
+      const expectedMatInv = probMat.map((row) => row.map((p) => jStat.triangular.inv(p, 1, 11, 5)));
+
+      const vecPdf = inst.pdf(vec);
+      assert.ok(vecPdf instanceof jStat);
+      assertApproxDeepEqual(vecPdf.toArray(), expectedVecPdf, TOL);
+
+      const matPdf = inst.pdf(mat);
+      assert.ok(matPdf instanceof jStat);
+      assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
+
+      const vecCdf = inst.cdf(vec);
+      assert.ok(vecCdf instanceof jStat);
+      assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
+
+      const matCdf = inst.cdf(mat);
+      assert.ok(matCdf instanceof jStat);
+      assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecInv = inst.inv(probs);
+      assert.ok(vecInv instanceof jStat);
+      assertApproxDeepEqual(vecInv.toArray(), expectedVecInv, TOL);
+
+      const matInv = inst.inv(probMat);
+      assert.ok(matInv instanceof jStat);
+      assertApproxDeepEqual(matInv.toArray(), expectedMatInv, TOL);
+
+      const boundVecPdf = boundVec.pdf();
+      assert.ok(boundVecPdf instanceof jStat);
+      assertApproxDeepEqual(boundVecPdf.toArray(), expectedVecPdf, TOL);
+
+      const boundMatPdf = boundMat.pdf();
+      assert.ok(boundMatPdf instanceof jStat);
+      assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
+
+      const boundVecCdf = boundVec.cdf();
+      assert.ok(boundVecCdf instanceof jStat);
+      assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
+
+      const boundMatCdf = boundMat.cdf();
+      assert.ok(boundMatCdf instanceof jStat);
+      assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecInv = boundProbs.inv();
+      assert.ok(boundVecInv instanceof jStat);
+      assertApproxDeepEqual(boundVecInv.toArray(), expectedVecInv, TOL);
+
+      const boundMatInv = boundProbMat.inv();
+      assert.ok(boundMatInv instanceof jStat);
+      assertApproxDeepEqual(boundMatInv.toArray(), expectedMatInv, TOL);
+
+      // Explicit 0 evaluates at scalar 0 rather than mapping bound data
+      const boundZero = jStat([3, 7]).triangular(0, 8, 8);
+      assert.equal(boundZero.pdf(0), jStat.triangular.pdf(0, 0, 8, 8));
+      assert.equal(boundZero.cdf(0), jStat.triangular.cdf(0, 0, 8, 8));
+      assert.equal(boundZero.inv(0), jStat.triangular.inv(0, 0, 8, 8));
+
+      assertApproxEqual(inst.mean(), jStat.triangular.mean(1, 11, 5), TOL);
+      assertApproxEqual(inst.median(), jStat.triangular.median(1, 11, 5), TOL);
+      assert.equal(inst.mode(), jStat.triangular.mode(1, 11, 5));
+      assertApproxEqual(inst.variance(), jStat.triangular.variance(1, 11, 5), TOL);
+    });
+
+    test('supports seeded scalar, vector, and matrix instance sample()', () => {
+      const inst = jStat.triangular(1, 11, 5);
+      const staticScalar = withSeededRandom(123, () => jStat.triangular.sample(1, 11, 5));
+      const instScalar = withSeededRandom(123, () => inst.sample());
+      assert.equal(instScalar, staticScalar);
+
+      withSeededRandom(123, () => {
+        const vec = [-1, -1, -1, -1];
+        const vecRes = inst.sample(vec);
+        assert.strictEqual(vecRes, vec);
+        for (const v of vec) {
+          assert.ok(Number.isFinite(v) && v >= 1 && v <= 11);
+        }
+
+        const mat = [[-1, -1], [-1, -1]];
+        const matRes = inst.sample(mat);
+        assert.strictEqual(matRes, mat);
+        for (const row of mat) {
+          for (const v of row) {
+            assert.ok(Number.isFinite(v) && v >= 1 && v <= 11);
+          }
+        }
+      });
+    });
+  });
 });
-
-suite.export(module);

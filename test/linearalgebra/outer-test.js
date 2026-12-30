@@ -1,30 +1,42 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, assertApproxDeepEqual } = require('../helpers.js');
 
-suite.addBatch({
-  'outer': {
-    'topic': function() {
-      return jStat;
-    },
-    'example1': function(jStat) {
-      var a = [1, 2, 3];
-      var b = [4, 5, 6];
-      var A = jStat.outer(a, b);
-      var tol = 0.0001
-      assert.epsilon(tol, A[0][0], 4);
-      assert.epsilon(tol, A[0][1], 5);
-      assert.epsilon(tol, A[0][2], 6);
-      assert.epsilon(tol, A[1][0], 8);
-      assert.epsilon(tol, A[1][1], 10);
-      assert.epsilon(tol, A[1][2], 12);
-      assert.epsilon(tol, A[2][0], 12);
-      assert.epsilon(tol, A[2][1], 15);
-      assert.epsilon(tol, A[2][2], 18);
-    }
-  }
+describe('jStat.outer', () => {
+  test('computes the outer product of two equal-length vectors', () => {
+    const result = jStat.outer([1, 2, 3], [4, 5, 6]);
+    assertApproxDeepEqual(
+      result,
+      [
+        [4, 5, 6],
+        [8, 10, 12],
+        [12, 15, 18],
+      ],
+      1e-12
+    );
+  });
+
+  test('computes rectangular outer products with negative and zero entries', () => {
+    assert.deepEqual(jStat.outer([2, -3], [4, 0, 5]), [
+      [8, 0, 10],
+      [-12, 0, -15],
+    ]);
+    assert.deepEqual(jStat.outer([1, 2, 3], [-1, 2]), [
+      [-1, 2],
+      [-2, 4],
+      [-3, 6],
+    ]);
+  });
+
+  test('does not mutate input vectors', () => {
+    const a = [2, -3];
+    const b = [4, 0, 5];
+    const snapA = structuredClone(a);
+    const snapB = structuredClone(b);
+    jStat.outer(a, b);
+    assert.deepEqual(a, snapA);
+    assert.deepEqual(b, snapB);
+  });
 });
-
-suite.export(module);

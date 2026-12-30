@@ -1,7 +1,6 @@
 NODE_PATH ?= ./node_modules
 DIST_DIR = ./dist
 JS_COMPILER = node_modules/.bin/uglifyjs
-JS_TESTER = node_modules/.bin/vows
 
 DOC_DIR = doc
 BUILD_DIR = build
@@ -11,8 +10,8 @@ JS_ENGINE ?= $(shell which node nodejs 2>/dev/null | head -1)
 all: clean core doc
 
 clean:
-	@echo 'Cleaning up build files'
-	@rm -rf dist
+	@echo 'Cleaning up generated documentation'
+	@rm -rf $(DIST_DIR)/docs
 
 core: jstat.js jstat.min.js
 
@@ -51,8 +50,8 @@ install:
 	@mkdir -p node_modules
 	@npm install
 
-test: clean core
+test:
 	@echo 'Running jStat unit tests'
-	@$(JS_TESTER) test/*/*.js
+	@npm test
 
 .PHONY: clean core doc install test

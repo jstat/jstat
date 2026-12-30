@@ -1,42 +1,58 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat.percentileOfScore');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, assertApproxEqual, deferred } = require('../helpers.js');
 
-var tol = 0.0000001;
+const TOL = 1e-7;
 
-suite.addBatch({
-  'percentiles': {
-    'topic': function() {
-      return jStat;
-    },
-    'return basic percentile of score': function(jStat) {
-      assert.deepEqual(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 3), 0.5);
-      assert.epsilon(tol,
-                     jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 5),
-                     0.83333333333333343);
-    },
-    'return basic percentile of score: left extreme': function(jStat) {
-      assert.deepEqual(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], -1), 0.0);
-    },
-    'return basic percentile of score: right extreme': function(jStat) {
-      assert.deepEqual(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 6), 1.0);
-    },
-    'return basic percentile of score (strict)': function(jStat) {
-      assert.epsilon(
-          tol,
-          jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 5, 'strict'),
-          0.66666666666666657);
-    },
-    'percentile of score from instance': function(jStat) {
-      assert.deepEqual(jStat([1, 2, 3, 4, 5, 6]).percentileOfScore(3), 0.5);
-    },
-    'percentile of score matrix cols': function(jStat) {
-      var mat = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6]];
-      assert.deepEqual(jStat(mat).percentileOfScore(3), [0.5, 0.5]);
-    }
-  }
+describe('jStat.percentileOfScore', () => {
+  test('return basic percentile of score (default weak mode)', () => {
+    assert.equal(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 3), 0.5);
+    assertApproxEqual(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 5), 5 / 6, TOL);
+  });
+
+  test('return percentile of score at left and right extremes', () => {
+    assert.equal(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], -1), 0);
+    assert.equal(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 6), 1);
+  });
+
+  test('return percentile of score in strict and weak modes', () => {
+    assertApproxEqual(jStat.percentileOfScore([1, 2, 3, 4, 5, 6], 5, 'strict'), 4 / 6, TOL);
+    assert.equal(jStat.percentileOfScore([1, 2, 2, 3, 4], 2), 0.6);
+    assert.equal(jStat.percentileOfScore([1, 2, 2, 3, 4], 2, 'weak'), 0.6);
+    assert.equal(jStat.percentileOfScore([1, 2, 2, 3, 4], 2, 'strict'), 0.2);
+  });
+
+  test('percentile of score from instance', () => {
+    assert.equal(jStat([1, 2, 3, 4, 5, 6]).percentileOfScore(3), 0.5);
+  });
+
+  test('percentile of score matrix cols', () => {
+    const mat = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6]];
+    assert.deepEqual(jStat(mat).percentileOfScore(3), [0.5, 0.5]);
+  });
+
+  test('#percentileOfScore vector callback', async () => {
+    const instance = jStat([1, 2, 3, 4, 5, 6]);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.percentileOfScore(3, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.equal(value, 0.5);
+  });
+
+  test('#percentileOfScore matrix cols callback', async () => {
+    const mat = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6]];
+    const instance = jStat(mat);
+    let returned;
+    const { value, context } = await deferred((cb) => {
+      returned = instance.percentileOfScore(3, cb);
+    });
+    assert.equal(returned, instance);
+    assert.equal(context, instance);
+    assert.deepEqual(value, [0.5, 0.5]);
+  });
 });
-
-suite.export(module);

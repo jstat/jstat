@@ -1,40 +1,79 @@
-var vows = require('vows');
-var assert = require('assert');
-var suite = vows.describe('jStat');
+'use strict';
 
-require('../env.js');
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { jStat, assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 
-suite.addBatch({
-  'lu decomposition': {
-    'topic': function() {
-      return jStat;
-    },
-    'example1': function(jStat) {
-      var A = [[2, 3, 0], [0, 1, 0], [4, 6, 0]];
-      var LU = jStat.lu(A);
-      var L = LU[0];
-      var U = LU[1];
-      var tol = 0.0001;
-      assert.epsilon(tol, L[0][0], 1.0);
-      assert.epsilon(tol, L[0][1], 0.0);
-      assert.epsilon(tol, L[0][2], 0.0);
-      assert.epsilon(tol, L[1][0], 0.0);
-      assert.epsilon(tol, L[1][1], 1.0);
-      assert.epsilon(tol, L[1][2], 0.0);
-      assert.epsilon(tol, L[2][0], 2.0);
-      assert.epsilon(tol, L[2][1], 0.0);
-      assert.epsilon(tol, L[2][2], 1.0);
-      assert.epsilon(tol, U[0][0], 2.0);
-      assert.epsilon(tol, U[0][1], 3.0);
-      assert.epsilon(tol, U[0][2], 0.0);
-      assert.epsilon(tol, U[1][0], 0.0);
-      assert.epsilon(tol, U[1][1], 1.0);
-      assert.epsilon(tol, U[1][2], 0.0);
-      assert.epsilon(tol, U[2][0], 0.0);
-      assert.epsilon(tol, U[2][1], 0.0);
-      assert.epsilon(tol, U[2][2], 0.0);
+function assertUnitLowerTriangular(L, tol) {
+  for (let i = 0; i < L.length; i += 1) {
+    assertApproxEqual(L[i][i], 1, tol, `L[${i}][${i}]`);
+    for (let j = i + 1; j < L[i].length; j += 1) {
+      assertApproxEqual(L[i][j], 0, tol, `L[${i}][${j}]`);
     }
   }
-});
+}
 
-suite.export(module);
+function assertUpperTriangular(U, tol) {
+  for (let i = 0; i < U.length; i += 1) {
+    for (let j = 0; j < i; j += 1) {
+      assertApproxEqual(U[i][j], 0, tol, `U[${i}][${j}]`);
+    }
+  }
+}
+
+describe('jStat.lu', () => {
+  test('factors the legacy 3x3 example into unit lower L and upper U with L * U = A', () => {
+    const A = [
+      [2, 3, 0],
+      [0, 1, 0],
+      [4, 6, 0],
+    ];
+    const [L, U] = jStat.lu(A);
+
+    assertApproxDeepEqual(
+      L,
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [2, 0, 1],
+      ],
+      1e-10
+    );
+    assertApproxDeepEqual(
+      U,
+      [
+        [2, 3, 0],
+        [0, 1, 0],
+        [0, 0, 0],
+      ],
+      1e-10
+    );
+    assertUnitLowerTriangular(L, 1e-10);
+    assertUpperTriangular(U, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(L, U), A, 1e-10);
+  });
+
+  test('factors a full-rank 3x3 matrix into unit lower L and upper U with L * U = A', () => {
+    const A = [
+      [2, -1, -2],
+      [-4, 6, 3],
+      [-4, -2, 8],
+    ];
+    const [L, U] = jStat.lu(A);
+
+    assertUnitLowerTriangular(L, 1e-10);
+    assertUpperTriangular(U, 1e-10);
+    assertApproxDeepEqual(jStat.multiply(L, U), A, 1e-10);
+  });
+
+  test('does not mutate the input matrix', () => {
+    const A = [
+      [2, -1, -2],
+      [-4, 6, 3],
+      [-4, -2, 8],
+    ];
+    const snap = structuredClone(A);
+    jStat.lu(A);
+    assert.deepEqual(A, snap);
+  });
+});
