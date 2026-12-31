@@ -57,6 +57,7 @@
   },
   "scripts": {
     "build": "rollup -c",
+    "doc": "node build/build-docs.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",

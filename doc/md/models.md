@@ -10,11 +10,17 @@ Please see:
 
 http://statsmodels.sourceforge.net/stable/endog_exog.html
 
-`ols` use ordinary least square(OLS) method to estimate linear model and return
-a `model`object.
+`ols` uses the ordinary least squares (OLS) method to estimate a linear model and returns
+a `model` object.
 
-`model` object attribute is vrey like to `statsmodels` result object attribute
-(nobs,coef,...).
+`model` object attributes follow the `statsmodels` / Wooldridge naming convention
+(`nobs`, `coef`, `SST`, `SSE`, `SSR`, ...):
+
+* `SSE` is the **Explained** (regression) Sum of Squares (`sum((y_hat_i - ybar)^2)`).
+* `SSR` is the **Residual** (error) Sum of Squares (`sum((y_i - y_hat_i)^2)`).
+* `SST = SSE + SSR` is the **Total** Sum of Squares (`sum((y_i - ybar)^2)`).
+
+Note that `jStat.regresst` uses the classical ANOVA naming convention where `anova.ssr` is the regression sum of squares and `anova.sse` is the residual error sum of squares.
 
 The following example is compared by `statsmodels`. They take same result
 exactly.

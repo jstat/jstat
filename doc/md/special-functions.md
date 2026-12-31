@@ -36,20 +36,20 @@ Returns the lower incomplete gamma function evaluated at `(a,x)`.
 This function is usually written with a lower case greek gamma character, and is one of the two [incomplete gamma functions](http://mathworld.wolfram.com/IncompleteGammaFunction.html).
 
 This function is tested against Mathematica's Gamma[a, 0, x].
-It is additionally tested against gammainc(a,x)'s 'lowinc' output from teh 'pracma' library for R.
+It is additionally tested against gammainc(x, a)'s 'lowinc' output from the 'pracma' library for R (note that `pracma::gammainc` takes `(x, a)` while jStat takes `(a, x)`).
 
 ### lowRegGamma(a, x)
 
 Returns the lower regularized incomplete gamma function evaluated at `(a,x)`.
-It is defined as the quotient of the lower incomplete gamma function evaluated at (a, x) and the upper incomplete gamma function ('the gamma function') evaluated at (a).
-This function is usually written as P(x, a); and is one of the two [regularized gamma functions](http://mathworld.wolfram.com/RegularizedGammaFunction.html).
+It is defined as the quotient of the lower incomplete gamma function evaluated at `(a, x)` and the complete gamma function (`Gamma(a)`) evaluated at `a`.
+This function is usually written as `P(a, x)`; and is one of the two [regularized gamma functions](http://mathworld.wolfram.com/RegularizedGammaFunction.html).
 
-This function is tested against gammainc(x, a)'s 'reginc' output from the 'pracma' library for R. Note that R and jStat switch the order of operators for this function.
+This function is tested against gammainc(x, a)'s 'reginc' output from the 'pracma' library for R. Note that `pracma::gammainc` and jStat switch the order of arguments for this function.
 
 ### gammapinv( p, a )
 
 Returns the inverse of the lower regularized incomplete Gamma function evaluated at `(p,a)`.
-This function is the inverse of lowerRegularizedGamma(x, a).
+This function is the inverse of `lowRegGamma(a, x)`.
 
 ### factorialln( n )
 

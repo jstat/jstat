@@ -209,9 +209,10 @@ describe('package.json v2.0.0 manifest and scripts contract', () => {
     }
   });
 
-  test('defines exact build, format, lint, test, and typecheck scripts', () => {
+  test('defines exact build, doc, format, lint, test, and typecheck scripts', () => {
     assert.deepEqual(pkg.scripts, {
       build: 'rollup -c',
+      doc: 'node build/build-docs.js',
       format: 'prettier --write .',
       'format:check': 'prettier --check .',
       lint: 'eslint . --max-warnings 0',

@@ -1,7 +1,12 @@
+import fs from 'node:fs';
 import typescript from '@rollup/plugin-typescript';
 import terser from '@rollup/plugin-terser';
 import { dts } from 'rollup-plugin-dts';
 
+const PKG_VERSION = JSON.parse(
+  fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+).version;
+const BUNDLE_BANNER = `/*! jStat v${PKG_VERSION} | MIT License */`;
 const DIST_DIR = 'dist';
 const DEFAULT_ENTRY = 'src/default-entry.ts';
 const ESM_ENTRY = 'src/index.ts';
@@ -80,6 +85,7 @@ export default [
         format: 'umd',
         name: 'jStat',
         exports: 'default',
+        banner: BUNDLE_BANNER,
         generatedCode: 'es2015',
         sourcemap: true,
       },
@@ -88,14 +94,16 @@ export default [
         format: 'umd',
         name: 'jStat',
         exports: 'default',
+        banner: BUNDLE_BANNER,
         generatedCode: 'es2015',
         sourcemap: true,
-        plugins: [terser({ ecma: 2020 })],
+        plugins: [terser({ ecma: 2020, format: { comments: /^!/ } })],
       },
       {
         file: `${DIST_DIR}/jstat.cjs.js`,
         format: 'cjs',
         exports: 'default',
+        banner: BUNDLE_BANNER,
         generatedCode: 'es2015',
         sourcemap: true,
       },
@@ -108,6 +116,7 @@ export default [
       {
         file: `${DIST_DIR}/jstat.esm.mjs`,
         format: 'es',
+        banner: BUNDLE_BANNER,
         generatedCode: 'es2015',
         sourcemap: true,
       },
