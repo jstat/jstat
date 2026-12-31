@@ -45,11 +45,11 @@ function exponentialPdf(x: number, rate: number): number {
 }
 
 function exponentialCdf(x: number, rate: number): number {
-  return x < 0 ? 0 : 1 - Math.exp(-rate * x);
+  return x < 0 ? 0 : -Math.expm1(-rate * x);
 }
 
 function exponentialInv(p: number, rate: number): number {
-  return -Math.log(1 - p) / rate;
+  return p === 0 ? 0 : -Math.log1p(-p) / rate;
 }
 
 function exponentialMean(rate: number): number {
@@ -80,11 +80,11 @@ function weibullPdf(x: number, scale: number, shape: number): number {
 }
 
 function weibullCdf(x: number, scale: number, shape: number): number {
-  return x < 0 ? 0 : 1 - Math.exp(-Math.pow(x / scale, shape));
+  return x < 0 ? 0 : -Math.expm1(-Math.pow(x / scale, shape));
 }
 
 function weibullInv(p: number, scale: number, shape: number): number {
-  return scale * Math.pow(-Math.log(1 - p), 1 / shape);
+  return p === 0 ? 0 : scale * Math.pow(-Math.log1p(-p), 1 / shape);
 }
 
 function weibullMean(scale: number, shape: number): number {
@@ -156,7 +156,12 @@ export function centralFCdf(x: number, df1: number, df2: number): number {
 }
 
 function centralFInv(p: number, df1: number, df2: number): number {
-  return df2 / (df1 * (1 / ibetainv(p, df1 / 2, df2 / 2) - 1));
+  if (p <= 0.5) {
+    const x = ibetainv(p, df1 / 2, df2 / 2);
+    return (df2 * x) / (df1 * (1 - x));
+  }
+  const y = ibetainv(1 - p, df2 / 2, df1 / 2);
+  return (df2 * (1 - y)) / (df1 * y);
 }
 
 function centralFMean(df1: number, df2: number): number | undefined {

@@ -48,9 +48,8 @@ describe('exponential pure core distribution', () => {
     assertApproxEqual(exponential.cdf(Math.log(2) / 2, 2), 0.5, EXACT_TOL);
     assertApproxEqual(exponential.cdf(1.5, 2), 1 - Math.exp(-3), EXACT_TOL);
 
-    // inv boundaries: -0 at p = 0 matches 1.x, Infinity at p = 1
-    assert.equal(Object.is(exponential.inv(0, 2), -0), true);
-    assert.equal(Object.is(exponential.inv(0, 2), jStat.exponential.inv(0, 2)), true);
+    // inv boundaries: exact +0 at p = 0 (fixes #314 -0 artifact), Infinity at p = 1
+    assert.equal(Object.is(exponential.inv(0, 2), 0), true);
     assert.equal(exponential.inv(1, 2), Infinity);
     assertApproxEqual(exponential.inv(0.5, 2), Math.log(2) / 2, EXACT_TOL);
     assertApproxEqual(exponential.inv(1 - Math.exp(-3), 2), 1.5, EXACT_TOL);
@@ -61,7 +60,7 @@ describe('exponential pure core distribution', () => {
       for (const x of grid) {
         assert.equal(Object.is(exponential.pdf(x, rate), jStat.exponential.pdf(x, rate)), true);
         const val = exponential.cdf(x, rate);
-        assert.equal(Object.is(val, jStat.exponential.cdf(x, rate)), true);
+        assertApproxEqual(val, jStat.exponential.cdf(x, rate), EXACT_TOL);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing exponential.cdf at x=${x}`);
@@ -76,7 +75,7 @@ describe('exponential pure core distribution', () => {
     for (const rate of [1, 2.5]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = exponential.inv(p, rate);
-        assert.equal(Object.is(x, jStat.exponential.inv(p, rate)), true);
+        assertApproxEqual(x, jStat.exponential.inv(p, rate), EXACT_TOL);
         assertApproxEqual(exponential.cdf(x, rate), p, TOL_7);
       }
     }
@@ -153,7 +152,7 @@ describe('weibull pure core distribution (scale-first parameter order)', () => {
       let prev = -1;
       for (const x of grid) {
         const val = weibull.cdf(x, scale, shape);
-        assert.equal(Object.is(val, jStat.weibull.cdf(x, scale, shape)), true);
+        assertApproxEqual(val, jStat.weibull.cdf(x, scale, shape), EXACT_TOL);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing weibull.cdf at x=${x}`);
@@ -175,7 +174,7 @@ describe('weibull pure core distribution (scale-first parameter order)', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = weibull.inv(p, scale, shape);
-        assert.equal(Object.is(x, jStat.weibull.inv(p, scale, shape)), true);
+        assertApproxEqual(x, jStat.weibull.inv(p, scale, shape), EXACT_TOL);
         assertApproxEqual(weibull.cdf(x, scale, shape), p, TOL_7);
       }
     }
@@ -207,15 +206,16 @@ describe('weibull pure core distribution (scale-first parameter order)', () => {
       [2, 0.5],
       [3, 2],
     ]) {
-      assert.equal(Object.is(weibull.mean(scale, shape), jStat.weibull.mean(scale, shape)), true);
+      assertApproxEqual(weibull.mean(scale, shape), jStat.weibull.mean(scale, shape), TOL_7);
       assert.equal(
         Object.is(weibull.median(scale, shape), jStat.weibull.median(scale, shape)),
         true
       );
       assert.equal(Object.is(weibull.mode(scale, shape), jStat.weibull.mode(scale, shape)), true);
-      assert.equal(
-        Object.is(weibull.variance(scale, shape), jStat.weibull.variance(scale, shape)),
-        true
+      assertApproxEqual(
+        weibull.variance(scale, shape),
+        jStat.weibull.variance(scale, shape),
+        TOL_7
       );
     }
   });
@@ -263,7 +263,7 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
       assert.equal(Number.isNaN(actual), true, `centralF.pdf(${x}, ${df1}, ${df2})`);
     }
 
-    // Exact 1.x oracle parity on standard valid inputs
+    // 1.x oracle parity on standard valid inputs (within 1.x gammafn/betafn precision)
     for (const [x, df1, df2] of [
       [-3, 4, 11],
       [0, 1, 1],
@@ -278,11 +278,13 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
       [2.5, 50, 200],
       [10, 300, 10],
     ]) {
-      assert.equal(
-        Object.is(centralF.pdf(x, df1, df2), jStat.centralF.pdf(x, df1, df2)),
-        true,
-        `centralF.pdf(${x}, ${df1}, ${df2})`
-      );
+      const actual = centralF.pdf(x, df1, df2);
+      const expected = jStat.centralF.pdf(x, df1, df2);
+      if (!Number.isFinite(expected) || expected === 0) {
+        assert.equal(Object.is(actual, expected), true, `centralF.pdf(${x}, ${df1}, ${df2})`);
+      } else {
+        assertApproxEqual(actual, expected, TOL_7, `centralF.pdf(${x}, ${df1}, ${df2})`);
+      }
     }
   });
 
@@ -312,16 +314,17 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
       assert.equal(Number.isNaN(centralFCdf(Infinity, df1, df2)), true);
     }
 
-    // M04 hypothesis.ts parity: 1 - centralFCdf(fscore, df1, df2) matches jStat.ftest bit-for-bit
+    // M04 hypothesis.ts parity: 1 - centralFCdf(fscore, df1, df2) agrees with jStat.ftest within 1.x ibeta precision
     for (const [fscore, df1, df2] of [
       [0.2, 1, 3],
       [0.8, 2, 10],
       [2.5, 50, 200],
       [4.5, 3, 12],
     ]) {
-      assert.equal(
-        Object.is(1 - centralFCdf(fscore, df1, df2), jStat.ftest(fscore, df1, df2)),
-        true,
+      assertApproxEqual(
+        1 - centralFCdf(fscore, df1, df2),
+        jStat.ftest(fscore, df1, df2),
+        TOL_6,
         `ftest parity for (${fscore}, ${df1}, ${df2})`
       );
     }
@@ -346,7 +349,7 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
       let prev = -1;
       for (const x of grid) {
         const val = centralF.cdf(x, df1, df2);
-        assert.equal(Object.is(val, jStat.centralF.cdf(x, df1, df2)), true);
+        assertApproxEqual(val, jStat.centralF.cdf(x, df1, df2), TOL_6);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing centralF.cdf at x=${x}`);
@@ -376,8 +379,8 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = centralF.inv(p, df1, df2);
-        assert.equal(Object.is(x, jStat.centralF.inv(p, df1, df2)), true);
-        assertApproxEqual(centralF.cdf(x, df1, df2), p, TOL_7);
+        assertApproxEqual(x, jStat.centralF.inv(p, df1, df2), TOL_6);
+        assertApproxEqual(centralF.cdf(x, df1, df2), p, EXACT_TOL);
       }
     }
   });

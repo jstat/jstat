@@ -142,7 +142,7 @@ describe('binomial pure core distribution', () => {
     for (const [k, n, p] of centralFCases) {
       const actual = binomialPdf(k, n, p);
       const expected = jStat.binomial.pdf(k, n, p);
-      assert.equal(Object.is(actual, expected), true, `binomialPdf(${k}, ${n}, ${p})`);
+      assertApproxEqual(actual, expected, 1e-7, `binomialPdf(${k}, ${n}, ${p})`);
       assert.equal(Number.isFinite(actual) && actual >= 0, true);
     }
     assert.equal(binomialPdf(0.5, 3, 0), 0);
@@ -167,9 +167,10 @@ describe('binomial pure core distribution', () => {
       [10, 25, 0.5],
       [3, 10, 0.7],
     ]) {
-      assert.equal(
-        Object.is(binomial.cdf(x, n, p), jStat.binomial.cdf(x, n, p)),
-        true,
+      assertApproxEqual(
+        binomial.cdf(x, n, p),
+        jStat.binomial.cdf(x, n, p),
+        1e-7,
         `binomial.cdf(${x}, ${n}, ${p})`
       );
     }
@@ -203,8 +204,8 @@ describe('binomial pure core distribution', () => {
       for (let k = 0; k <= n; k += 1) {
         const pdfVal = binomial.pdf(k, n, p);
         const cdfVal = binomial.cdf(k, n, p);
-        assert.equal(Object.is(pdfVal, jStat.binomial.pdf(k, n, p)), true);
-        assert.equal(Object.is(cdfVal, jStat.binomial.cdf(k, n, p)), true);
+        assertApproxEqual(pdfVal, jStat.binomial.pdf(k, n, p), 1e-7);
+        assertApproxEqual(cdfVal, jStat.binomial.cdf(k, n, p), 1e-7);
         runningSum += pdfVal;
         assertApproxEqual(cdfVal, runningSum, TOL, `binomial(${n}, ${p}) cdf at k=${k}`);
       }
@@ -253,8 +254,8 @@ describe('negbin pure core distribution', () => {
       const pdfVal = negbin.pdf(k, 3, 0.5);
       assert.equal(typeof pdfVal, 'number');
       const cdfVal = negbin.cdf(k, 3, 0.5);
-      assert.equal(Object.is(pdfVal, jStat.negbin.pdf(k, 3, 0.5)), true);
-      assert.equal(Object.is(cdfVal, jStat.negbin.cdf(k, 3, 0.5)), true);
+      assertApproxEqual(pdfVal, jStat.negbin.pdf(k, 3, 0.5), 1e-7);
+      assertApproxEqual(cdfVal, jStat.negbin.cdf(k, 3, 0.5), 1e-7);
       runningSum += pdfVal;
       assertApproxEqual(cdfVal, runningSum, EXACT_TOL, `negbin(3, 0.5) cdf at k=${k}`);
     }
@@ -395,8 +396,8 @@ describe('poisson pure core distribution deterministic methods', () => {
     for (let k = 0; k <= 40; k += 1) {
       const pdfVal = poisson.pdf(k, 3);
       const cdfVal = poisson.cdf(k, 3);
-      assert.equal(Object.is(pdfVal, jStat.poisson.pdf(k, 3)), true);
-      assert.equal(Object.is(cdfVal, jStat.poisson.cdf(k, 3)), true);
+      assertApproxEqual(pdfVal, jStat.poisson.pdf(k, 3), 1e-7);
+      assertApproxEqual(cdfVal, jStat.poisson.cdf(k, 3), 1e-7);
       runningSum += pdfVal;
       assertApproxEqual(cdfVal, runningSum, EXACT_TOL, `poisson(3) cdf at k=${k}`);
     }

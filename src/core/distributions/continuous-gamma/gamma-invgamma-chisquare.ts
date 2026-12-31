@@ -1,5 +1,5 @@
 import type { Rng } from '../../types.ts';
-import { gammaln, gammapinv, lowRegGamma } from '../../special/gamma.ts';
+import { gammaln, gammapinv, lowRegGamma, uppRegGamma } from '../../special/gamma.ts';
 import { randg } from '../../special/samplers.ts';
 
 /** Pure continuous gamma distribution namespace contract. */
@@ -85,7 +85,7 @@ function invgammaCdf(x: number, shape: number, scale: number): number {
   if (x <= 0) {
     return 0;
   }
-  return 1 - lowRegGamma(shape, scale / x);
+  return uppRegGamma(shape, scale / x);
 }
 
 function invgammaInv(p: number, shape: number, scale: number): number {

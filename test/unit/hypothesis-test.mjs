@@ -720,15 +720,32 @@ describe('scoped 1.x oracle parity and input immutability', () => {
       ],
     ];
 
+    const algebraicLabels = new Set([
+      'zscore(7, 5, popSd)',
+      'zscore(7, sample)',
+      'zscore(7, sample, true)',
+      'tscore(7, 5, sd, 4)',
+      'tscore(7, sample)',
+      'anovafscore(control, treatment)',
+      'anovafscore(unequal)',
+      'qscore(2, 7, 2, 4, 2)',
+      'qscore(a, b, 2)',
+      'significant(0.04, 0.05)',
+      'significant(0.05, 0.05)',
+    ]);
     for (const [label, actual, expected] of scalarPairs) {
-      assert.strictEqual(Object.is(actual, expected), true, `${label}: ${actual} vs ${expected}`);
+      if (algebraicLabels.has(label)) {
+        assert.strictEqual(Object.is(actual, expected), true, `${label}: ${actual} vs ${expected}`);
+      } else {
+        assertApproxEqual(actual, expected, 1e-6, `${label}: ${actual} vs ${expected}`);
+      }
     }
 
-    assert.deepStrictEqual(normalci(10, 0.05, 2, 4), jStat.normalci(10, 0.05, 2, 4));
-    assert.deepStrictEqual(normalci(MEAN, 0.05, SAMPLE), jStat.normalci(MEAN, 0.05, SAMPLE));
-    assert.deepStrictEqual(tci(10, 0.05, 2, 10), jStat.tci(10, 0.05, 2, 10));
-    assert.deepStrictEqual(tci(MEAN, 0.05, SAMPLE), jStat.tci(MEAN, 0.05, SAMPLE));
-    assert.deepStrictEqual(tukeyhsd(TUKEY_DATA), jStat.tukeyhsd(TUKEY_DATA));
+    assertApproxDeepEqual(normalci(10, 0.05, 2, 4), jStat.normalci(10, 0.05, 2, 4), 1e-6);
+    assertApproxDeepEqual(normalci(MEAN, 0.05, SAMPLE), jStat.normalci(MEAN, 0.05, SAMPLE), 1e-6);
+    assertApproxDeepEqual(tci(10, 0.05, 2, 10), jStat.tci(10, 0.05, 2, 10), 1e-6);
+    assertApproxDeepEqual(tci(MEAN, 0.05, SAMPLE), jStat.tci(MEAN, 0.05, SAMPLE), 1e-6);
+    assertApproxDeepEqual(tukeyhsd(TUKEY_DATA), jStat.tukeyhsd(TUKEY_DATA), 1e-6);
   });
 
   test('does not mutate deeply frozen vector and matrix inputs', () => {

@@ -1020,36 +1020,167 @@ function attachMatrixPrototype(jStat) {
     };
 }
 
-const GAMMALN_COF = [
-    76.18009172947146, -86.50532032941678, 24.01409824083091, -1.231739572450155,
-    0.1208650973866179e-2, -5395239384953e-18,
+const ERF_COF = [
+    -1.3026537197817094, 6.419697923564902e-1, 1.9476473204185836e-2, -0.00956151478680863,
+    -946595344482036e-18, 3.66839497852761e-4, 4.2523324806907e-5, -20278578112534e-18,
+    -1624290004647e-18, 1.30365583558e-6, 1.5626441722e-8, -8.5238095915e-8, 6.529054439e-9,
+    5.059343495e-9, -991364156e-18, -227365122e-18, 9.6467911e-11, 2.394038e-12, -6886027e-18,
+    8.94487e-13, 3.13092e-13, -112708e-18, 3.81e-16, 7.106e-15, -1523e-18, -94e-18, 1.21e-16,
+    -28e-18,
+];
+const TWO_OVER_SQRT_PI = 2 / Math.sqrt(Math.PI);
+const HALF_LN_PI = 0.5 * Math.log(Math.PI);
+function logErfcxPositive(absX) {
+    if (absX === 0) {
+        return 0;
+    }
+    if (!Number.isFinite(absX)) {
+        return -Infinity;
+    }
+    const t = 2 / (2 + absX);
+    const ty = 4 * t - 2;
+    let d = 0;
+    let dd = 0;
+    for (let j = ERF_COF.length - 1; j > 0; j -= 1) {
+        const tmp = d;
+        d = ty * d - dd + ERF_COF[j];
+        dd = tmp;
+    }
+    return Math.log(t) + 0.5 * (ERF_COF[0] + ty * d) - dd;
+}
+function erfcPositive(absX) {
+    if (absX === 0) {
+        return 1;
+    }
+    if (!Number.isFinite(absX)) {
+        return 0;
+    }
+    const t = 2 / (2 + absX);
+    const ty = 4 * t - 2;
+    let d = 0;
+    let dd = 0;
+    for (let j = ERF_COF.length - 1; j > 0; j -= 1) {
+        const tmp = d;
+        d = ty * d - dd + ERF_COF[j];
+        dd = tmp;
+    }
+    return t * Math.exp(-absX * absX + 0.5 * (ERF_COF[0] + ty * d) - dd);
+}
+/**
+ * Evaluates the Gauss error function `erf(x)` via a 28-term Chebyshev rational approximation.
+ */
+function erf(x) {
+    if (Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x === 0) {
+        return 0;
+    }
+    const isneg = x < 0;
+    const res = erfcPositive(isneg ? -x : x);
+    return isneg ? res - 1 : 1 - res;
+}
+/**
+ * Evaluates the complementary error function `erfc(x) = 1 - erf(x)` directly in the right tail
+ * to avoid catastrophic cancellation when `x > 0`.
+ */
+function erfc(x) {
+    if (Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x === 0) {
+        return 1;
+    }
+    return x > 0 ? erfcPositive(x) : 2 - erfcPositive(-x);
+}
+/**
+ * Evaluates the inverse complementary error function `erfc(x) = p`.
+ * Clamps `p <= 0` to `100` and `p >= 2` to `-100`.
+ */
+function erfcinv(p) {
+    if (Number.isNaN(p)) {
+        return NaN;
+    }
+    if (p >= 2) {
+        return -100;
+    }
+    if (p <= 0) {
+        return 100;
+    }
+    if (p === 1) {
+        return 0;
+    }
+    const pp = p < 1 ? p : 2 - p;
+    let x;
+    if (pp >= 1e-6) {
+        const t = Math.sqrt(-2 * Math.log(pp / 2));
+        x = -0.7071067811865475 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
+        for (let j = 0; j < 16; j += 1) {
+            const err = erfcPositive(x) - pp;
+            const step = err / (TWO_OVER_SQRT_PI * Math.exp(-x * x) - x * err);
+            x += step;
+            if (Math.abs(step) <= 1e-15 * Math.max(1, Math.abs(x))) {
+                break;
+            }
+        }
+    }
+    else {
+        const logPp = Math.log(pp);
+        const s = -logPp - HALF_LN_PI;
+        x = Math.sqrt(Math.max(1e-12, s - 0.5 * Math.log(Math.max(1, s))));
+        for (let j = 0; j < 16; j += 1) {
+            const lex = logErfcxPositive(x);
+            const ex = Math.exp(lex);
+            const g = -x * x + lex - logPp;
+            const gp = -TWO_OVER_SQRT_PI / ex;
+            const u = g / gp;
+            const step = u / (1 + 0.5 * u * (2 * x + gp));
+            x -= step;
+            if (Math.abs(step) <= 1e-15 * Math.max(1, Math.abs(x))) {
+                break;
+            }
+        }
+    }
+    return p < 1 ? x : -x;
+}
+
+const LANCZOS_G = 7;
+const LANCZOS_P = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
+    1.5056327351493116e-7,
+];
+const SQRT_2PI = Math.sqrt(2 * Math.PI);
+const EXACT_FACTORIALS = [
+    1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880, 3628800, 39916800, 479001600, 6227020800,
+    87178291200, 1307674368000, 20922789888000, 355687428096000, 6402373705728000, 121645100408832000,
+    2432902008176640000, 51090942171709440000, 1124000727777607680000,
 ];
 const LOGGAM_A = [
     8.333333333333333e-2, -0.002777777777777778, 7.936507936507937e-4, -5952380952380952e-19,
     8.417508417508418e-4, -0.001917526917526918, 6.41025641025641e-3, -0.02955065359477124,
     1.796443723688307e-1, -1.3924322169059,
 ];
-const GAMMAFN_P = [
-    -1.716185138865495, 24.76565080557592, -379.80425647094563, 629.3311553128184, 866.9662027904133,
-    -31451.272968848367, -36144.413418691176, 66456.14382024054,
-];
-const GAMMAFN_Q = [
-    -30.8402300119739, 315.35062697960416, -1015.1563674902192, -3107.771671572311, 22538.11842098015,
-    4755.846277527881, -134659.9598649693, -115132.2596755535,
-];
+function gammalnLanczos(x) {
+    const z = x - 1;
+    let ser = LANCZOS_P[0];
+    for (let i = 1; i < LANCZOS_P.length; i += 1) {
+        ser += LANCZOS_P[i] / (z + i);
+    }
+    const t = z + LANCZOS_G + 0.5;
+    return Math.log(SQRT_2PI * ser) + (z + 0.5) * Math.log(t) - t;
+}
 /**
- * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 6-term Lanczos approximation.
+ * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 9-term Lanczos (`g = 7`) approximation.
  */
 function gammaln(x) {
-    let y = x;
-    let tmp = x + 5.5;
-    tmp -= (x + 0.5) * Math.log(tmp);
-    let ser = 1.000000000190015;
-    for (let j = 0; j < 6; j += 1) {
-        y += 1;
-        ser += GAMMALN_COF[j] / y;
+    if (x === 1 || x === 2) {
+        return 0;
     }
-    return Math.log((2.5066282746310007 * ser) / x) - tmp;
+    if (x < 0.5 && x > 0) {
+        return gammalnLanczos(x + 1) - Math.log(x);
+    }
+    return gammalnLanczos(x);
 }
 /**
  * Evaluates `ln(Gamma(x))` via the SPECFUN Stirling/Bernoulli asymptotic expansion (used by Poisson sampling).
@@ -1079,111 +1210,153 @@ function loggam(x) {
     }
     return gl;
 }
+function gammafnPositive(x) {
+    if (x >= 1 && x <= 23 && Number.isInteger(x)) {
+        return EXACT_FACTORIALS[x - 1];
+    }
+    if (x < 0.5) {
+        return gammafnPositive(x + 1) / x;
+    }
+    const z = x - 1;
+    let ser = LANCZOS_P[0];
+    for (let i = 1; i < LANCZOS_P.length; i += 1) {
+        ser += LANCZOS_P[i] / (z + i);
+    }
+    const t = z + LANCZOS_G + 0.5;
+    if (x > 140) {
+        const halfPow = Math.pow(t, 0.5 * (z + 0.5));
+        return halfPow * Math.exp(-t) * (SQRT_2PI * ser) * halfPow;
+    }
+    return SQRT_2PI * ser * Math.pow(t, z + 0.5) * Math.exp(-t);
+}
 /**
- * Evaluates the gamma function `Gamma(x)` using an 8/8 rational Chebyshev approximation with reflection for `x <= 0`.
+ * Evaluates the gamma function `Gamma(x)` using exact factorials on `1..23`, 9-term Lanczos (`g = 7`),
+ * and Euler's reflection formula with reduced-angle sine for `x < 0`.
  * Overflows to `Infinity` at and above `171.6243769536076`.
  */
 function gammafn(x) {
-    if (x > 171.6243769536076) {
+    if (Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x >= 171.6243769536076) {
         return Infinity;
     }
-    let fact;
-    let n = 0;
-    let xden = 0;
-    let xnum = 0;
-    let y = x;
-    if (y <= 0) {
-        const frac = y % 1;
-        if (Number.isNaN(frac) || frac + 3.6e-16 === 0) {
-            return Infinity;
+    if (x <= 0) {
+        if (x === 0) {
+            return 1 / x;
         }
-        const rem = frac === 0 ? 3.6e-16 : frac;
-        const sign = Math.trunc(y) % 2 === 0 ? 1 : -1;
-        fact = (sign * Math.PI) / Math.sin(Math.PI * rem);
-        y = 1 - y;
-        if (y > 171.6243769536076) {
-            const factSign = fact < 0 ? -1 : 1;
-            return factSign * Math.exp(Math.log(Math.abs(fact)) - gammaln(y));
+        if (!Number.isFinite(x)) {
+            return NaN;
         }
+        const k = Math.round(x);
+        const r = x - k;
+        if (r === 0) {
+            return NaN;
+        }
+        const sign = Math.abs(k) % 2 === 0 ? 1 : -1;
+        const denomSin = sign * Math.sin(Math.PI * r);
+        const reflected = 1 - x;
+        if (reflected >= 171.6243769536076) {
+            const factSign = denomSin < 0 ? -1 : 1;
+            return factSign * Math.exp(Math.log(Math.PI / Math.abs(denomSin)) - gammaln(reflected));
+        }
+        const gRef = gammafnPositive(reflected);
+        if (!Number.isFinite(gRef)) {
+            const factSign = denomSin < 0 ? -1 : 1;
+            return factSign * Math.exp(Math.log(Math.PI / Math.abs(denomSin)) - gammaln(reflected));
+        }
+        return Math.PI / (denomSin * gRef);
     }
-    const yi = y;
-    let z;
-    if (y < 1) {
-        z = y;
-        y += 1;
-    }
-    else {
-        n = (y | 0) - 1;
-        y -= n;
-        z = y - 1;
-    }
-    for (let i = 0; i < 8; i += 1) {
-        xnum = (xnum + GAMMAFN_P[i]) * z;
-        xden = xden * z + GAMMAFN_Q[i];
-    }
-    let res = xnum / xden + 1;
-    if (yi < y) {
-        res /= yi;
-    }
-    else if (yi > y) {
-        for (let i = 0; i < n; i += 1) {
-            res *= y;
-            y += 1;
+    return gammafnPositive(x);
+}
+function lowGammaSeries(a, x, aln) {
+    const itmax = Math.max(400, Math.ceil(20 * Math.sqrt(a) + 200));
+    let ap = a;
+    let sum = 1 / a;
+    let del = sum;
+    for (let i = 1; i <= itmax; i += 1) {
+        ap += 1;
+        del *= x / ap;
+        sum += del;
+        if (Math.abs(del) <= Math.abs(sum) * 1e-16) {
+            break;
         }
     }
-    if (fact !== undefined && fact !== 0 && !Number.isNaN(fact)) {
-        if (!Number.isFinite(res)) {
-            const factSign = fact < 0 ? -1 : 1;
-            return factSign * Math.exp(Math.log(Math.abs(fact)) - gammaln(1 - x));
+    return sum * Math.exp(-x + a * Math.log(x) - aln);
+}
+function uppGammaCf(a, x, aln) {
+    const itmax = Math.max(400, Math.ceil(20 * Math.sqrt(a) + 200));
+    const fpmin = 1e-300;
+    let b = x + 1 - a;
+    let c = 1 / fpmin;
+    let d = 1 / (Math.abs(b) >= fpmin ? b : fpmin);
+    let h = d;
+    for (let i = 1; i <= itmax; i += 1) {
+        const an = -i * (i - a);
+        b += 2;
+        d = an * d + b;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
         }
-        res = fact / res;
+        c = b + an / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) <= 1e-15) {
+            break;
+        }
     }
-    return res;
+    return h * Math.exp(-x + a * Math.log(x) - aln);
 }
 /**
  * Evaluates the lower regularized incomplete gamma function `P(a, x)`.
  * Returns `NaN` for `x < 0 || a <= 0`, and `0` at `x === 0` for finite `a > 0`.
  */
 function lowRegGamma(a, x) {
-    if (x < 0 || a <= 0) {
+    if (Number.isNaN(a) || Number.isNaN(x) || x < 0 || a <= 0) {
         return NaN;
     }
     if (x === 0) {
         return Number.isFinite(a) ? 0 : NaN;
     }
+    if (!Number.isFinite(a)) {
+        return NaN;
+    }
+    if (!Number.isFinite(x)) {
+        return 1;
+    }
     const aln = gammaln(a);
-    const itmax = -~(Math.log(a >= 1 ? a : 1 / a) * 8.5 + a * 0.4 + 17);
-    if (x < a + 1) {
-        let ap = a;
-        let sum = 1 / a;
-        let del = sum;
-        for (let i = 1; i <= itmax; i += 1) {
-            ap += 1;
-            del *= x / ap;
-            sum += del;
-        }
-        return sum * Math.exp(-x + a * Math.log(x) - aln);
+    return x < a + 1 ? lowGammaSeries(a, x, aln) : 1 - uppGammaCf(a, x, aln);
+}
+/**
+ * Internal helper evaluating the upper regularized incomplete gamma function `Q(a, x) = 1 - P(a, x)`
+ * directly via continued fraction when `x >= a + 1` to avoid upper-tail cancellation.
+ */
+function uppRegGamma(a, x) {
+    if (Number.isNaN(a) || Number.isNaN(x) || x < 0 || a <= 0) {
+        return NaN;
     }
-    let b = x + 1 - a;
-    let c = 1 / 1e-30;
-    let d = 1 / b;
-    let h = d;
-    for (let i = 1; i <= itmax; i += 1) {
-        const an = -i * (i - a);
-        b += 2;
-        d = an * d + b;
-        c = b + an / c;
-        d = 1 / d;
-        h *= d * c;
+    if (x === 0) {
+        return Number.isFinite(a) ? 1 : NaN;
     }
-    return 1 - h * Math.exp(-x + a * Math.log(x) - aln);
+    if (!Number.isFinite(a)) {
+        return NaN;
+    }
+    if (!Number.isFinite(x)) {
+        return 0;
+    }
+    const aln = gammaln(a);
+    return x < a + 1 ? 1 - lowGammaSeries(a, x, aln) : uppGammaCf(a, x, aln);
 }
 /**
  * Evaluates the unregularized lower incomplete gamma function `gamma(a, x) = P(a, x) * Gamma(a)`.
  * Evaluates the unregularized series or log-domain form directly when `Gamma(a)` overflows.
  */
 function gammap(a, x) {
-    if (x < 0 || a <= 0) {
+    if (Number.isNaN(a) || Number.isNaN(x) || x < 0 || a <= 0) {
         return NaN;
     }
     if (x === 0) {
@@ -1197,7 +1370,7 @@ function gammap(a, x) {
         return NaN;
     }
     if (x < a + 1) {
-        const itmax = -~(Math.log(a >= 1 ? a : 1 / a) * 8.5 + a * 0.4 + 17);
+        const itmax = Math.max(400, Math.ceil(20 * Math.sqrt(a) + 200));
         let ap = a;
         let sum = 1 / a;
         let del = sum;
@@ -1205,7 +1378,7 @@ function gammap(a, x) {
             ap += 1;
             del *= x / ap;
             sum += del;
-            if (del <= sum * 1e-16) {
+            if (Math.abs(del) <= Math.abs(sum) * 1e-16) {
                 break;
             }
         }
@@ -1213,58 +1386,104 @@ function gammap(a, x) {
     }
     return Math.exp(Math.log(lowRegGamma(a, x)) + gammaln(a));
 }
+function gammapinvInitialGuess(p, a, gln, useUpper) {
+    const a1 = a - 1;
+    const q = 1 - p;
+    if (!useUpper) {
+        const logXpow = (Math.log(p) + gammaln(a + 1)) / a;
+        if (logXpow < -745) {
+            return 0;
+        }
+        const xPow = Math.exp(logXpow);
+        if (a > 1) {
+            const z = -Math.SQRT2 * erfcinv(2 * p);
+            const wh = 1 - 1 / (9 * a) + z / (3 * Math.sqrt(a));
+            if (wh > 0.25) {
+                return a * wh * wh * wh;
+            }
+            return xPow < 0.5 * (a + 1) ? xPow * (1 + xPow / (a + 1)) : xPow;
+        }
+        const t = 1 - a * (0.253 + a * 0.12);
+        if (p < t && xPow < 0.5 * (a + 1)) {
+            return xPow * (1 + xPow / (a + 1));
+        }
+        if (p < t) {
+            return Math.pow(p / t, 1 / a);
+        }
+        return 1 - Math.log(1 - (p - t) / (1 - t));
+    }
+    if (a > 1) {
+        const z = Math.SQRT2 * erfcinv(2 * q);
+        const wh = 1 - 1 / (9 * a) + z / (3 * Math.sqrt(a));
+        return wh > 0.25 ? a * wh * wh * wh : Math.max(a, -Math.log(q));
+    }
+    const lq = -Math.log(q);
+    return Math.max(1e-6, lq - gln + a1 * Math.log(Math.max(1, lq)));
+}
 /**
  * Evaluates the inverse of the lower regularized incomplete gamma function `P(a, x) = p`
- * via initial asymptotic estimate followed by up to 12 Halley iterations.
+ * via tail-aware initial estimate followed by safeguarded bracketed Halley iterations.
  */
 function gammapinv(p, a) {
+    if (Number.isNaN(p) || Number.isNaN(a) || a <= 0 || !Number.isFinite(a)) {
+        return NaN;
+    }
     if (p >= 1) {
         return Math.max(100, a + 100 * Math.sqrt(a));
     }
     if (p <= 0) {
         return 0;
     }
-    const a1 = a - 1;
-    const eps = 1e-8;
-    const gln = gammaln(a);
-    let lna1 = 0;
-    let afac = 0;
-    let x;
-    if (a > 1) {
-        lna1 = Math.log(a1);
-        afac = Math.exp(a1 * (lna1 - 1) - gln);
-        const pp = p < 0.5 ? p : 1 - p;
-        const t = Math.sqrt(-2 * Math.log(pp));
-        x = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
-        if (p < 0.5) {
-            x = -x;
-        }
-        x = Math.max(1e-3, a * Math.pow(1 - 1 / (9 * a) - x / (3 * Math.sqrt(a)), 3));
+    if (a === 1) {
+        return -Math.log1p(-p);
     }
-    else {
-        const t = 1 - a * (0.253 + a * 0.12);
-        if (p < t) {
-            x = Math.pow(p / t, 1 / a);
+    const gln = gammaln(a);
+    const a1 = a - 1;
+    const useUpper = p > 0.5;
+    const q = 1 - p;
+    let x = gammapinvInitialGuess(p, a, gln, useUpper);
+    if (x === 0) {
+        return 0;
+    }
+    if (!Number.isFinite(x) || x < 0) {
+        x = Math.max(1e-300, a * 0.5);
+    }
+    let lo = 0;
+    let hi = Infinity;
+    for (let j = 0; j < 64; j += 1) {
+        const err = useUpper ? q - uppRegGamma(a, x) : lowRegGamma(a, x) - p;
+        if (err === 0) {
+            return x;
+        }
+        if (err < 0) {
+            lo = Math.max(lo, x);
         }
         else {
-            x = 1 - Math.log(1 - (p - t) / (1 - t));
+            hi = Math.min(hi, x);
         }
-    }
-    for (let j = 0; j < 12; j += 1) {
+        const logPdf = -x + a1 * Math.log(x) - gln;
+        const u = (err > 0 ? 1 : -1) * Math.exp(Math.log(Math.abs(err)) - logPdf);
+        let step = NaN;
+        if (Number.isFinite(u)) {
+            const h = u * (a1 / x - 1);
+            const denom = 1 - 0.5 * Math.min(1, Math.max(-1, h));
+            step = u / denom;
+        }
+        let nextX = x - step;
+        if (!Number.isFinite(nextX) || nextX <= lo || nextX >= hi) {
+            if (Number.isFinite(hi)) {
+                nextX = lo > 0 && hi / lo > 10 ? Math.sqrt(lo * hi) : 0.5 * (lo + hi);
+            }
+            else {
+                nextX = err < 0 ? x * 2 : 0.5 * x;
+            }
+        }
+        const diff = Math.abs(nextX - x);
+        x = nextX;
         if (x <= 0) {
             return 0;
         }
-        const err = lowRegGamma(a, x) - p;
-        const t = a > 1
-            ? afac * Math.exp(-(x - a1) + a1 * (Math.log(x) - lna1))
-            : Math.exp(-x + a1 * Math.log(x) - gln);
-        const u = err / t;
-        const step = u / (1 - 0.5 * Math.min(1, u * ((a - 1) / x - 1)));
-        x -= step;
-        if (x <= 0) {
-            x = 0.5 * (x + step);
-        }
-        if (Math.abs(step) < eps * x) {
+        if (diff <= 1e-14 * x || (Number.isFinite(hi) && hi - lo <= 1e-14 * x)) {
             break;
         }
     }
@@ -1324,63 +1543,6 @@ function permutation(n, m) {
     return factorial(n) / factorial(n - m);
 }
 
-const ERF_COF = [
-    -1.3026537197817094, 6.419697923564902e-1, 1.9476473204185836e-2, -0.00956151478680863,
-    -946595344482036e-18, 3.66839497852761e-4, 4.2523324806907e-5, -20278578112534e-18,
-    -1624290004647e-18, 1.30365583558e-6, 1.5626441722e-8, -8.5238095915e-8, 6.529054439e-9,
-    5.059343495e-9, -991364156e-18, -227365122e-18, 9.6467911e-11, 2.394038e-12, -6886027e-18,
-    8.94487e-13, 3.13092e-13, -112708e-18, 3.81e-16, 7.106e-15, -1523e-18, -94e-18, 1.21e-16,
-    -28e-18,
-];
-/**
- * Evaluates the Gauss error function `erf(x)` via a 28-term Chebyshev rational approximation.
- */
-function erf(x) {
-    let isneg = false;
-    let absX = x;
-    if (absX < 0) {
-        absX = -absX;
-        isneg = true;
-    }
-    const t = 2 / (2 + absX);
-    const ty = 4 * t - 2;
-    let d = 0;
-    let dd = 0;
-    for (let j = ERF_COF.length - 1; j > 0; j -= 1) {
-        const tmp = d;
-        d = ty * d - dd + ERF_COF[j];
-        dd = tmp;
-    }
-    const res = t * Math.exp(-absX * absX + 0.5 * (ERF_COF[0] + ty * d) - dd);
-    return isneg ? res - 1 : 1 - res;
-}
-/**
- * Evaluates the complementary error function `erfc(x) = 1 - erf(x)`.
- */
-function erfc(x) {
-    return 1 - erf(x);
-}
-/**
- * Evaluates the inverse complementary error function `erfc(x) = p`.
- * Clamps `p <= 0` to `100` and `p >= 2` to `-100`.
- */
-function erfcinv(p) {
-    if (p >= 2) {
-        return -100;
-    }
-    if (p <= 0) {
-        return 100;
-    }
-    const pp = p < 1 ? p : 2 - p;
-    const t = Math.sqrt(-2 * Math.log(pp / 2));
-    let x = -0.70711 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
-    for (let j = 0; j < 2; j += 1) {
-        const err = erfc(x) - pp;
-        x += err / (1.1283791670955126 * Math.exp(-x * x) - x * err);
-    }
-    return p < 1 ? x : -x;
-}
-
 function klTerm(w) {
     if (Math.abs(w) < 1e-4) {
         return w * w * (0.5 - w * (1 / 3 - w * (0.25 - w * (0.2 - w / 6))));
@@ -1431,7 +1593,8 @@ function betacfWithStatus(x, a, b) {
     d = 1 / d;
     let h = d;
     const isLargeShape = a >= 5000 && b >= 5000;
-    const maxIter = isLargeShape ? 500 : 1000;
+    const maxIter = isLargeShape ? 500 : 2000;
+    const tol = isLargeShape ? 1e-12 : 1e-14;
     for (let m = 1; m <= maxIter; m += 1) {
         const m2 = 2 * m;
         let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
@@ -1457,7 +1620,6 @@ function betacfWithStatus(x, a, b) {
         d = 1 / d;
         const del = d * c;
         h *= del;
-        const tol = isLargeShape || m > 100 ? 1e-12 : 3e-7;
         if (Math.abs(del - 1) < tol) {
             return { value: h, converged: true };
         }
@@ -1496,9 +1658,19 @@ function ibeta(x, a, b) {
     if (x < 0 || x > 1) {
         return false;
     }
-    const bt = x === 0 || x === 1
-        ? 0
-        : Math.exp(gammaln(a + b) - gammaln(a) - gammaln(b) + a * Math.log(x) + b * Math.log(1 - x));
+    if (Number.isNaN(x) || Number.isNaN(a) || Number.isNaN(b)) {
+        return NaN;
+    }
+    if (x === 0) {
+        return 0;
+    }
+    if (x === 1) {
+        return 1;
+    }
+    if (x === 0.5 && a === b && a > 0 && Number.isFinite(a)) {
+        return 0.5;
+    }
+    const bt = Math.exp(gammaln(a + b) - gammaln(a) - gammaln(b) + a * Math.log(x) + b * Math.log1p(-x));
     if (x < (a + 1) / (a + b + 2)) {
         const cf = betacfWithStatus(x, a, b);
         if (!cf.converged && x > 0 && x < 1 && a > 0 && b > 0) {
@@ -1512,69 +1684,120 @@ function ibeta(x, a, b) {
     }
     return 1 - (bt * cf.value) / b;
 }
+function ibetainvInitialGuess(p, a, b, lnbeta) {
+    const mean = a / (a + b);
+    const logXpow = (Math.log(p) + Math.log(a) + lnbeta) / a;
+    const xPow = logXpow < -745 ? 0 : Math.exp(logXpow);
+    if (a >= 1 && b >= 1) {
+        const approx = -Math.SQRT2 * erfcinv(2 * p);
+        const al = (approx * approx - 3) / 6;
+        const h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
+        const w = (approx * Math.sqrt(al + h)) / h -
+            (1 / (2 * b - 1) - 1 / (2 * a - 1)) * (al + 5 / 6 - 2 / (3 * h));
+        const xNorm = a / (a + b * Math.exp(2 * w));
+        if (xPow > 0 && xPow < 0.05 * mean) {
+            return xPow;
+        }
+        if (Number.isFinite(xNorm) && xNorm > 0 && xNorm < 1) {
+            return xNorm;
+        }
+        return xPow > 0 && xPow < 1 ? xPow : 0.5 * mean;
+    }
+    if (xPow === 0 && (b <= 1 || logXpow + Math.log(b) < -745)) {
+        return 0;
+    }
+    if (xPow > 0 && xPow < 0.25 * mean && xPow < 0.5) {
+        return xPow;
+    }
+    const lna = Math.log(mean);
+    const lnb = Math.log(b / (a + b));
+    const t = Math.exp(a * lna) / a;
+    const u = Math.exp(b * lnb) / b;
+    const w = t + u;
+    const xSmall = p < t / w ? Math.pow(a * w * p, 1 / a) : 1 - Math.pow(b * w * (1 - p), 1 / b);
+    if (Number.isFinite(xSmall) && xSmall > 0 && xSmall < 1) {
+        return xSmall;
+    }
+    return xPow > 0 && xPow < 1 ? xPow : 0.5 * mean;
+}
+function ibetainvLower(p, a, b) {
+    if (a === 1 && b === 1) {
+        return p;
+    }
+    if (a === 1) {
+        return -Math.expm1(Math.log1p(-p) / b);
+    }
+    if (b === 1) {
+        return Math.pow(p, 1 / a);
+    }
+    if (p === 0.5 && a === b) {
+        return 0.5;
+    }
+    const lnbeta = betaln(a, b);
+    const a1 = a - 1;
+    const b1 = b - 1;
+    let x = ibetainvInitialGuess(p, a, b, lnbeta);
+    if (x <= 0) {
+        return 0;
+    }
+    if (x >= 1) {
+        x = 0.5;
+    }
+    let lo = 0;
+    let hi = 1;
+    for (let j = 0; j < 64; j += 1) {
+        const cdf = ibeta(x, a, b);
+        const err = (cdf === false ? 0 : cdf) - p;
+        if (err === 0) {
+            return x;
+        }
+        if (err < 0) {
+            lo = Math.max(lo, x);
+        }
+        else {
+            hi = Math.min(hi, x);
+        }
+        const logPdf = a1 * Math.log(x) + b1 * Math.log1p(-x) - lnbeta;
+        const u = (err > 0 ? 1 : -1) * Math.exp(Math.log(Math.abs(err)) - logPdf);
+        let step = NaN;
+        if (Number.isFinite(u)) {
+            const h = u * (a1 / x - b1 / (1 - x));
+            const denom = 1 - 0.5 * Math.min(1, Math.max(-1, h));
+            step = u / denom;
+        }
+        let nextX = x - step;
+        if (!Number.isFinite(nextX) || nextX <= lo || nextX >= hi) {
+            nextX = lo > 0 && hi / lo > 10 ? Math.sqrt(lo * hi) : 0.5 * (lo + hi);
+        }
+        const diff = Math.abs(nextX - x);
+        x = nextX;
+        if (x <= 0 || x >= 1) {
+            return x;
+        }
+        if (diff <= 1e-14 * x || hi - lo <= 1e-14 * x) {
+            break;
+        }
+    }
+    return x;
+}
 /**
  * Evaluates the inverse of the regularized incomplete beta function `I_x(a, b) = p`.
  * Clamps `p <= 0` to `0` and `p >= 1` to `1`.
  */
 function ibetainv(p, a, b) {
+    if (Number.isNaN(p) || Number.isNaN(a) || Number.isNaN(b) || a <= 0 || b <= 0) {
+        return NaN;
+    }
     if (p <= 0) {
         return 0;
     }
     if (p >= 1) {
         return 1;
     }
-    const eps = 1e-8;
-    const a1 = a - 1;
-    const b1 = b - 1;
-    let x;
-    if (a >= 1 && b >= 1) {
-        const pp = p < 0.5 ? p : 1 - p;
-        const t = Math.sqrt(-2 * Math.log(pp));
-        let approx = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
-        if (p < 0.5) {
-            approx = -approx;
-        }
-        const al = (approx * approx - 3) / 6;
-        const h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
-        const w = (approx * Math.sqrt(al + h)) / h -
-            (1 / (2 * b - 1) - 1 / (2 * a - 1)) * (al + 5 / 6 - 2 / (3 * h));
-        x = a / (a + b * Math.exp(2 * w));
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+        return NaN;
     }
-    else {
-        const lna = Math.log(a / (a + b));
-        const lnb = Math.log(b / (a + b));
-        const t = Math.exp(a * lna) / a;
-        const u = Math.exp(b * lnb) / b;
-        const w = t + u;
-        if (p < t / w) {
-            x = Math.pow(a * w * p, 1 / a);
-        }
-        else {
-            x = 1 - Math.pow(b * w * (1 - p), 1 / b);
-        }
-    }
-    const afac = -gammaln(a) - gammaln(b) + gammaln(a + b);
-    for (let j = 0; j < 10; j += 1) {
-        if (x === 0 || x === 1) {
-            return x;
-        }
-        const cdf = ibeta(x, a, b);
-        const err = (cdf === false ? 0 : cdf) - p;
-        const t = Math.exp(a1 * Math.log(x) + b1 * Math.log(1 - x) + afac);
-        const u = err / t;
-        const step = u / (1 - 0.5 * Math.min(1, u * (a1 / x - b1 / (1 - x))));
-        x -= step;
-        if (x <= 0) {
-            x = 0.5 * (x + step);
-        }
-        if (x >= 1) {
-            x = 0.5 * (x + step + 1);
-        }
-        if (Math.abs(step) < eps * x && j > 0) {
-            break;
-        }
-    }
-    return x;
+    return p <= 0.5 ? ibetainvLower(p, a, b) : 1 - ibetainvLower(1 - p, b, a);
 }
 
 function isRng(value) {
@@ -2605,7 +2828,7 @@ function normalPdf(x, mean, std) {
  * Exported directly for downstream pure-core callers (`noncentralt`, `tukey`, `hypothesis`).
  */
 function normalCdf(x, mean, std) {
-    return 0.5 * (1 + erf((x - mean) / Math.sqrt(2 * std * std)));
+    return 0.5 * erfc(-(x - mean) / Math.sqrt(2 * std * std));
 }
 /**
  * Evaluates the normal quantile function `mean + std * Phi^-1(p)`.
@@ -2639,10 +2862,10 @@ function lognormalPdf(x, mu, sigma) {
         Math.pow(Math.log(x) - mu, 2) / (2 * sigma * sigma));
 }
 function lognormalCdf(x, mu, sigma) {
-    if (x < 0) {
+    if (x <= 0) {
         return 0;
     }
-    return 0.5 + 0.5 * erf((Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
+    return 0.5 * erfc(-(Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
 }
 function lognormalInv(p, mu, sigma) {
     return Math.exp(-1.4142135623730951 * sigma * erfcinv(2 * p) + mu);
@@ -2669,9 +2892,25 @@ function cauchyPdf(x, local, scale) {
     return scale / (Math.pow(x - local, 2) + Math.pow(scale, 2)) / Math.PI;
 }
 function cauchyCdf(x, local, scale) {
-    return Math.atan((x - local) / scale) / Math.PI + 0.5;
+    const z = (x - local) / scale;
+    if (z < -1) {
+        return Math.atan(-1 / z) / Math.PI;
+    }
+    if (z > 1) {
+        return 1 - Math.atan(1 / z) / Math.PI;
+    }
+    return Math.atan(z) / Math.PI + 0.5;
 }
 function cauchyInv(p, local, scale) {
+    if (p === 0.5) {
+        return local;
+    }
+    if (p < 0.25) {
+        return local - scale / Math.tan(Math.PI * p);
+    }
+    if (p > 0.75) {
+        return local + scale / Math.tan(Math.PI * (1 - p));
+    }
     return local + scale * Math.tan(Math.PI * (p - 0.5));
 }
 function cauchyMedian(local) {
@@ -3151,7 +3390,7 @@ function invgammaCdf(x, shape, scale) {
     if (x <= 0) {
         return 0;
     }
-    return 1 - lowRegGamma(shape, scale / x);
+    return uppRegGamma(shape, scale / x);
 }
 function invgammaInv(p, shape, scale) {
     return scale / gammapinv(1 - p, shape);
@@ -3433,10 +3672,10 @@ function exponentialPdf(x, rate) {
     return x < 0 ? 0 : rate * Math.exp(-rate * x);
 }
 function exponentialCdf(x, rate) {
-    return x < 0 ? 0 : 1 - Math.exp(-rate * x);
+    return x < 0 ? 0 : -Math.expm1(-rate * x);
 }
 function exponentialInv(p, rate) {
-    return -Math.log(1 - p) / rate;
+    return p === 0 ? 0 : -Math.log1p(-p) / rate;
 }
 function exponentialMean(rate) {
     return 1 / rate;
@@ -3460,10 +3699,10 @@ function weibullPdf(x, scale, shape) {
     return (shape / scale) * Math.pow(x / scale, shape - 1) * Math.exp(-Math.pow(x / scale, shape));
 }
 function weibullCdf(x, scale, shape) {
-    return x < 0 ? 0 : 1 - Math.exp(-Math.pow(x / scale, shape));
+    return x < 0 ? 0 : -Math.expm1(-Math.pow(x / scale, shape));
 }
 function weibullInv(p, scale, shape) {
-    return scale * Math.pow(-Math.log(1 - p), 1 / shape);
+    return p === 0 ? 0 : scale * Math.pow(-Math.log1p(-p), 1 / shape);
 }
 function weibullMean(scale, shape) {
     return scale * gammafn(1 + 1 / shape);
@@ -3523,7 +3762,12 @@ function centralFCdf(x, df1, df2) {
     return res === false ? NaN : res;
 }
 function centralFInv(p, df1, df2) {
-    return df2 / (df1 * (1 / ibetainv(p, df1 / 2, df2 / 2) - 1));
+    if (p <= 0.5) {
+        const x = ibetainv(p, df1 / 2, df2 / 2);
+        return (df2 * x) / (df1 * (1 - x));
+    }
+    const y = ibetainv(1 - p, df2 / 2, df1 / 2);
+    return (df2 * (1 - y)) / (df1 * y);
 }
 function centralFMean(df1, df2) {
     return df2 > 2 ? df2 / (df2 - 2) : undefined;
@@ -3723,7 +3967,8 @@ function arcsineCdf(x, a, b) {
     return 1;
 }
 function arcsineInv(p, a, b) {
-    return a + (0.5 - 0.5 * Math.cos(Math.PI * p)) * (b - a);
+    const s = Math.sin(0.5 * Math.PI * p);
+    return a + s * s * (b - a);
 }
 function arcsineMean(a, b) {
     if (b <= a) {

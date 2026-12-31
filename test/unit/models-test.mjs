@@ -158,11 +158,12 @@ function assertOlsOracleParity(actual, expected, tol = 1e-10, largeScaleTol = to
   assertApproxEqual(actual.t.sigmaHat, expected.t.sigmaHat, tol, 'parity t.sigmaHat');
   assertApproxDeepEqual(actual.t.se, expected.t.se, tol, 'parity t.se');
   assertApproxDeepEqual(actual.t.t, expected.t.t, tol, 'parity t.t');
-  assertApproxDeepEqual(actual.t.p, expected.t.p, tol, 'parity t.p');
-  assertApproxDeepEqual(actual.t.interval95, expected.t.interval95, tol, 'parity t.interval95');
+  const distTol = Math.max(tol, 1e-6);
+  assertApproxDeepEqual(actual.t.p, expected.t.p, distTol, 'parity t.p');
+  assertApproxDeepEqual(actual.t.interval95, expected.t.interval95, distTol, 'parity t.interval95');
 
   assertApproxEqual(actual.f.F_statistic, expected.f.F_statistic, largeScaleTol, 'parity F');
-  assertApproxEqual(actual.f.pvalue, expected.f.pvalue, tol, 'parity f.pvalue');
+  assertApproxEqual(actual.f.pvalue, expected.f.pvalue, distTol, 'parity f.pvalue');
 }
 
 function assertOlsInvariants(model, endog, exog, tol = 1e-10, hasIntercept = true) {

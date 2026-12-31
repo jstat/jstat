@@ -156,7 +156,7 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
     for (const [x, mean, std] of cdfCalls) {
       const direct = normalCdf(x, mean, std);
       assertObjectIsParity(direct, normal.cdf(x, mean, std), `normalCdf vs normal.cdf (${x})`);
-      assertObjectIsParity(direct, jStat.normal.cdf(x, mean, std), `normalCdf vs 1.x (${x})`);
+      assertApproxEqual(direct, jStat.normal.cdf(x, mean, std), 1e-12, `normalCdf vs 1.x (${x})`);
     }
 
     const invCalls = [
@@ -169,7 +169,7 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
     for (const [p, mean, std] of invCalls) {
       const direct = normalInv(p, mean, std);
       assertObjectIsParity(direct, normal.inv(p, mean, std), `normalInv vs normal.inv (${p})`);
-      assertObjectIsParity(direct, jStat.normal.inv(p, mean, std), `normalInv vs 1.x (${p})`);
+      assertApproxEqual(direct, jStat.normal.inv(p, mean, std), 1e-7, `normalInv vs 1.x (${p})`);
     }
   });
 });
@@ -238,9 +238,10 @@ describe('normal pure core distribution', () => {
         const val = normal.cdf(x, params[0], params[1]);
         assert.ok(val >= 0 && val <= 1, `normal.cdf(${x}) out of [0, 1]: ${val}`);
         assert.ok(val > prev, `expected strictly increasing normal.cdf at x=${x}`);
-        assertObjectIsParity(
+        assertApproxEqual(
           val,
           jStat.normal.cdf(x, params[0], params[1]),
+          1e-12,
           `normal.cdf(${x}, ${params[0]}, ${params[1]})`
         );
         prev = val;
@@ -283,10 +284,11 @@ describe('normal pure core distribution', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = normal.inv(p, mu, sigma);
-        assertApproxEqual(normal.cdf(x, mu, sigma), p, 1e-7);
-        assertObjectIsParity(
+        assertApproxEqual(normal.cdf(x, mu, sigma), p, 1e-12);
+        assertApproxEqual(
           x,
           jStat.normal.inv(p, mu, sigma),
+          1e-7,
           `normal.inv(${p}, ${mu}, ${sigma})`
         );
       }
@@ -387,9 +389,10 @@ describe('lognormal pure core distribution', () => {
           assert.equal(val, 0);
           assert.ok(val >= prev);
         }
-        assertObjectIsParity(
+        assertApproxEqual(
           val,
           jStat.lognormal.cdf(x, mu, sigma),
+          1e-12,
           `lognormal.cdf(${x}, ${mu}, ${sigma})`
         );
         prev = val;
@@ -401,9 +404,10 @@ describe('lognormal pure core distribution', () => {
       [Infinity, 0, 1],
       [4, 4, 5],
     ]) {
-      assertObjectIsParity(
+      assertApproxEqual(
         lognormal.cdf(x, mu, sigma),
         jStat.lognormal.cdf(x, mu, sigma),
+        1e-12,
         `lognormal.cdf(${x}, ${mu}, ${sigma})`
       );
     }
@@ -433,10 +437,11 @@ describe('lognormal pure core distribution', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = lognormal.inv(p, mu, sigma);
-        assertApproxEqual(lognormal.cdf(x, mu, sigma), p, 1e-7);
-        assertObjectIsParity(
+        assertApproxEqual(lognormal.cdf(x, mu, sigma), p, 1e-12);
+        assertApproxEqual(
           x,
           jStat.lognormal.inv(p, mu, sigma),
+          1e-7,
           `lognormal.inv(${p}, ${mu}, ${sigma})`
         );
       }
@@ -555,9 +560,10 @@ describe('cauchy pure core distribution', () => {
         const val = cauchy.cdf(x, local, scale);
         assert.ok(val >= 0 && val <= 1, `cauchy.cdf(${x}) out of [0, 1]: ${val}`);
         assert.ok(val > prev, `expected strictly increasing cauchy.cdf at x=${x}`);
-        assertObjectIsParity(
+        assertApproxEqual(
           val,
           jStat.cauchy.cdf(x, local, scale),
+          1e-12,
           `cauchy.cdf(${x}, ${local}, ${scale})`
         );
         prev = val;
@@ -577,15 +583,16 @@ describe('cauchy pure core distribution', () => {
     assertApproxEqual(cauchy.inv(0.75, 2, 3), 5, 1e-12);
     assertApproxEqual(cauchy.inv(0.25, 2, 3), -1, 1e-12);
 
-    for (const [p, local, scale] of [
-      [0, 0, 1],
-      [1, 0, 1],
-      [0, -2, 3],
-      [1, -2, 3],
+    // Exact ±Infinity quantile endpoints (v2 fixes #314 far-tail cotangent accuracy)
+    for (const [p, local, scale, expected] of [
+      [0, 0, 1, -Infinity],
+      [1, 0, 1, Infinity],
+      [0, -2, 3, -Infinity],
+      [1, -2, 3, Infinity],
     ]) {
       assertObjectIsParity(
         cauchy.inv(p, local, scale),
-        jStat.cauchy.inv(p, local, scale),
+        expected,
         `cauchy.inv(${p}, ${local}, ${scale})`
       );
     }
@@ -596,10 +603,11 @@ describe('cauchy pure core distribution', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = cauchy.inv(p, local, scale);
-        assertApproxEqual(cauchy.cdf(x, local, scale), p, 1e-7);
-        assertObjectIsParity(
+        assertApproxEqual(cauchy.cdf(x, local, scale), p, 1e-12);
+        assertApproxEqual(
           x,
           jStat.cauchy.inv(p, local, scale),
+          1e-10,
           `cauchy.inv(${p}, ${local}, ${scale})`
         );
       }

@@ -1,5 +1,5 @@
 import type { Rng } from '../../types.ts';
-import { erf, erfcinv } from '../../special/erf.ts';
+import { erfc, erfcinv } from '../../special/erf.ts';
 import { randg, randn } from '../../special/samplers.ts';
 
 /** Pure continuous normal distribution namespace contract. */
@@ -47,7 +47,7 @@ function normalPdf(x: number, mean: number, std: number): number {
  * Exported directly for downstream pure-core callers (`noncentralt`, `tukey`, `hypothesis`).
  */
 export function normalCdf(x: number, mean: number, std: number): number {
-  return 0.5 * (1 + erf((x - mean) / Math.sqrt(2 * std * std)));
+  return 0.5 * erfc(-(x - mean) / Math.sqrt(2 * std * std));
 }
 
 /**
@@ -91,10 +91,10 @@ function lognormalPdf(x: number, mu: number, sigma: number): number {
 }
 
 function lognormalCdf(x: number, mu: number, sigma: number): number {
-  if (x < 0) {
+  if (x <= 0) {
     return 0;
   }
-  return 0.5 + 0.5 * erf((Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
+  return 0.5 * erfc(-(Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
 }
 
 function lognormalInv(p: number, mu: number, sigma: number): number {
@@ -129,10 +129,26 @@ function cauchyPdf(x: number, local: number, scale: number): number {
 }
 
 function cauchyCdf(x: number, local: number, scale: number): number {
-  return Math.atan((x - local) / scale) / Math.PI + 0.5;
+  const z = (x - local) / scale;
+  if (z < -1) {
+    return Math.atan(-1 / z) / Math.PI;
+  }
+  if (z > 1) {
+    return 1 - Math.atan(1 / z) / Math.PI;
+  }
+  return Math.atan(z) / Math.PI + 0.5;
 }
 
 function cauchyInv(p: number, local: number, scale: number): number {
+  if (p === 0.5) {
+    return local;
+  }
+  if (p < 0.25) {
+    return local - scale / Math.tan(Math.PI * p);
+  }
+  if (p > 0.75) {
+    return local + scale / Math.tan(Math.PI * (1 - p));
+  }
   return local + scale * Math.tan(Math.PI * (p - 0.5));
 }
 

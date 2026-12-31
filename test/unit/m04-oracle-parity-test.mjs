@@ -188,11 +188,17 @@ function assertOlsDeepParity(actual, expected, tol = 1e-10, largeScaleTol = tol,
   assertApproxEqual(actual.t.sigmaHat, expected.t.sigmaHat, tol, `${label}.t.sigmaHat`);
   assertApproxDeepEqual(actual.t.se, expected.t.se, tol, `${label}.t.se`);
   assertApproxDeepEqual(actual.t.t, expected.t.t, tol, `${label}.t.t`);
-  assertApproxDeepEqual(actual.t.p, expected.t.p, tol, `${label}.t.p`);
-  assertApproxDeepEqual(actual.t.interval95, expected.t.interval95, tol, `${label}.t.interval95`);
+  const distTol = Math.max(tol, 1e-6);
+  assertApproxDeepEqual(actual.t.p, expected.t.p, distTol, `${label}.t.p`);
+  assertApproxDeepEqual(
+    actual.t.interval95,
+    expected.t.interval95,
+    distTol,
+    `${label}.t.interval95`
+  );
 
   assertApproxEqual(actual.f.F_statistic, expected.f.F_statistic, largeScaleTol, `${label}.f.F`);
-  assertApproxEqual(actual.f.pvalue, expected.f.pvalue, tol, `${label}.f.pvalue`);
+  assertApproxEqual(actual.f.pvalue, expected.f.pvalue, distTol, `${label}.f.pvalue`);
 }
 
 describe('M04 69-function differential parity catalog accounting', () => {
@@ -791,8 +797,26 @@ describe('Hypothesis 15-function differential parity against dist/jstat.js', () 
         ['significant', [0.06, 0.05]],
       ];
 
+      const bitExactHypothesis = new Set([
+        'zscore',
+        'tscore',
+        'anovafscore',
+        'qscore',
+        'significant',
+      ]);
       for (const [fnName, args] of staticCases) {
-        checkBit(hypothesis, jStat, fnName, args, `${fnName}(${args.length} args)`);
+        const label = `${fnName}(${args.length} args)`;
+        if (bitExactHypothesis.has(fnName)) {
+          checkBit(hypothesis, jStat, fnName, args, label);
+        } else {
+          const actual = hypothesis[fnName](...args);
+          const expected = jStat[fnName](...args);
+          if (Array.isArray(expected)) {
+            assertApproxDeepEqual(actual, expected, 1e-6, label);
+          } else {
+            assertApproxEqual(actual, expected, 1e-6, label);
+          }
+        }
       }
 
       for (const fnName of ['oneSidedDifferenceOfProportions', 'twoSidedDifferenceOfProportions']) {
@@ -801,7 +825,12 @@ describe('Hypothesis 15-function differential parity against dist/jstat.js', () 
           [0.4, 100, 0.4, 200],
           [0.5, 134, 0.51, 101],
         ]) {
-          checkBit(hypothesis, jStat.fn, fnName, args, `${fnName}(${args.join(', ')})`);
+          assertApproxEqual(
+            hypothesis[fnName](...args),
+            jStat.fn[fnName](...args),
+            1e-6,
+            `${fnName}(${args.join(', ')})`
+          );
         }
       }
 

@@ -809,7 +809,7 @@ describe('special function statics (21 keys) and prototype wrappers (5 keys)', (
 
     for (const [name, args] of oracleChecks) {
       assert.strictEqual(jStat[name], coreSpecial[name], `jStat.${name} should match coreSpecial`);
-      assertApproxEqual(jStat[name](...args), legacyJStat[name](...args), 1e-12, name);
+      assertApproxEqual(jStat[name](...args), legacyJStat[name](...args), 1e-6, name);
     }
 
     assert.strictEqual(jStat.betafn(0, 1), undefined);

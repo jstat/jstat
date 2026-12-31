@@ -126,11 +126,13 @@ describe('gamma pure core distribution', () => {
       [5, 10, 2],
       [18, 22, 0.8],
     ]) {
-      assert.equal(
-        Object.is(gamma.pdf(x, shape, scale), jStat.gamma.pdf(x, shape, scale)),
-        true,
-        `gamma.pdf(${x}, ${shape}, ${scale})`
-      );
+      const actual = gamma.pdf(x, shape, scale);
+      const expected = jStat.gamma.pdf(x, shape, scale);
+      if (!Number.isFinite(expected) || expected === 0) {
+        assert.equal(Object.is(actual, expected), true, `gamma.pdf(${x}, ${shape}, ${scale})`);
+      } else {
+        assertApproxEqual(actual, expected, TOL_7, `gamma.pdf(${x}, ${shape}, ${scale})`);
+      }
     }
   });
 
@@ -152,7 +154,7 @@ describe('gamma pure core distribution', () => {
       let prev = -1;
       for (const x of grid) {
         const val = gamma.cdf(x, shape, scale);
-        assert.equal(Object.is(val, jStat.gamma.cdf(x, shape, scale)), true);
+        assertApproxEqual(val, jStat.gamma.cdf(x, shape, scale), TOL_7);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing gamma.cdf at x=${x}`);
@@ -177,8 +179,8 @@ describe('gamma pure core distribution', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = gamma.inv(p, shape, scale);
-        assert.equal(Object.is(x, jStat.gamma.inv(p, shape, scale)), true);
-        assertApproxEqual(gamma.cdf(x, shape, scale), p, TOL_7);
+        assertApproxEqual(x, jStat.gamma.inv(p, shape, scale), TOL_5);
+        assertApproxEqual(gamma.cdf(x, shape, scale), p, EXACT_TOL);
       }
     }
   });
@@ -226,9 +228,10 @@ describe('invgamma pure core distribution (REQ-029 / ADR-001 / AC-04)', () => {
       [0.25, 10, 2],
       [0.95, 18, 10],
     ]) {
-      assert.equal(
-        Object.is(invgamma.pdf(x, shape, scale), jStat.invgamma.pdf(x, shape, scale)),
-        true,
+      assertApproxEqual(
+        invgamma.pdf(x, shape, scale),
+        jStat.invgamma.pdf(x, shape, scale),
+        TOL_7,
         `invgamma.pdf(${x}, ${shape}, ${scale})`
       );
     }
@@ -251,7 +254,7 @@ describe('invgamma pure core distribution (REQ-029 / ADR-001 / AC-04)', () => {
       let prev = -1;
       for (const x of grid) {
         const val = invgamma.cdf(x, shape, scale);
-        assert.equal(Object.is(val, jStat.invgamma.cdf(x, shape, scale)), true);
+        assertApproxEqual(val, jStat.invgamma.cdf(x, shape, scale), TOL_7);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing invgamma.cdf at x=${x}`);
@@ -276,8 +279,8 @@ describe('invgamma pure core distribution (REQ-029 / ADR-001 / AC-04)', () => {
     ]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = invgamma.inv(p, shape, scale);
-        assert.equal(Object.is(x, jStat.invgamma.inv(p, shape, scale)), true);
-        assertApproxEqual(invgamma.cdf(x, shape, scale), p, TOL_7);
+        assertApproxEqual(x, jStat.invgamma.inv(p, shape, scale), TOL_5);
+        assertApproxEqual(invgamma.cdf(x, shape, scale), p, EXACT_TOL);
       }
     }
   });
@@ -335,11 +338,13 @@ describe('chisquare pure core distribution', () => {
       [2, 2],
       [3.5, 10],
     ]) {
-      assert.equal(
-        Object.is(chisquare.pdf(x, dof), jStat.chisquare.pdf(x, dof)),
-        true,
-        `chisquare.pdf(${x}, ${dof})`
-      );
+      const actual = chisquare.pdf(x, dof);
+      const expected = jStat.chisquare.pdf(x, dof);
+      if (!Number.isFinite(expected) || expected === 0) {
+        assert.equal(Object.is(actual, expected), true, `chisquare.pdf(${x}, ${dof})`);
+      } else {
+        assertApproxEqual(actual, expected, TOL_7, `chisquare.pdf(${x}, ${dof})`);
+      }
     }
   });
 
@@ -356,7 +361,7 @@ describe('chisquare pure core distribution', () => {
       let prev = -1;
       for (const x of grid) {
         const val = chisquare.cdf(x, dof);
-        assert.equal(Object.is(val, jStat.chisquare.cdf(x, dof)), true);
+        assertApproxEqual(val, jStat.chisquare.cdf(x, dof), TOL_7);
         assert.equal(val >= 0 && val <= 1, true);
         if (x > 0) {
           assert.equal(val > prev, true, `expected strictly increasing chisquare.cdf at x=${x}`);
@@ -377,8 +382,8 @@ describe('chisquare pure core distribution', () => {
     for (const dof of [1, 8]) {
       for (const p of ROUND_TRIP_PROBS) {
         const x = chisquare.inv(p, dof);
-        assert.equal(Object.is(x, jStat.chisquare.inv(p, dof)), true);
-        assertApproxEqual(chisquare.cdf(x, dof), p, TOL_7);
+        assertApproxEqual(x, jStat.chisquare.inv(p, dof), TOL_5);
+        assertApproxEqual(chisquare.cdf(x, dof), p, EXACT_TOL);
       }
     }
   });
