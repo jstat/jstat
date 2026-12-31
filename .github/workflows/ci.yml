@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '2.x'
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality-gate:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build bundles and declarations
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Setup Node.js 20 for consumer compatibility
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify ES2020 dist bundles on Node 20
+        run: |
+          node --test test/umd/commonjs-test.js test/umd/umd-loading-test.js
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import { createRequire } from 'node:module';
+          import path from 'node:path';
+          import jStatEsm, {
+            jStat as namedJStat,
+            JSTAT_V2_VERSION,
+            det,
+            mean,
+            normal,
+            ols,
+          } from './dist/jstat.esm.mjs';
+          import * as pkgEsm from 'jstat';
+
+          assert.equal(jStatEsm, namedJStat);
+          assert.equal(JSTAT_V2_VERSION, '2.0.0');
+          assert.equal(mean([1, 2, 3]), 2);
+          assert.equal(normal.cdf(0, 0, 1), 0.5);
+          assert.equal(det([[1, 2], [3, 4]]), -2);
+          assert.equal(typeof ols, 'function');
+
+          assert.equal(pkgEsm.default, pkgEsm.jStat);
+          assert.equal(pkgEsm.mean([2, 4, 6]), 4);
+
+          const req = createRequire(path.resolve('package.json'));
+          const cjsDirect = req('./dist/jstat.cjs.js');
+          const { jStat: cjsDestructured } = req('./dist/jstat.cjs.js');
+          assert.equal(cjsDirect, cjsDestructured);
+          assert.equal(cjsDirect.jStat, cjsDirect);
+          assert.equal(cjsDirect([1, 2, 3]).mean(), 2);
+
+          const pkgCjs = req('jstat');
+          assert.equal(pkgCjs.jStat, pkgCjs);
+          assert.equal(pkgCjs.mean([1, 2, 3]), 2);
+          EOF

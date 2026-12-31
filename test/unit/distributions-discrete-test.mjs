@@ -8,8 +8,8 @@ import { binomialPdf } from '../../src/core/distributions/discrete/binomial-negb
 import * as poissonShard from '../../src/core/distributions/discrete/poisson.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertApproxEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 const distributionV2Specs = require('../v2-fixes/expectations/distributions.js');
@@ -460,7 +460,7 @@ describe('poisson pure core samplers and V2-DIST-POISSON-SAMPLE-LARGE-RNG (AC-06
         const rng = createSeededRandom(seed);
         return Array.from({ length: 20 }, () => poisson.sampleSmall(lambda, rng));
       });
-      const legacyDraws = withSeededRandom(seed, () =>
+      const legacyDraws = withOracleSeededRandom(seed, () =>
         Array.from({ length: 20 }, () => jStat.poisson.sampleSmall(lambda))
       );
       assert.deepEqual(coreDraws, legacyDraws, `sampleSmall(${lambda}) oracle parity`);

@@ -13,7 +13,7 @@ import { setCell } from '../../src/core/linalg/decomposition/helpers.ts';
 import * as triangularModule from '../../src/core/linalg/decomposition/triangular.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertApproxDeepEqual, assertRelativeEqual } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const linearalgebraExpectations = require('../v2-fixes/expectations/linearalgebra.js');

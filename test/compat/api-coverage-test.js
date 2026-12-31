@@ -25,7 +25,6 @@ const EXCLUDED_FILES = new Set([
   'test/compat/surface-assert.js',
   'test/compat/api-coverage-test.js',
   'test/tooling/baseline-integrity-test.js',
-  'test/tooling/run-test.js',
   'test/tooling/suite-hygiene-test.js',
   'test/helpers-test.js',
 ]);

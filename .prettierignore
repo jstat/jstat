@@ -8,6 +8,6 @@ docs/
 node_modules/
 package-lock.json
 README.md
-src/*.js
+test/fixtures/
 test/**/*.js
 test/index.html

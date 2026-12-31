@@ -21,7 +21,7 @@ import * as transformModule from '../../src/core/matrix/transform.ts';
 import { copy } from '../../src/core/matrix/transform.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const matrixExpectations = require('../v2-fixes/expectations/matrix.js');
 

@@ -18,7 +18,7 @@ import {
 import * as vectorModule from '../../src/core/vector.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const vectorV2Specs = require('../v2-fixes/expectations/vector.js');

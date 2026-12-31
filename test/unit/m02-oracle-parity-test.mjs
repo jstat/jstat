@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import vm from 'node:vm';
+import ts from 'typescript';
 import * as matrixModule from '../../src/core/matrix.ts';
 import * as specialModule from '../../src/core/special.ts';
 import * as typesModule from '../../src/core/types.ts';
@@ -18,12 +16,12 @@ import * as versionModule from '../../src/core/version.ts';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const CORE_DIR = path.join(ROOT_DIR, 'src', 'core');
-const DIST_JS_PATH = path.join(ROOT_DIR, 'dist', 'jstat.js');
-const DIST_MIN_PATH = path.join(ROOT_DIR, 'dist', 'jstat.min.js');
+const DIST_ESM_PATH = path.join(ROOT_DIR, 'dist', 'jstat.esm.mjs');
+const DIST_DMTS_PATH = path.join(ROOT_DIR, 'dist', 'jstat.d.mts');
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
-const { assertRelativeEqual, createSeededRandom, withSeededRandom } = require('../helpers.js');
+const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
+const { assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 
 const EXPECTED_UTILS_EXPORTS = 'calcRdx isArray isFunction isNumber toVector'.split(' ');
 const EXPECTED_MATRIX_EXPORTS = (
@@ -59,10 +57,6 @@ after(() => {
 
 function compareLex(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function sha256File(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
 function listCoreTsFiles(dir, rootDir = dir) {
@@ -427,151 +421,10 @@ function assertSingleRowMutateParity(label, coreCall, v1Call, expected) {
   assert.deepStrictEqual(coreIn, [expected], `${label}: mutates arr[0] in place`);
 }
 
-const CORE_CONFIG_FILES = [
-  'package.json',
-  'rollup.config.mjs',
-  'tsconfig.json',
-  'tsconfig.build.json',
-];
-const ARTIFACT_SUFFIXES =
-  '.js .js.map .min.js .min.js.map .cjs.js .cjs.js.map .esm.mjs .esm.mjs.map .d.ts .d.mts .d.cts'.split(
-    ' '
-  );
-const MAP_SUFFIXES = ['.js.map', '.min.js.map', '.cjs.js.map', '.esm.mjs.map'];
-
-async function withIsolatedStagingBuild(rootDir, fn) {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jstat-m02-build-'));
-  try {
-    for (const fileName of CORE_CONFIG_FILES) {
-      fs.copyFileSync(path.join(rootDir, fileName), path.join(tmpDir, fileName));
-    }
-    fs.cpSync(path.join(rootDir, 'src', 'core'), path.join(tmpDir, 'src', 'core'), {
-      recursive: true,
-    });
-
-    const tmpDistDir = path.join(tmpDir, 'dist');
-    fs.mkdirSync(tmpDistDir, { recursive: true });
-    fs.copyFileSync(DIST_JS_PATH, path.join(tmpDistDir, 'jstat.js'));
-    fs.copyFileSync(DIST_MIN_PATH, path.join(tmpDistDir, 'jstat.min.js'));
-
-    const rootNodeModules = path.join(rootDir, 'node_modules');
-    const hasFinalizedRootDeps =
-      fs.existsSync(path.join(rootNodeModules, '.bin', 'rollup')) &&
-      fs.existsSync(path.join(rootNodeModules, '.package-lock.json'));
-    if (hasFinalizedRootDeps) {
-      fs.symlinkSync(rootNodeModules, path.join(tmpDir, 'node_modules'), 'dir');
-    } else {
-      fs.copyFileSync(
-        path.join(rootDir, 'package-lock.json'),
-        path.join(tmpDir, 'package-lock.json')
-      );
-      execFileSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], {
-        cwd: tmpDir,
-        encoding: 'utf8',
-        stdio: 'pipe',
-        timeout: 180_000,
-      });
-    }
-
-    const tmpDistJsPath = path.join(tmpDistDir, 'jstat.js');
-    const tmpDistMinPath = path.join(tmpDistDir, 'jstat.min.js');
-    const digestFour = () => [
-      sha256File(DIST_JS_PATH),
-      sha256File(DIST_MIN_PATH),
-      sha256File(tmpDistJsPath),
-      sha256File(tmpDistMinPath),
-    ];
-    const beforeDigests = digestFour();
-
-    execFileSync('npm', ['run', 'build'], {
-      cwd: tmpDir,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      timeout: 180_000,
-    });
-
-    assert.deepStrictEqual(digestFour(), beforeDigests);
-    assert.deepStrictEqual(fs.readdirSync(tmpDistDir).sort(compareLex), [
-      'jstat.js',
-      'jstat.min.js',
-    ]);
-
-    await fn({ tmpDir, stagingDir: path.join(tmpDir, '.build-staging') });
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-}
-
-function assertDtsExports(stagingDir, name, expectedSymbols) {
-  for (const dtsSuffix of ['.d.ts', '.d.mts', '.d.cts']) {
-    const dtsText = fs.readFileSync(path.join(stagingDir, `${name}${dtsSuffix}`), 'utf8');
-    assert.ok(dtsText.trim().length > 0);
-    assert.match(dtsText, /\bexport\b/);
-    assert.doesNotMatch(dtsText, /\bexports\./);
-    assert.doesNotMatch(dtsText, /\bmodule\.exports\b/);
-    for (const symbol of expectedSymbols) {
-      assert.strictEqual(
-        new RegExp(`\\b${symbol}\\b`).test(dtsText),
-        true,
-        `expected ${name}${dtsSuffix} to declare ${symbol}`
-      );
-    }
-  }
-}
-
-async function verifyRuntimeStagingEntry(stagingDir, spec) {
-  for (const suffix of ARTIFACT_SUFFIXES) {
-    assert.strictEqual(
-      fs.existsSync(path.join(stagingDir, `${spec.name}${suffix}`)),
-      true,
-      `expected staging artifact ${spec.name}${suffix}`
-    );
-  }
-  for (const mapSuffix of MAP_SUFFIXES) {
-    const mapJson = JSON.parse(
-      fs.readFileSync(path.join(stagingDir, `${spec.name}${mapSuffix}`), 'utf8')
-    );
-    assert.strictEqual(mapJson.version, 3);
-    assert.ok(
-      Array.isArray(mapJson.sources) &&
-        mapJson.sources.length > 0 &&
-        mapJson.sources.some((s) => s.includes('src/core/') && s.endsWith('.ts')),
-      `expected ${spec.name}${mapSuffix} to reference src/core/**/*.ts`
-    );
-  }
-
-  const assertLoaded = (mod) => {
-    assert.deepStrictEqual(Object.keys(mod).sort(compareLex), spec.expectedExports);
-    spec.smoke(mod);
-  };
-
-  const cjsPath = path.join(stagingDir, `${spec.name}.cjs.js`);
-  delete require.cache[cjsPath];
-  assertLoaded(require(cjsPath));
-
-  const esmPath = path.join(stagingDir, `${spec.name}.esm.mjs`);
-  assertLoaded(await import(`${pathToFileURL(esmPath).href}?t=${Date.now()}`));
-
-  const umdGlobal = `jStatCore_${spec.name}`;
-  const umdSource = fs.readFileSync(path.join(stagingDir, `${spec.name}.js`), 'utf8');
-  const minSource = fs.readFileSync(path.join(stagingDir, `${spec.name}.min.js`), 'utf8');
-  assert.ok(minSource.length < umdSource.length, `${spec.name}.min.js must be smaller than .js`);
-  for (const [filename, src] of [
-    [`${spec.name}.js`, umdSource],
-    [`${spec.name}.min.js`, minSource],
-  ]) {
-    const ctx = vm.createContext({});
-    vm.runInContext(src, ctx, { filename });
-    assertLoaded(ctx[umdGlobal]);
-  }
-
-  assertDtsExports(stagingDir, spec.name, spec.expectedExports);
-}
-
 function assertSeededParity(seed, label, coreRun, v1Run) {
   assertBitIdentical(
     withPoisonedMathRandomSync(() => coreRun(createSeededRandom(seed))),
-    withSeededRandom(seed, v1Run),
+    withOracleSeededRandom(seed, v1Run),
     label
   );
 }
@@ -1157,38 +1010,143 @@ describe('M02 89-function differential oracle parity against 1.x dist/jstat.js',
   });
 });
 
-describe('M02 ES2020 Rollup staging build verification (isolated, non-clobbering)', () => {
-  test('npm run build compiles all 6 M02 entrypoints into .build-staging/ safely', async () => {
-    const mkSpec = (name, expectedExports, smoke) => ({ name, expectedExports, smoke });
-    const runtimeSpecs = [
-      mkSpec('utils', EXPECTED_UTILS_EXPORTS, (m) => assert.strictEqual(m.isNumber(42), true)),
-      mkSpec('matrix', EXPECTED_MATRIX_EXPORTS, (m) => assert.strictEqual(m.cols([]), 1)),
-      mkSpec('vector', EXPECTED_VECTOR_EXPORTS, (m) => assert.strictEqual(m.sum([1, 2, 3]), 6)),
-      mkSpec('special', EXPECTED_SPECIAL_EXPORTS, (m) => assert.strictEqual(m.factorial(5), 120)),
-      mkSpec('version', EXPECTED_VERSION_EXPORTS, (m) =>
-        assert.strictEqual(m.JSTAT_V2_VERSION, '2.0.0')
-      ),
+function extractDtsExports(fileName, sourceText) {
+  const sf = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.ES2020, true);
+  const valueExports = new Set();
+  const typeExports = new Set();
+
+  for (const stmt of sf.statements) {
+    if (ts.isExportDeclaration(stmt) && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+      for (const spec of stmt.exportClause.elements) {
+        if (stmt.isTypeOnly || spec.isTypeOnly) {
+          typeExports.add(spec.name.text);
+        } else {
+          valueExports.add(spec.name.text);
+        }
+      }
+      continue;
+    }
+
+    if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
+      valueExports.add('default');
+      continue;
+    }
+
+    const modifiers = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined;
+    if (!modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+      continue;
+    }
+    if (modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) {
+      valueExports.add('default');
+      continue;
+    }
+    if (ts.isInterfaceDeclaration(stmt) || ts.isTypeAliasDeclaration(stmt)) {
+      typeExports.add(stmt.name.text);
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) {
+          valueExports.add(decl.name.text);
+        }
+      }
+    } else if (
+      (ts.isFunctionDeclaration(stmt) ||
+        ts.isClassDeclaration(stmt) ||
+        ts.isEnumDeclaration(stmt) ||
+        ts.isModuleDeclaration(stmt)) &&
+      stmt.name &&
+      ts.isIdentifier(stmt.name)
+    ) {
+      valueExports.add(stmt.name.text);
+    }
+  }
+
+  return { valueExports, typeExports };
+}
+
+function assertDtsExportsPresent(fileName, sourceText, requiredValues, requiredTypes) {
+  const { valueExports, typeExports } = extractDtsExports(fileName, sourceText);
+  for (const name of requiredValues) {
+    assert.strictEqual(
+      valueExports.has(name),
+      true,
+      `expected ${fileName} to export value symbol '${name}'`
+    );
+  }
+  for (const name of requiredTypes) {
+    assert.strictEqual(
+      typeExports.has(name),
+      true,
+      `expected ${fileName} to export type '${name}'`
+    );
+  }
+}
+
+describe('M02 published dist/jstat.esm.mjs and dist/jstat.d.mts verification', () => {
+  test('dist/jstat.esm.mjs and dist/jstat.d.mts expose all 89 M02 core exports, JSTAT_V2_VERSION, and M02 types', async () => {
+    assert.strictEqual(fs.existsSync(DIST_ESM_PATH), true, 'expected dist/jstat.esm.mjs');
+    assert.strictEqual(fs.existsSync(DIST_DMTS_PATH), true, 'expected dist/jstat.d.mts');
+
+    const esmMod = await import(`${pathToFileURL(DIST_ESM_PATH).href}?m02=1`);
+    assert.strictEqual(esmMod.JSTAT_V2_VERSION, '2.0.0');
+    for (const name of ALL_89_MATH_NAMES) {
+      assert.strictEqual(
+        typeof esmMod[name],
+        'function',
+        `expected dist/jstat.esm.mjs to export M02 function ${name}`
+      );
+    }
+
+    assert.strictEqual(esmMod.isNumber(42), true);
+    assert.deepStrictEqual(esmMod.toVector([[1, 2], [3]]), [1, 2, 3]);
+    assert.strictEqual(esmMod.cols([]), 1);
+    assert.deepStrictEqual(esmMod.arange(1, 5, 0), [1, 2, 3, 4]);
+    assert.strictEqual(esmMod.sum([1, 2, 3]), 6);
+    assert.deepStrictEqual(esmMod.quantiles([1, 2, 3], []), []);
+    assert.strictEqual(esmMod.factorial(5), 120);
+    const sample = esmMod.randn(createSeededRandom('m02-esm-smoke'));
+    assert.strictEqual(typeof sample === 'number' && Number.isFinite(sample), true);
+
+    const dmtsText = fs.readFileSync(DIST_DMTS_PATH, 'utf8');
+    assert.ok(dmtsText.trim().length > 0);
+    assert.doesNotMatch(dmtsText, /\bexports\./);
+    assert.doesNotMatch(dmtsText, /\bmodule\.exports\b/);
+
+    const m02CoreTypes = [
+      'Dimensions',
+      'Matrix',
+      'MatrixSliceSpec',
+      'NumericData',
+      'OlsResult',
+      'PercentileOfScoreKind',
+      'ReadonlyMatrix',
+      'ReadonlyVector',
+      'RegressTResult',
+      'Rng',
+      'SliceBounds',
+      'Vector',
     ];
+    assertDtsExportsPresent(
+      'dist/jstat.d.mts',
+      dmtsText,
+      [...ALL_89_MATH_NAMES, ...EXPECTED_VERSION_EXPORTS],
+      m02CoreTypes
+    );
 
-    await withIsolatedStagingBuild(ROOT_DIR, async ({ stagingDir }) => {
-      for (const spec of runtimeSpecs) {
-        await verifyRuntimeStagingEntry(stagingDir, spec);
-      }
-
-      // Type-only entrypoint (`types.ts`): verify artifacts, v3 sourcemaps, and declarations.
-      for (const suffix of ARTIFACT_SUFFIXES) {
-        assert.strictEqual(fs.existsSync(path.join(stagingDir, `types${suffix}`)), true);
-      }
-      for (const mapSuffix of MAP_SUFFIXES) {
-        const mapJson = JSON.parse(
-          fs.readFileSync(path.join(stagingDir, `types${mapSuffix}`), 'utf8')
-        );
-        assert.strictEqual(mapJson.version, 3);
-        assert.strictEqual(Array.isArray(mapJson.sources), true);
-      }
-      const coreTypes =
-        'Vector Matrix Rng Dimensions MatrixSliceSpec OlsResult RegressTResult'.split(' ');
-      assertDtsExports(stagingDir, 'types', coreTypes);
-    });
+    // Negative regression: locally declared symbols omitted from export lists must fail.
+    const unexportedFixture = [
+      "declare const JSTAT_V2_VERSION = '2.0.0';",
+      'declare function mean(arr: readonly number[]): number;',
+      'type Vector = number[];',
+      'export { JSTAT_V2_VERSION };',
+      '',
+    ].join('\n');
+    assert.throws(
+      () => assertDtsExportsPresent('unexported.d.mts', unexportedFixture, ['mean'], []),
+      /expected unexported\.d\.mts to export value symbol 'mean'/
+    );
+    assert.throws(
+      () => assertDtsExportsPresent('unexported.d.mts', unexportedFixture, [], ['Vector']),
+      /expected unexported\.d\.mts to export type 'Vector'/
+    );
   });
 });

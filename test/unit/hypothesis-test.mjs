@@ -22,7 +22,8 @@ import { mean } from '../../src/core/vector/aggregate.ts';
 import { pooledstdev } from '../../src/core/vector/dispersion.ts';
 
 const require = createRequire(import.meta.url);
-const { jStat, assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
+const { assertApproxEqual, assertApproxDeepEqual } = require('../helpers.js');
 
 const SAMPLE = [2, 4, 6, 8];
 const MEAN = 5;

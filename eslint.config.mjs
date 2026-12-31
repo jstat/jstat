@@ -14,7 +14,6 @@ export default [
       'docs/**',
       '.factory/**',
       'node_modules/**',
-      'src/*.js',
       'test/**/*.js',
     ],
   },

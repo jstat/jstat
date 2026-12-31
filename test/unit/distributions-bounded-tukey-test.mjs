@@ -10,7 +10,7 @@ import * as utaShard from '../../src/core/distributions/continuous-bounded/unifo
 import { erf } from '../../src/core/special/erf.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual } = require('../helpers.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 

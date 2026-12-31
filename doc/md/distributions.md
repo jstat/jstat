@@ -1,5 +1,15 @@
 ## Distributions
 
+### Random Number Generation and Named Exports
+
+On the `jStat` facade, every distribution sampler (including `jStat.poisson.sampleLarge`) reads `jStat._random_fn` dynamically at call time, which defaults to `Math.random` and can be overridden with `jStat.setRandom( fn )`.
+
+When importing tree-shakeable distribution namespaces as ESM named exports (`import { normal, poisson } from 'jstat'`), pure-core samplers never call `Math.random` implicitly; instead, pass an explicit `rng: () => number` as the trailing argument (`ADR-006`):
+
+    import { normal, poisson } from 'jstat';
+
+    const z = normal.sample( 0, 1, Math.random );
+    const k = poisson.sampleLarge( 25, Math.random );
 
 ### jStat.beta( alpha, beta )
 
@@ -238,7 +248,7 @@ Returns a random number whose distribution is the Inverse-Gamma distribution wit
 
 #### jStat.invgamma.variance( shape, scale )
 
-Returns the value of the variance for the Inverse-Gamma distribution with parametres `shape` (alpha) and `scale` (beta).
+Returns the value of the variance for the Inverse-Gamma distribution with parameters `shape` (alpha) and `scale` (beta), equal to `scale^2 / ((shape - 1)^2 * (shape - 2))` for `shape > 2`, or `undefined` when `shape <= 2`.
 
 ### jStat.kumaraswamy( alpha, beta )
 
@@ -252,7 +262,7 @@ Returns the value of `x` in the cdf of the Kumaraswamy distribution with paramet
 
 #### jStat.kumaraswamy.inv( p, alpha, beta )
 
-Returns the value of `p` in the inverse of the pdf for the Kumaraswamy distribution with parametres `alpha` and `beta`.
+Returns the value of `p` in the inverse of the cdf for the Kumaraswamy distribution with parameters `alpha` and `beta`.
 
 This function corresponds to `qkumar(p, alpha, beta)` in R's VGAM package.
 
@@ -270,7 +280,7 @@ Returns the value of the mode of the Kumaraswamy distribution with parameters `a
 
 #### jStat.kumaraswamy.variance( alpha, beta )
 
-Returns the value of the variance of the Kumaraswamy distribution with parameters `alpha` and `beta`.
+Returns the value of the variance of the Kumaraswamy distribution with parameters `alpha` and `beta`, implemented in jStat 2.0 (`ADR-001`) as `beta * betafn(1 + 2 / alpha, beta) - mean^2` (returning `NaN` when `alpha <= 0` or `beta <= 0`). For example, `jStat.kumaraswamy.variance(1, 1)` returns `1 / 12` (`// ≈ 0.0833`).
 
 ### jStat.lognormal( mu, sigma )
 
@@ -358,11 +368,11 @@ Returns the value of `x` in the cdf of the Pareto distribution with parameters `
 
 #### jStat.pareto.mean( scale, shape )
 
-Returns the value of the mean of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha).
+Returns the value of the mean of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha), equal to `shape * scale / (shape - 1)` for `shape > 1`, or `undefined` when `shape <= 1` (corrected in jStat 2.0).
 
 #### jStat.pareto.median( scale, shape )
 
-Returns the value of the median of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha).
+Returns the value of the median of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha), equal to `scale * Math.pow(2, 1 / shape)` (corrected in jStat 2.0).
 
 #### jStat.pareto.mode( scale, shape )
 
@@ -471,11 +481,11 @@ Returns the value of the mean of the Uniform distribution from `a` to `b`.
 
 #### jStat.uniform.median( a, b )
 
-Returns the value of the median of the Uniform distribution from `a` to `b`.
+Returns the value of the median of the Uniform distribution from `a` to `b`, equal to `(a + b) / 2` (corrected in jStat 2.0).
 
 #### jStat.uniform.mode( a, b )
 
-Returns the value of the mode of the Uniform distribution from `a` to `b`.
+Returns the value of the mode of the Uniform distribution from `a` to `b`, returning the midpoint `(a + b) / 2` in jStat 2.0.
 
 #### jStat.uniform.sample( a, b )
 
@@ -525,9 +535,25 @@ Returns the value of `k` in the pdf of the Poisson distribution with parameter `
 
 Returns the value of `x` in the cdf of the Poisson distribution with parameter `l` (lambda).
 
+#### jStat.poisson.mean( l )
+
+Returns the mean `l` of the Poisson distribution with rate parameter `l` (lambda).
+
+#### jStat.poisson.variance( l )
+
+Returns the variance `l` of the Poisson distribution with rate parameter `l` (lambda).
+
+#### jStat.poisson.sampleSmall( l )
+
+Returns a Poisson random deviate for small rate parameters (`l < 10`) using Knuth's algorithm via `jStat._random_fn` (or the explicit trailing `rng` on the named `poisson` export).
+
+#### jStat.poisson.sampleLarge( l )
+
+Returns a Poisson random deviate for large rate parameters (`l >= 10`) via Hörmann's PTRS transformed rejection algorithm. In jStat 2.0, `jStat.poisson.sampleLarge` honors `jStat.setRandom( fn )` / `jStat._random_fn` rather than calling `Math.random()` directly (and accepts an explicit trailing `rng` on the named `poisson` export).
+
 #### jStat.poisson.sample( l )
 
-Returns a random number whose distribution is the Poisson distribution with rate parameter l (lamda)
+Returns a random number whose distribution is the Poisson distribution with rate parameter `l` (lambda), delegating to `sampleSmall` for `l < 10` and `sampleLarge` for `l >= 10`.
 
 ### jStat.triangular
 
@@ -583,7 +609,7 @@ Returns the value of the median of the arcsine distribution from `a` to `b`.
 
 #### jStat.arcsine.mode( a, b )
 
-Returns the value of the mode of the arcsine distribution from `a` to `b`.
+Returns `undefined` without throwing in jStat 2.0 (`ADR-011`), as the arcsine distribution has no single interior mode.
 
 #### jStat.arcsine.sample( a, b )
 
@@ -591,4 +617,4 @@ Returns a random number whose distribution is the arcsine distribution from `a` 
 
 #### jStat.arcsine.variance( a, b )
 
-Returns the variance of the Uniform distribution from `a` to `b`.
+Returns the variance of the arcsine distribution from `a` to `b`.

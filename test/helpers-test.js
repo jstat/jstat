@@ -151,7 +151,7 @@ describe('test/helpers.js export contract & target loading', () => {
     assert.equal(jStat.jStat, jStat);
     assert.equal(typeof jStat.mean, 'function');
     assert.equal(typeof jStat.poisson.sampleLarge, 'function');
-    assert.equal(isV2, process.env.JSTAT_TEST_CONTRACT === 'v2');
+    assert.equal(isV2, process.env.JSTAT_TEST_CONTRACT !== '1x');
   });
 
   test('JSTAT_TEST_TARGET resolves relative to process.cwd() and supports default export unwrapping', () => {
@@ -187,12 +187,12 @@ describe('test/helpers.js export contract & target loading', () => {
     }
   });
 
-  test('isV2 is true only when JSTAT_TEST_CONTRACT is exactly "v2"', () => {
-    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: undefined }).isV2, false);
-    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: '' }).isV2, false);
-    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: '1x' }).isV2, false);
-    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: 'V2' }).isV2, false);
+  test('isV2 defaults to true and is false only when JSTAT_TEST_CONTRACT is exactly "1x"', () => {
+    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: undefined }).isV2, true);
+    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: '' }).isV2, true);
     assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: 'v2' }).isV2, true);
+    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: '1X' }).isV2, true);
+    assert.equal(reloadHelpersWithEnv({ JSTAT_TEST_CONTRACT: '1x' }).isV2, false);
   });
 });
 
@@ -812,7 +812,8 @@ describe('v1Test and v2Test live registration and pure gate logic', () => {
   });
 
   test('v2Test registered callback rejects on 1.x stale gates and propagates original v2 errors', async () => {
-    const stub1x = loadWithStubbedNodeTest('./helpers.js', { JSTAT_TEST_CONTRACT: undefined });
+    const stub1x = loadWithStubbedNodeTest('./helpers.js', { JSTAT_TEST_CONTRACT: '1x' });
+    assert.equal(stub1x.exportsObj.isV2, false);
     stub1x.exportsObj.v2Test({
       id: 'CR2-STALE-PASS',
       title: 'unexpectedly passes on 1.x',
@@ -854,7 +855,8 @@ describe('v1Test and v2Test live registration and pure gate logic', () => {
     );
     assert.equal(stub1x.registered[2].options.skip, 'cannot finish on 1.x');
 
-    const stubV2 = loadWithStubbedNodeTest('./helpers.js', { JSTAT_TEST_CONTRACT: 'v2' });
+    const stubV2 = loadWithStubbedNodeTest('./helpers.js', { JSTAT_TEST_CONTRACT: undefined });
+    assert.equal(stubV2.exportsObj.isV2, true);
     const origV2Err = new Error('original v2 failure');
     stubV2.exportsObj.v2Test({
       id: 'CR2-V2-FAIL',
@@ -881,9 +883,13 @@ describe('v1Test and v2Test live registration and pure gate logic', () => {
 
 describe('test/template.js starter regression', () => {
   test('starter runs cleanly under both 1.x and v2 contracts without spawning nested node:test', async () => {
+    const oracleTarget = path.relative(
+      process.cwd(),
+      path.resolve(__dirname, 'fixtures', 'jstat-1.9.6.js')
+    );
     const on1x = loadWithStubbedNodeTest('./template.js', {
-      JSTAT_TEST_CONTRACT: undefined,
-      JSTAT_TEST_TARGET: undefined,
+      JSTAT_TEST_CONTRACT: '1x',
+      JSTAT_TEST_TARGET: oracleTarget,
     });
     assert.ok(on1x.registered.length >= 5);
     const example1x = on1x.registered.find((entry) => entry.name.includes('EXAMPLE-001'));
@@ -893,47 +899,24 @@ describe('test/template.js starter regression', () => {
       await entry.fn();
     }
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jstat-template-v2-'));
-    try {
-      const distPath = path.resolve(__dirname, '..', 'dist', 'jstat.js');
-      const v2TargetFile = path.join(tmpDir, 'v2-like-jstat.js');
-      fs.writeFileSync(
-        v2TargetFile,
-        [
-          `const base = require(${JSON.stringify(distPath)});`,
-          'function v2Like(...args) { return base(...args); }',
-          'Object.assign(v2Like, base);',
-          'v2Like.quantiles = function quantiles(arr, qs, a, b) {',
-          '  if (Array.isArray(qs) && qs.length === 0) return [];',
-          '  return base.quantiles(arr, qs, a, b);',
-          '};',
-          'module.exports = v2Like;',
-          '',
-        ].join('\n')
-      );
+    const onV2 = loadWithStubbedNodeTest('./template.js', {
+      JSTAT_TEST_CONTRACT: undefined,
+      JSTAT_TEST_TARGET: undefined,
+    });
 
-      const relV2Target = path.relative(process.cwd(), v2TargetFile);
-      const onV2 = loadWithStubbedNodeTest('./template.js', {
-        JSTAT_TEST_CONTRACT: 'v2',
-        JSTAT_TEST_TARGET: relV2Target,
-      });
+    const v1Entry = onV2.registered.find((entry) => entry.name === '1.x-only behavior');
+    assert.ok(v1Entry, 'starter must register v1Test');
+    assert.equal(typeof v1Entry.options.skip, 'string');
+    assert.ok(v1Entry.options.skip.length > 0);
 
-      const v1Entry = onV2.registered.find((entry) => entry.name === '1.x-only behavior');
-      assert.ok(v1Entry, 'starter must register v1Test');
-      assert.equal(typeof v1Entry.options.skip, 'string');
-      assert.ok(v1Entry.options.skip.length > 0);
+    const exampleV2 = onV2.registered.find((entry) => entry.name.includes('EXAMPLE-001'));
+    assert.ok(exampleV2, 'starter must register EXAMPLE-001 on v2');
+    assert.ok(!exampleV2.options.skip);
 
-      const exampleV2 = onV2.registered.find((entry) => entry.name.includes('EXAMPLE-001'));
-      assert.ok(exampleV2, 'starter must register EXAMPLE-001 on v2');
-      assert.ok(!exampleV2.options.skip);
-
-      for (const entry of onV2.registered) {
-        if (!entry.options.skip) {
-          await entry.fn();
-        }
+    for (const entry of onV2.registered) {
+      if (!entry.options.skip) {
+        await entry.fn();
       }
-    } finally {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

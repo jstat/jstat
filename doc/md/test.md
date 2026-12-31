@@ -1,10 +1,9 @@
 ## Statistical Tests
 
 The test module includes methods that enact popular statistical tests.
-The tests that are implemented are Z tests, T tests, and F tests.
-Also included are methods for developing confidence intervals. Currently
-regression is not included but it should be included soon (once matrix
-inversion is fixed).
+The tests that are implemented are Z tests, T tests, F tests, and Tukey range tests.
+Also included are methods for developing confidence intervals. For linear regression,
+see `jStat.models.ols` and `jStat.regresst`.
 
 ## Statistics Instance Functionality
 
@@ -38,6 +37,8 @@ Returns the f-score of the ANOVA test on the arrays of the jStat object.
 ### anovaftest()
 
 Returns the p-value of an ANOVA test on the arrays of the jStat object.
+In jStat 2.0, `jStat.fn.anovaftest` is provided as an enumerable instance alias
+alongside the legacy `jStat.fn.anovaftes` spelling (`jStat.fn.anovaftest === jStat.fn.anovaftes`).
 
 ## Static Methods
 
@@ -124,7 +125,7 @@ test on the arrays.
 Returns the p-value for the `fscore` f-score with a `df1` numerator degrees
 of freedom and a `df2` denominator degrees of freedom.
 
-## Tukey's Range Test
+## Tukey Range Test
 
 ### jStat.qscore( mean1, mean2, n1, n2, sd )
 

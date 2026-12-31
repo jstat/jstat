@@ -25,7 +25,7 @@ import {
 } from '../../src/core/special.ts';
 
 const require = createRequire(import.meta.url);
-const jStat = require('../../dist/jstat.js');
+const jStat = require('../fixtures/jstat-1.9.6.js');
 const { assertApproxEqual, assertRelativeEqual } = require('../helpers.js');
 
 const EXPECTED_EXPORTS = [
