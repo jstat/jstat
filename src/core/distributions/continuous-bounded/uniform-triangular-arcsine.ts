@@ -196,7 +196,8 @@ function arcsineCdf(x: number, a: number, b: number): number {
 }
 
 function arcsineInv(p: number, a: number, b: number): number {
-  return a + (0.5 - 0.5 * Math.cos(Math.PI * p)) * (b - a);
+  const s = Math.sin(0.5 * Math.PI * p);
+  return a + s * s * (b - a);
 }
 
 function arcsineMean(a: number, b: number): number {

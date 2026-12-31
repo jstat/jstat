@@ -7,15 +7,15 @@ const ERF_COF: readonly number[] = [
   -2.8e-17,
 ];
 
-/**
- * Evaluates the Gauss error function `erf(x)` via a 28-term Chebyshev rational approximation.
- */
-export function erf(x: number): number {
-  let isneg = false;
-  let absX = x;
-  if (absX < 0) {
-    absX = -absX;
-    isneg = true;
+const TWO_OVER_SQRT_PI = 2 / Math.sqrt(Math.PI);
+const HALF_LN_PI = 0.5 * Math.log(Math.PI);
+
+function logErfcxPositive(absX: number): number {
+  if (absX === 0) {
+    return 0;
+  }
+  if (!Number.isFinite(absX)) {
+    return -Infinity;
   }
 
   const t = 2 / (2 + absX);
@@ -29,15 +29,58 @@ export function erf(x: number): number {
     dd = tmp;
   }
 
-  const res = t * Math.exp(-absX * absX + 0.5 * (ERF_COF[0] + ty * d) - dd);
+  return Math.log(t) + 0.5 * (ERF_COF[0] + ty * d) - dd;
+}
+
+function erfcPositive(absX: number): number {
+  if (absX === 0) {
+    return 1;
+  }
+  if (!Number.isFinite(absX)) {
+    return 0;
+  }
+
+  const t = 2 / (2 + absX);
+  const ty = 4 * t - 2;
+  let d = 0;
+  let dd = 0;
+
+  for (let j = ERF_COF.length - 1; j > 0; j -= 1) {
+    const tmp = d;
+    d = ty * d - dd + ERF_COF[j];
+    dd = tmp;
+  }
+
+  return t * Math.exp(-absX * absX + 0.5 * (ERF_COF[0] + ty * d) - dd);
+}
+
+/**
+ * Evaluates the Gauss error function `erf(x)` via a 28-term Chebyshev rational approximation.
+ */
+export function erf(x: number): number {
+  if (Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x === 0) {
+    return 0;
+  }
+  const isneg = x < 0;
+  const res = erfcPositive(isneg ? -x : x);
   return isneg ? res - 1 : 1 - res;
 }
 
 /**
- * Evaluates the complementary error function `erfc(x) = 1 - erf(x)`.
+ * Evaluates the complementary error function `erfc(x) = 1 - erf(x)` directly in the right tail
+ * to avoid catastrophic cancellation when `x > 0`.
  */
 export function erfc(x: number): number {
-  return 1 - erf(x);
+  if (Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x === 0) {
+    return 1;
+  }
+  return x > 0 ? erfcPositive(x) : 2 - erfcPositive(-x);
 }
 
 /**
@@ -45,20 +88,49 @@ export function erfc(x: number): number {
  * Clamps `p <= 0` to `100` and `p >= 2` to `-100`.
  */
 export function erfcinv(p: number): number {
+  if (Number.isNaN(p)) {
+    return NaN;
+  }
   if (p >= 2) {
     return -100;
   }
   if (p <= 0) {
     return 100;
   }
+  if (p === 1) {
+    return 0;
+  }
 
   const pp = p < 1 ? p : 2 - p;
-  const t = Math.sqrt(-2 * Math.log(pp / 2));
-  let x = -0.70711 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
+  let x: number;
 
-  for (let j = 0; j < 2; j += 1) {
-    const err = erfc(x) - pp;
-    x += err / (1.1283791670955126 * Math.exp(-x * x) - x * err);
+  if (pp >= 1e-6) {
+    const t = Math.sqrt(-2 * Math.log(pp / 2));
+    x = -0.7071067811865475 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
+    for (let j = 0; j < 16; j += 1) {
+      const err = erfcPositive(x) - pp;
+      const step = err / (TWO_OVER_SQRT_PI * Math.exp(-x * x) - x * err);
+      x += step;
+      if (Math.abs(step) <= 1e-15 * Math.max(1, Math.abs(x))) {
+        break;
+      }
+    }
+  } else {
+    const logPp = Math.log(pp);
+    const s = -logPp - HALF_LN_PI;
+    x = Math.sqrt(Math.max(1e-12, s - 0.5 * Math.log(Math.max(1, s))));
+    for (let j = 0; j < 16; j += 1) {
+      const lex = logErfcxPositive(x);
+      const ex = Math.exp(lex);
+      const g = -x * x + lex - logPp;
+      const gp = -TWO_OVER_SQRT_PI / ex;
+      const u = g / gp;
+      const step = u / (1 + 0.5 * u * (2 * x + gp));
+      x -= step;
+      if (Math.abs(step) <= 1e-15 * Math.max(1, Math.abs(x))) {
+        break;
+      }
+    }
   }
 
   return p < 1 ? x : -x;

@@ -1533,7 +1533,7 @@ declare function corrcoeff(arr1: ReadonlyVector, arr2: ReadonlyVector): number;
 declare function spearmancoeff(arr1: ReadonlyVector, arr2: ReadonlyVector): number;
 
 /**
- * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 6-term Lanczos approximation.
+ * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 9-term Lanczos (`g = 7`) approximation.
  */
 declare function gammaln(x: number): number;
 /**
@@ -1541,7 +1541,8 @@ declare function gammaln(x: number): number;
  */
 declare function loggam(x: number): number;
 /**
- * Evaluates the gamma function `Gamma(x)` using an 8/8 rational Chebyshev approximation with reflection for `x <= 0`.
+ * Evaluates the gamma function `Gamma(x)` using exact factorials on `1..23`, 9-term Lanczos (`g = 7`),
+ * and Euler's reflection formula with reduced-angle sine for `x < 0`.
  * Overflows to `Infinity` at and above `171.6243769536076`.
  */
 declare function gammafn(x: number): number;
@@ -1557,7 +1558,7 @@ declare function lowRegGamma(a: number, x: number): number;
 declare function gammap(a: number, x: number): number;
 /**
  * Evaluates the inverse of the lower regularized incomplete gamma function `P(a, x) = p`
- * via initial asymptotic estimate followed by up to 12 Halley iterations.
+ * via tail-aware initial estimate followed by safeguarded bracketed Halley iterations.
  */
 declare function gammapinv(p: number, a: number): number;
 
@@ -1614,7 +1615,8 @@ declare function ibetainv(p: number, a: number, b: number): number;
  */
 declare function erf(x: number): number;
 /**
- * Evaluates the complementary error function `erfc(x) = 1 - erf(x)`.
+ * Evaluates the complementary error function `erfc(x) = 1 - erf(x)` directly in the right tail
+ * to avoid catastrophic cancellation when `x > 0`.
  */
 declare function erfc(x: number): number;
 /**
