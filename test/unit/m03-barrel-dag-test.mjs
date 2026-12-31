@@ -31,25 +31,25 @@ const EXPECTED_GROUP_EXPORTS = [
     file: 'continuous-location.ts',
     mod: locationBarrel,
     names: ['cauchy', 'laplace', 'lognormal', 'noncentralt', 'normal', 'studentt'],
-    expectedMethodCount: 39,
+    expectedMethodCount: 52,
   },
   {
     file: 'continuous-gamma.ts',
     mod: gammaBarrel,
     names: ['centralF', 'chisquare', 'exponential', 'gamma', 'invgamma', 'weibull'],
-    expectedMethodCount: 45,
+    expectedMethodCount: 57,
   },
   {
     file: 'continuous-bounded.ts',
     mod: boundedBarrel,
     names: ['arcsine', 'beta', 'kumaraswamy', 'pareto', 'triangular', 'tukey', 'uniform'],
-    expectedMethodCount: 48,
+    expectedMethodCount: 61,
   },
   {
     file: 'discrete.ts',
     mod: discreteBarrel,
     names: ['binomial', 'hypgeom', 'negbin', 'poisson'],
-    expectedMethodCount: 13,
+    expectedMethodCount: 22,
   },
 ];
 
@@ -79,21 +79,118 @@ const EXPECTED_DISTRIBUTION_TYPE_NAMES = [
   'WeibullDistribution',
 ];
 
+const V2_ADDED_DISTRIBUTION_STATIC_METHODS = {
+  arcsine: ['logpdf', 'sf'],
+  beta: ['logpdf', 'sf'],
+  binomial: ['inv', 'logpdf', 'sf'],
+  cauchy: ['logpdf', 'sf'],
+  centralF: ['logpdf', 'sf'],
+  chisquare: ['logpdf', 'sf'],
+  exponential: ['logpdf', 'sf'],
+  gamma: ['logpdf', 'sf'],
+  hypgeom: ['logpdf', 'sf'],
+  invgamma: ['logpdf', 'sf'],
+  kumaraswamy: ['logpdf', 'sf'],
+  laplace: ['logpdf', 'sf'],
+  lognormal: ['logpdf', 'sf'],
+  negbin: ['logpdf', 'sf'],
+  noncentralt: ['inv', 'logpdf', 'sf'],
+  normal: ['logpdf', 'sf'],
+  pareto: ['logpdf', 'sf'],
+  poisson: ['logpdf', 'sf'],
+  studentt: ['logpdf', 'sf'],
+  triangular: ['logpdf', 'sf'],
+  tukey: ['sf'],
+  uniform: ['logpdf', 'sf'],
+  weibull: ['logpdf', 'sf'],
+};
+
 const FORBIDDEN_LEAKED_HELPERS = [
+  'arcsineLogpdf',
+  'arcsineSf',
+  'bd0Exact',
   'betaCdf',
+  'betaLogpdf',
+  'betaSf',
   'betinc',
+  'binomialInv',
+  'binomialInvMeetsTarget',
+  'binomialLogpdf',
   'binomialPdf',
+  'binomialSf',
+  'cauchyLogpdf',
+  'cauchySf',
   'centralFCdf',
+  'centralFLogpdf',
+  'centralFSf',
+  'chisquareLogpdf',
+  'chisquareSf',
+  'evalPoly',
+  'exactBetaCf',
+  'exactBinomialCdf',
+  'exactBinomialSf',
+  'exactIbetaIntComplement',
+  'exactIbetaPair',
+  'exactIbetaSmallBComplement',
+  'exponentialLogpdf',
+  'exponentialSf',
+  'gammaLogpdf',
+  'gammaSf',
+  'hypgeomLogMass',
+  'hypgeomLogpdf',
+  'hypgeomSf',
+  'invgammaLogpdf',
+  'invgammaSf',
+  'isInvalidHypgeomParams',
+  'kumaraswamyLogpdf',
+  'kumaraswamySf',
+  'laplaceLogpdf',
+  'laplaceSf',
   'laplaceSign',
+  'logBinomMass',
+  'logGamma1p',
+  'logGammaRatioSmallB',
+  'lognormalLogpdf',
+  'lognormalSf',
+  'lowRegGammaLargeStable',
+  'lowRegGammaTemme',
+  'negbinLogpdf',
+  'negbinSf',
+  'noncentraltCdfCore',
+  'noncentraltInv',
+  'noncentraltInvCore',
+  'noncentraltLogpdf',
+  'noncentraltLogpdfCore',
+  'noncentraltSf',
+  'noncentraltSfCore',
   'normalCdf',
   'normalInv',
+  'normalLogpdf',
+  'normalSf',
+  'paretoLogpdf',
+  'paretoSf',
+  'poissonBd0',
+  'poissonLogpdf',
+  'poissonSf',
+  'poissonStirlerr',
+  'stirlerr',
   'studenttCdf',
   'studenttInv',
+  'studenttLogpdf',
   'studenttPdf',
+  'studenttSf',
+  'triangularLogpdf',
+  'triangularSf',
   'tukeyCdf',
   'tukeyInv',
   'tukeyQinv',
+  'tukeySf',
   'tukeyWprob',
+  'uniformLogpdf',
+  'uniformSf',
+  'uppRegGammaTail',
+  'weibullLogpdf',
+  'weibullSf',
 ];
 
 const EXPECTED_DISTRIBUTION_FILES = [
@@ -106,6 +203,7 @@ const EXPECTED_DISTRIBUTION_FILES = [
   'distributions/continuous-gamma/gamma-invgamma-chisquare.ts',
   'distributions/continuous-location.ts',
   'distributions/continuous-location/laplace-studentt-noncentralt.ts',
+  'distributions/continuous-location/noncentralt-helpers.ts',
   'distributions/continuous-location/normal-lognormal-cauchy.ts',
   'distributions/discrete.ts',
   'distributions/discrete/binomial-negbin-hypgeom.ts',
@@ -557,9 +655,11 @@ function parseBarrelReexports(source) {
 }
 
 describe('M03 distributions 5-barrel export inventory and method surface', () => {
-  test('exports exact 23 distributions and 145 static methods across all 5 barrels with zero helper leakage', () => {
+  test('exports exact 23 distributions and 192 static methods (145 v1 + 47 v2) across all 5 barrels with zero helper leakage', () => {
     const unionNames = [];
     let totalMethods = 0;
+    let totalV1Methods = 0;
+    let totalV2AddedMethods = 0;
 
     for (const group of EXPECTED_GROUP_EXPORTS) {
       const actualKeys = Object.keys(group.mod).sort(compareLex);
@@ -582,24 +682,38 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
           `index.${distName} must be referentially identical to ${group.file}.${distName}`
         );
         const expectedMethods = [...EXPECTED_DISTRIBUTION_STATIC_METHODS[distName]];
+        const v2Added = V2_ADDED_DISTRIBUTION_STATIC_METHODS[distName] ?? [];
+        const v2AddedSet = new Set(v2Added);
+        const expectedV1Methods = expectedMethods.filter((m) => !v2AddedSet.has(m));
         const actualMethods = Object.keys(distributionsIndex[distName]).sort(compareLex);
         const v1Methods = Object.keys(jStat[distName]).sort(compareLex);
 
         assert.deepStrictEqual(actualMethods, expectedMethods, `core ${distName} method set`);
-        assert.deepStrictEqual(v1Methods, expectedMethods, `1.x ${distName} method set`);
+        assert.deepStrictEqual(v1Methods, expectedV1Methods, `1.x ${distName} method set`);
         for (const methodName of expectedMethods) {
           assert.strictEqual(
             typeof distributionsIndex[distName][methodName],
             'function',
             `core ${distName}.${methodName}`
           );
+        }
+        for (const methodName of expectedV1Methods) {
           assert.strictEqual(
             typeof jStat[distName][methodName],
             'function',
             `1.x ${distName}.${methodName}`
           );
         }
+        for (const methodName of v2Added) {
+          assert.strictEqual(
+            jStat[distName][methodName],
+            undefined,
+            `1.x oracle must omit v2-added ${distName}.${methodName}`
+          );
+        }
         groupMethodCount += expectedMethods.length;
+        totalV1Methods += expectedV1Methods.length;
+        totalV2AddedMethods += v2Added.length;
       }
 
       assert.strictEqual(
@@ -616,7 +730,10 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
     assert.deepStrictEqual(indexKeys, [...EXPECTED_DISTRIBUTION_NAMES]);
     assert.deepStrictEqual([...unionNames].sort(compareLex), [...EXPECTED_DISTRIBUTION_NAMES]);
     assert.strictEqual(new Set(unionNames).size, 23);
-    assert.strictEqual(totalMethods, 145);
+    assert.strictEqual(totalMethods, 192);
+    assert.strictEqual(totalV1Methods, 145);
+    assert.strictEqual(totalV2AddedMethods, 47);
+    assert.strictEqual(distributionsIndex.tukey.logpdf, undefined);
 
     for (const helper of FORBIDDEN_LEAKED_HELPERS) {
       assert.strictEqual(
@@ -683,17 +800,18 @@ describe('M03 pure-leaf DAG isolation and frozen 1.x oracle integrity', () => {
     assert.deepStrictEqual(violations, []);
     assert.deepStrictEqual(findGraphCycles(graph), []);
 
-    // Verify expected cross-family DAG edges are resolved and remain acyclic.
+    // Verify expected cross-family and sibling DAG edges are resolved and remain acyclic.
     const laplaceEdges = graph.get(
       'distributions/continuous-location/laplace-studentt-noncentralt.ts'
     );
     assert.strictEqual(
-      laplaceEdges.includes('distributions/continuous-bounded/beta-kumaraswamy-pareto.ts'),
+      laplaceEdges.includes('distributions/continuous-location/noncentralt-helpers.ts'),
       true
     );
+    const nctHelperEdges = graph.get('distributions/continuous-location/noncentralt-helpers.ts');
     assert.strictEqual(
-      laplaceEdges.includes('distributions/continuous-location/normal-lognormal-cauchy.ts'),
-      true
+      nctHelperEdges.includes('distributions/continuous-location/laplace-studentt-noncentralt.ts'),
+      false
     );
     assert.strictEqual(
       graph

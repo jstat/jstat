@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -82,6 +83,67 @@ describe('jStat.laplace', () => {
     });
   });
 
+  describe('static sf', () => {
+    test('evaluates cancellation-free upper tails, complements cdf, and validates domain', () => {
+      assertApproxEqual(jStat.laplace.sf(0, 0, 1), 0.5, 1e-12);
+      for (const [mu, b] of [[0, 1], [2, 1.5]]) {
+        for (const x of [-5, 0, 2, 7]) {
+          assertApproxEqual(jStat.laplace.cdf(x, mu, b) + jStat.laplace.sf(x, mu, b), 1, 1e-12);
+        }
+      }
+
+      assert.equal(1 - jStat.laplace.cdf(100, 0, 1), 0);
+      assertRelativeEqual(jStat.laplace.sf(100, 0, 1), 0.5 * Math.exp(-100), 1e-12);
+      assertApproxEqual(jStat.laplace.sf(-2, 0, 4), 1 - 0.5 * Math.exp(-0.5), 1e-12);
+      assertRelativeEqual(jStat.laplace.sf(1e308, -1e308, 1e308), 0.5 * Math.exp(-2), 1e-12);
+      assertRelativeEqual(jStat.laplace.sf(-1e308, 1e308, 1e308), 1 - 0.5 * Math.exp(-2), 1e-12);
+
+      assert.equal(jStat.laplace.sf(1, 1, 0), 0);
+      assert.equal(jStat.laplace.sf(1, 1, -2), 0);
+      assert.equal(jStat.laplace.sf(-Infinity, 0, 1), 1);
+      assert.equal(jStat.laplace.sf(Infinity, 0, 1), 0);
+      assert.ok(Number.isNaN(jStat.laplace.sf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.laplace.sf(0, NaN, 1)));
+      assert.ok(Number.isNaN(jStat.laplace.sf(0, 0, NaN)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('evaluates direct log-density in extreme tails, large scale, and invalid params', () => {
+      for (const [mu, b] of [[0, 1], [2, 1.5]]) {
+        for (const x of [-5, 0, 2, 7]) {
+          assertRelativeEqual(
+            Math.exp(jStat.laplace.logpdf(x, mu, b)),
+            jStat.laplace.pdf(x, mu, b),
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(jStat.laplace.pdf(1000, 0, 1), 0);
+      assertApproxEqual(jStat.laplace.logpdf(1000, 0, 1), -Math.LN2 - 1000, 1e-12);
+      assertApproxEqual(jStat.laplace.logpdf(0, 0, 1e308), -Math.LN2 - Math.log(1e308), 1e-12);
+      assertApproxEqual(
+        jStat.laplace.logpdf(1e308, -1e308, 1e308),
+        -Math.LN2 - Math.log(1e308) - 2,
+        1e-12
+      );
+      assertApproxEqual(
+        jStat.laplace.logpdf(-1e308, 1e308, 1e308),
+        -Math.LN2 - Math.log(1e308) - 2,
+        1e-12
+      );
+
+      assert.equal(jStat.laplace.logpdf(0, 0, 0), -Infinity);
+      assert.equal(jStat.laplace.logpdf(0, 0, -2), -Infinity);
+      assert.equal(jStat.laplace.logpdf(-Infinity, 0, 1), -Infinity);
+      assert.equal(jStat.laplace.logpdf(Infinity, 0, 1), -Infinity);
+      assert.ok(Number.isNaN(jStat.laplace.logpdf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.laplace.logpdf(0, NaN, 1)));
+      assert.ok(Number.isNaN(jStat.laplace.logpdf(0, 0, NaN)));
+    });
+  });
+
   describe('static moments', () => {
     test('matches closed forms for mean, median, mode, and variance', () => {
       // Closed forms: mean = median = mode = mu, variance = 2 * b^2
@@ -152,9 +214,17 @@ describe('jStat.laplace', () => {
         assertApproxEqual(d1.pdf(x), jStat.laplace.pdf(x, mu, b), 0);
         assertApproxEqual(d2.pdf(x), jStat.laplace.pdf(x, mu, b), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.laplace.logpdf(x, mu, b), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.laplace.logpdf(x, mu, b), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.laplace.cdf(x, mu, b), 0);
         assertApproxEqual(d2.cdf(x), jStat.laplace.cdf(x, mu, b), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.laplace.sf(x, mu, b), 0);
+        assertApproxEqual(d2.sf(x), jStat.laplace.sf(x, mu, b), 0);
       }
 
       for (const method of ['mean', 'median', 'mode', 'variance']) {
@@ -163,7 +233,7 @@ describe('jStat.laplace', () => {
       }
     });
 
-    test('maps pdf and cdf over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, and sf over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.laplace(mu, b);
       const d2 = new jStat.laplace(mu, b);
 
@@ -178,6 +248,21 @@ describe('jStat.laplace', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.laplace.logpdf(x, mu, b)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.logpdf(x, mu, b))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -186,6 +271,17 @@ describe('jStat.laplace', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.laplace.cdf(x, mu, b))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.laplace.sf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.sf(x, mu, b))),
         1e-12
       );
     });
@@ -216,10 +312,40 @@ describe('jStat.laplace', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.laplace.logpdf(x, mu, b)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.logpdf(x, mu, b))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.laplace.sf(x, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.laplace.sf(x, mu, b))),
+        1e-12
+      );
+
       assert.equal(typeof boundVec.cdf(0), 'number');
       assertApproxEqual(boundVec.cdf(0), jStat.laplace.cdf(0, mu, b), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assertApproxEqual(boundVec.sf(0), jStat.laplace.sf(0, mu, b), 0);
       assert.equal(typeof boundVec.pdf(0), 'number');
       assertApproxEqual(boundVec.pdf(0), jStat.laplace.pdf(0, mu, b), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assertApproxEqual(boundVec.logpdf(0), jStat.laplace.logpdf(0, mu, b), 0);
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

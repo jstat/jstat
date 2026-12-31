@@ -56,7 +56,6 @@ describe('jStat._random_fn direct behavioral coverage', () => {
 describe('unbacked distribution prototype wrappers throw TypeError', () => {
   test('binomial unbacked prototype wrappers throw TypeError', () => {
     assert.ok(jStat.binomial(5, 0.5) instanceof jStat.binomial);
-    assert.throws(() => jStat.binomial(5, 0.5).inv(0.5), TypeError);
     assert.throws(() => jStat.binomial(5, 0.5).mean(), TypeError);
     assert.throws(() => jStat.binomial(5, 0.5).median(), TypeError);
     assert.throws(() => jStat.binomial(5, 0.5).mode(), TypeError);
@@ -117,7 +116,6 @@ describe('unbacked distribution prototype wrappers throw TypeError', () => {
 
   test('noncentralt unbacked prototype wrappers throw TypeError', () => {
     assert.ok(jStat.noncentralt(5, 1) instanceof jStat.noncentralt);
-    assert.throws(() => jStat.noncentralt(5, 1).inv(0.5), TypeError);
     assert.throws(() => jStat.noncentralt(5, 1).mean(), TypeError);
     assert.throws(() => jStat.noncentralt(5, 1).median(), TypeError);
     assert.throws(() => jStat.noncentralt(5, 1).mode(), TypeError);
@@ -139,6 +137,7 @@ describe('unbacked distribution prototype wrappers throw TypeError', () => {
 
   test('tukey unbacked prototype wrappers throw TypeError', () => {
     assert.ok(jStat.tukey(3, 10) instanceof jStat.tukey);
+    assert.throws(() => jStat.tukey(3, 10).logpdf(2), TypeError);
     assert.throws(() => jStat.tukey(3, 10).mean(), TypeError);
     assert.throws(() => jStat.tukey(3, 10).median(), TypeError);
     assert.throws(() => jStat.tukey(3, 10).mode(), TypeError);

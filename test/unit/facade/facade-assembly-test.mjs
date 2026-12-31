@@ -85,7 +85,7 @@ const CORE_BARREL_MODULES = [
   { label: 'utils', specifier: './core/utils.ts', mod: coreUtils, expectedCount: 5 },
   { label: 'matrix', specifier: './core/matrix.ts', mod: coreMatrix, expectedCount: 26 },
   { label: 'vector', specifier: './core/vector.ts', mod: coreVector, expectedCount: 37 },
-  { label: 'special', specifier: './core/special.ts', mod: coreSpecial, expectedCount: 21 },
+  { label: 'special', specifier: './core/special.ts', mod: coreSpecial, expectedCount: 22 },
   {
     label: 'distributions',
     specifier: './core/distributions/index.ts',
@@ -141,7 +141,7 @@ const BEHAVIORAL_DIRS = [
 ];
 
 describe('assembled jStat facade identity, exact API surface, isolation, and chaining', () => {
-  test('exposes exact 181 statics, 104 v2 prototype keys, 5 utils, 1 models, and 23 distributions', () => {
+  test('exposes exact 182 statics, 104 v2 prototype keys, 5 utils, 1 models, and 23 distributions', () => {
     assert.strictEqual(facadeDefault, jStat);
     assert.strictEqual(typeof jStat, 'function');
     assert.strictEqual(jStat.jStat, jStat);
@@ -179,8 +179,8 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 145);
-    assert.strictEqual(totalProtoDistMethods, 184);
+    assert.strictEqual(totalStaticDistMethods, 192);
+    assert.strictEqual(totalProtoDistMethods, 230);
   });
 
   test('supports isolated createJStatFacade factories, cross-domain chaining, and error boundaries', () => {
@@ -220,6 +220,8 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
       [3, 7]
     );
     assertApproxEqual(jStat([0]).normal(0, 1).cdf().mean(), 0.5, 1e-12);
+    assertApproxEqual(jStat([0]).normal(0, 1).sf().mean(), 0.5, 1e-12);
+    assertApproxEqual(jStat([0]).normal(0, 1).logpdf().mean(), -0.5 * Math.log(2 * Math.PI), 1e-12);
     assertApproxEqual(jStat([1, 2, 3]).gammafn().sum(), 4, 1e-12);
     const groups = jStat([
       [1, 2, 3],
@@ -235,7 +237,7 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
 });
 
 describe('package entrypoints (src/index.ts, src/default-entry.ts) and ADR-006 contracts', () => {
-  test('src/index.ts exports default + named jStat + exact 182 core symbols with zero collisions', () => {
+  test('src/index.ts exports default + named jStat + exact 183 core symbols with zero collisions', () => {
     assert.strictEqual(esmEntry.default, jStat);
     assert.strictEqual(esmEntry.jStat, jStat);
     assert.strictEqual(esmEntry.JSTAT_V2_VERSION, '2.0.0');
@@ -261,12 +263,12 @@ describe('package entrypoints (src/index.ts, src/default-entry.ts) and ADR-006 c
       }
     }
 
-    assert.strictEqual(totalCoreCount, 182);
-    assert.strictEqual(expectedCoreKeys.size, 182);
+    assert.strictEqual(totalCoreCount, 183);
+    assert.strictEqual(expectedCoreKeys.size, 183);
 
     const actualEntryKeys = Object.keys(esmEntry).sort(compareLex);
     const expectedEntryKeys = ['default', 'jStat', ...expectedCoreKeys].sort(compareLex);
-    assert.strictEqual(actualEntryKeys.length, 184);
+    assert.strictEqual(actualEntryKeys.length, 185);
     assert.deepStrictEqual(actualEntryKeys, expectedEntryKeys);
   });
 

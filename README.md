@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/jstat.svg)](https://badge.fury.io/js/jstat)
 [![jsDelivr Hits](https://data.jsdelivr.com/v1/package/npm/jstat/badge?style=rounded)](https://www.jsdelivr.com/package/npm/jstat)
 
-**jStat v2.0.0** is a zero-dependency statistical and numerical library for JavaScript and TypeScript. Built as a clean-room strict TypeScript ESM core (`src/core/`) paired with a 1.x-compatible facade (`src/facade/`), jStat ships ES2020 bundles with tree-shakeable named exports (`"sideEffects": false`) and built-in per-format TypeScript declarations while preserving the full `jStat` API surface (181 static keys, 104 enumerable prototype keys, 23 probability distributions, linear algebra, hypothesis tests, OLS models, and regression utilities).
+**jStat v2.0.0** is a zero-dependency statistical and numerical library for JavaScript and TypeScript. Built as a clean-room strict TypeScript ESM core (`src/core/`) paired with a 1.x-compatible facade (`src/facade/`), jStat ships ES2020 bundles with tree-shakeable named exports (`"sideEffects": false`) and built-in per-format TypeScript declarations while preserving the full `jStat` API surface (182 static keys, 104 enumerable prototype keys, 23 probability distributions, linear algebra, hypothesis tests, OLS models, and regression utilities).
 
 Full API reference is available in the [documentation](https://jstat.github.io/all.html).
 
@@ -51,7 +51,7 @@ const fit = ols([3, 5, 7], [[1, 1], [1, 2], [1, 3]]);
 
 #### Pure-Core Named Export Signatures (`ADR-006`)
 
-All 182 pure-core named exports in `src/core/` are strictly side-effect-free. Two families differ intentionally from the 1.x `jStat` facade signatures:
+All 183 pure-core named exports in `src/core/` are strictly side-effect-free. Two families differ intentionally from the 1.x `jStat` facade signatures:
 
 1. **Explicit `rng` on all 21 samplers:** Pure-core samplers never call `Math.random()` internally and throw a `TypeError` if `rng` is omitted. Pass an explicit `rng: () => number` function (such as `Math.random` or a seeded PRNG):
    - Matrix & special samplers (3): `rand(rows, rng)` / `rand(rows, cols, rng)`, `randn(rng)` / `randn(n, rng)` / `randn(n, m, rng)`, `randg(rng)` / `randg(shape, rng)` / `randg(shape, n, rng)` / `randg(shape, n, m, rng)`.
@@ -75,6 +75,40 @@ const rkCore = rungekutta({
 
 // 1.x-compatible facade: uses jStat._random_fn (configurable via jStat.setRandom)
 const rkFacade = jStat.rungekutta((t, u) => -2 * t * u, 0.0625, 0.9375, 0, 1, 4);
+```
+
+#### Upper-Tail Survival, Log-Densities, Quantiles & Regularized Gamma
+
+jStat v2 includes additive statistical precision and quantile APIs available both on the `jStat` facade (static, parameterized, and chained calls) and as tree-shakeable pure-core ESM named exports:
+
+- **`uppRegGamma(a, x)`:** Evaluates the upper regularized incomplete gamma function `Q(a, x) = 1 - P(a, x)` directly via Lentz's continued fraction for `x >= a + 1`, avoiding cancellation in deep upper tails.
+- **Survival functions (`sf`, `P(X > x)`) across all 23 distributions:** Direct cancellation-free upper-tail evaluators across 22 distributions, while `tukey.sf(q, nmeans, dof)` evaluates the complement `1 - tukey.cdf(q, nmeans, dof)`.
+- **Direct log-space densities (`logpdf`, `ln f(x)`) across 22 distributions:** Avoids floating-point underflow to `0` in extreme tails across every distribution that defines `pdf` (`tukey` defines `sf` and intentionally omits both `pdf` and `logpdf`).
+- **`binomial.inv(p, n, prob)` & `noncentralt.inv(p, dof, ncp)`:** Discrete binomial quantile targeting `min { k in 0..n : P(X <= k) >= p }` in the convention of R `qbinom` (applying a `1e-12` relative tail tolerance at CDF jump points, so probabilities within `1e-12` just above a jump can select the lower integer count) and continuous noncentral t quantile matching R `qt(p, df, ncp)` and SciPy `scipy.stats.nct.ppf`.
+
+```js
+import jStat, {
+  uppRegGamma,
+  chisquare,
+  normal,
+  binomial,
+  noncentralt,
+} from 'jstat';
+
+// Cancellation-free upper tails (where 1 - lowRegGamma / 1 - cdf round to 0)
+const qGamma = uppRegGamma(2, 161.1336015828745 / 2); // 8.352114133839941e-34
+const pTail = jStat.chisquare(4).sf(161.1336015828745); // 8.352114133839941e-34
+const chiTail = chisquare.sf(161.1336015828745, 4); // 8.352114133839941e-34
+const zTail = normal.sf(25, 0, 1); // 3.056696706383018e-138
+
+// Direct log-space densities (avoiding pdf underflow to 0)
+const logP = normal.logpdf(100, 0, 1); // -5000.918938533205
+const logVec = jStat([0, 100]).normal(0, 1).logpdf().toArray();
+// [-0.9189385332046727, -5000.918938533205]
+
+// Discrete & continuous quantiles
+const kQuant = binomial.inv(0.016462853, 200, 0.3); // 46
+const tQuant = noncentralt.inv(0.95, 10, 2); // 4.3574751786644015
 ```
 
 ### CommonJS
@@ -115,7 +149,7 @@ define(['jstat'], function (jStat) {
 
 jStat v2 ships compiler-generated per-format type declarations directly from `src/**/*.ts`, mapped in `package.json` `exports`:
 
-- **ESM (`import`):** `./dist/jstat.d.mts` (and fallback `"types": "./dist/jstat.d.ts"`) exporting `default`, `jStat`, all 182 pure-core functions/namespaces, and public interfaces (`RungeKuttaOptions`, `OlsResult`, `RegressTResult`, `JStatStatic`, `Rng`, etc.).
+- **ESM (`import`):** `./dist/jstat.d.mts` (and fallback `"types": "./dist/jstat.d.ts"`) exporting `default`, `jStat`, all 183 pure-core functions/namespaces, and public interfaces (`RungeKuttaOptions`, `OlsResult`, `RegressTResult`, `JStatStatic`, `Rng`, etc.).
 - **CommonJS (`require`):** `./dist/jstat.d.cts` emitting `export = jStat` so `moduleResolution: "NodeNext"` CJS consumers type-check accurately.
 
 ```ts
@@ -190,7 +224,7 @@ make clean  # Removes only dist/docs and .build-staging (preserves committed dis
 
 ## Migration Guide (1.x to 2.0)
 
-jStat 2.0 preserves the full 1.x `jStat` facade surface (181 static keys, all 103 original prototype keys plus `anovaftest`, 5 `jStat.utils` helpers, `jStat.models.ols`, and all 23 distributions with their 1.x method set per `ADR-009`). Every deliberate behavioral change and bug fix from 1.x is documented below:
+jStat 2.0 preserves the full 1.x `jStat` facade surface (182 static keys — all 181 original 1.x keys plus `uppRegGamma` — all 103 original prototype keys plus `anovaftest`, 5 `jStat.utils` helpers, `jStat.models.ols`, and all 23 distributions retaining their 1.x method set plus the additive `sf`, `logpdf`, `binomial.inv`, and `noncentralt.inv` methods totaling 192 static distribution methods and 10 prototype methods per distribution, superseding `ADR-009` for these added methods). Every deliberate behavioral change and bug fix from 1.x is documented below:
 
 ### Vector & Matrix Fixes (`AC-01`, `ADR-004`, `ADR-005`)
 
@@ -231,7 +265,7 @@ jStat 2.0 preserves the full 1.x `jStat` facade surface (181 static keys, all 10
 - **`arcsine.mode(a, b)` (`ADR-011`):** Returns `undefined` without throwing (no single interior mode).
 - **`pareto.mean(scale, shape)` & `pareto.median(scale, shape)` (`AC-10`):** Fixed to `shape * scale / (shape - 1)` for `shape > 1` (else `undefined`) and `scale * 2^(1 / shape)`.
 - **`poisson.sampleLarge(l)` (`AC-06`):** Now honors `jStat.setRandom(fn)` / `jStat._random_fn` instead of calling `Math.random()` directly.
-- **Distribution method set (`ADR-009`):** Keeps the existing 1.x method set per distribution unchanged (no synthetic methods added where 1.x had none).
+- **Distribution method set (`ADR-009`):** Preserves every 1.x distribution method and supersedes `ADR-009` specifically for `sf` across all 23 distributions (cancellation-free direct upper-tail evaluation across 22 distributions; `1 - tukey.cdf` complement on `tukey`), direct log-space `logpdf` across all 22 distributions with `pdf` (`tukey` omits both `pdf` and `logpdf`), `binomial.inv`, and `noncentralt.inv` (alongside `uppRegGamma` on special functions), while keeping all other omitted 1.x distribution methods unchanged.
 
 ### Hypothesis Tests & Regression (`AC-05`, `AC-08`)
 

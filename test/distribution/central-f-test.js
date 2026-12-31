@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -75,6 +76,71 @@ describe('jStat.centralF', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('is overflow-safe and cancellation-free in extreme tails, complements cdf, and validates domain', () => {
+      assert.equal(jStat.centralF.sf(-1, 5, 10), 1);
+      assert.equal(jStat.centralF.sf(0, 5, 10), 1);
+      assert.equal(jStat.centralF.sf(Infinity, 5, 10), 0);
+
+      for (const [df1, df2] of [[1, 3], [2, 10], [5, 12]]) {
+        for (const x of [0.2, 0.5, 1, 2, 5]) {
+          assertApproxEqual(
+            jStat.centralF.cdf(x, df1, df2) + jStat.centralF.sf(x, df1, df2),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      // Overflow-safe scaled ratio (FA-fec745c4cf89), underflow log-space tail (CR1), and small-x guard
+      assertRelativeEqual(jStat.centralF.sf(1e308, 4, 2), 1e-308, 1e-12);
+      assert.ok(jStat.centralF.sf(1e308, 2, 1e-16) < 1);
+      assertApproxEqual(jStat.centralF.sf(1e308, 2, 1e-16), 0.9999999999999627, 1e-15);
+      assert.equal(jStat.centralF.sf(1e308, 1e200, 1e-200), 1);
+      assertRelativeEqual(
+        jStat.centralF.sf(1e-20, 0.02, 2),
+        1 - Math.pow((0.02 * 1e-20) / (0.02 * 1e-20 + 2), 0.01),
+        1e-12
+      );
+      assert.equal(1 - jStat.centralF.cdf(50, 10, 1000), 0);
+      assertRelativeEqual(jStat.centralF.sf(50, 10, 1000), 3.0003813684080655e-81, 1e-12);
+
+      assert.ok(Number.isNaN(jStat.centralF.sf(1, 0, 5)));
+      assert.ok(Number.isNaN(jStat.centralF.sf(1, 4, -2)));
+      assert.ok(Number.isNaN(jStat.centralF.sf(NaN, 4, 5)));
+      assert.ok(Number.isNaN(jStat.centralF.sf(-1, 0, 5)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('handles extreme tails, poles, boundaries, +Infinity, and invalid parameters', () => {
+      assert.equal(jStat.centralF.logpdf(-1, 5, 10), -Infinity);
+      assert.equal(jStat.centralF.logpdf(0, 1, 5), Infinity);
+      assert.equal(Object.is(jStat.centralF.logpdf(0, 2, 10), 0), true);
+      assert.equal(jStat.centralF.logpdf(0, 4, 10), -Infinity);
+      assert.equal(jStat.centralF.logpdf(Infinity, 4, 2), -Infinity);
+
+      for (const [df1, df2] of [[1, 3], [2, 10], [5, 12]]) {
+        for (const x of [0.2, 0.5, 1, 2, 5]) {
+          assertRelativeEqual(
+            Math.exp(jStat.centralF.logpdf(x, df1, df2)),
+            jStat.centralF.pdf(x, df1, df2),
+            1e-12
+          );
+        }
+      }
+
+      assertApproxEqual(jStat.centralF.logpdf(1e308, 4, 2), -1418.3924172843322, 1e-9);
+      assert.equal(jStat.centralF.pdf(1e100, 10, 20), 0);
+      assertApproxEqual(jStat.centralF.logpdf(1e100, 10, 20), -2516.700790615542, 1e-9);
+
+      assert.ok(Number.isNaN(jStat.centralF.logpdf(1, 0, 5)));
+      assert.ok(Number.isNaN(jStat.centralF.logpdf(1, 4, -2)));
+      assert.ok(Number.isNaN(jStat.centralF.logpdf(NaN, 4, 5)));
+      assert.ok(Number.isNaN(jStat.centralF.logpdf(Infinity, 0, 5)));
     });
   });
 
@@ -181,9 +247,17 @@ describe('jStat.centralF', () => {
         assertApproxEqual(d1.pdf(x), jStat.centralF.pdf(x, df1, df2), 0);
         assertApproxEqual(d2.pdf(x), jStat.centralF.pdf(x, df1, df2), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.centralF.logpdf(x, df1, df2), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.centralF.logpdf(x, df1, df2), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.centralF.cdf(x, df1, df2), 0);
         assertApproxEqual(d2.cdf(x), jStat.centralF.cdf(x, df1, df2), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.centralF.sf(x, df1, df2), 0);
+        assertApproxEqual(d2.sf(x), jStat.centralF.sf(x, df1, df2), 0);
       }
 
       for (const p of pVec) {
@@ -202,7 +276,7 @@ describe('jStat.centralF', () => {
       assert.equal(new jStat.centralF(5, 4).variance(), undefined);
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.centralF(df1, df2);
       const d2 = new jStat.centralF(df1, df2);
 
@@ -217,6 +291,21 @@ describe('jStat.centralF', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.centralF.logpdf(x, df1, df2)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.centralF.logpdf(x, df1, df2))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -225,6 +314,17 @@ describe('jStat.centralF', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.centralF.cdf(x, df1, df2))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.centralF.sf(x, df1, df2)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.centralF.sf(x, df1, df2))),
         1e-12
       );
 
@@ -268,6 +368,32 @@ describe('jStat.centralF', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.centralF.logpdf(x, df1, df2)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.centralF.logpdf(x, df1, df2))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.centralF.sf(x, df1, df2)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.centralF.sf(x, df1, df2))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -281,8 +407,12 @@ describe('jStat.centralF', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.centralF.sf(0, df1, df2));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assert.equal(boundVec.logpdf(0), jStat.centralF.logpdf(0, df1, df2));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

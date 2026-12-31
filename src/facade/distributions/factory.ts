@@ -23,7 +23,7 @@ export interface DistributionBinding<K extends DistributionName> {
   readonly boundFactory: JStatDistributionPrototype<JStatInstance>[K];
 }
 
-type PointMethodName = 'pdf' | 'cdf' | 'inv';
+type PointMethodName = 'pdf' | 'logpdf' | 'cdf' | 'sf' | 'inv';
 type MomentMethodName = 'mean' | 'median' | 'mode' | 'variance';
 
 interface DistributionParams {
@@ -41,7 +41,9 @@ interface DistributionInstanceState {
 
 interface DistributionStaticBag {
   pdf?: (x: number, a?: number, b?: number, c?: number) => number | false;
+  logpdf?: (x: number, a?: number, b?: number, c?: number) => number;
   cdf?: (x: number, a?: number, b?: number, c?: number) => number;
+  sf?: (x: number, a?: number, b?: number, c?: number) => number;
   inv?: (p: number, a?: number, b?: number, c?: number) => number;
   sample?: (a?: number, b?: number, c?: number) => number;
   mean?: (a?: number, b?: number, c?: number) => number | undefined;
@@ -52,7 +54,9 @@ interface DistributionStaticBag {
 
 interface DistributionPrototypeState {
   pdf(this: DistributionInstanceState, x?: unknown): unknown;
+  logpdf(this: DistributionInstanceState, x?: unknown): unknown;
   cdf(this: DistributionInstanceState, x?: unknown): unknown;
+  sf(this: DistributionInstanceState, x?: unknown): unknown;
   inv(this: DistributionInstanceState, x?: unknown): unknown;
   sample(this: DistributionInstanceState, arr?: NumericData): number | NumericData;
   mean(this: DistributionInstanceState): unknown;
@@ -87,9 +91,13 @@ function invokePointMethod(
   self: DistributionInstanceState,
   x: unknown
 ): unknown {
+  const isM08Point = method === 'logpdf' || method === 'sf';
+  if (isM08Point && typeof statics[method] !== 'function') {
+    throw new TypeError(`Distribution static method '${method}' is not a function`);
+  }
   const params: DistributionParams = { a: self._a, b: self._b, c: self._c };
   let target = x;
-  if (!target && target !== 0) {
+  if (!target && (isM08Point ? typeof target !== 'number' : target !== 0)) {
     target = self.data;
   }
   if (typeof target !== 'number') {
@@ -170,7 +178,7 @@ export function bindSampler3(
 }
 
 /**
- * Builds an isolated callable & constructable distribution constructor, its exact 8 prototype
+ * Builds an isolated callable & constructable distribution constructor, its exact 10 prototype
  * methods, and its `jStat.fn` data-binding factory with compile-time static surface checking.
  */
 export function createDistribution<K extends DistributionName>(
@@ -201,8 +209,14 @@ export function createDistribution<K extends DistributionName>(
   proto.pdf = function pdf(this: DistributionInstanceState, x?: unknown): unknown {
     return invokePointMethod(jStat, ctorStatics, 'pdf', this, x);
   };
+  proto.logpdf = function logpdf(this: DistributionInstanceState, x?: unknown): unknown {
+    return invokePointMethod(jStat, ctorStatics, 'logpdf', this, x);
+  };
   proto.cdf = function cdf(this: DistributionInstanceState, x?: unknown): unknown {
     return invokePointMethod(jStat, ctorStatics, 'cdf', this, x);
+  };
+  proto.sf = function sf(this: DistributionInstanceState, x?: unknown): unknown {
+    return invokePointMethod(jStat, ctorStatics, 'sf', this, x);
   };
   proto.inv = function inv(this: DistributionInstanceState, x?: unknown): unknown {
     return invokePointMethod(jStat, ctorStatics, 'inv', this, x);

@@ -7,7 +7,7 @@ import * as bkpShard from '../../src/core/distributions/continuous-bounded/beta-
 import * as tukeyShard from '../../src/core/distributions/continuous-bounded/tukey.ts';
 import { tukeyCdf, tukeyInv } from '../../src/core/distributions/continuous-bounded/tukey.ts';
 import * as utaShard from '../../src/core/distributions/continuous-bounded/uniform-triangular-arcsine.ts';
-import { erf } from '../../src/core/special/erf.ts';
+import { erf, erfc } from '../../src/core/special/erf.ts';
 
 const require = createRequire(import.meta.url);
 const jStat = require('../fixtures/jstat-1.9.6.js');
@@ -38,7 +38,7 @@ function withPoisonedMathRandom(fn) {
 }
 
 describe('src/core/distributions/continuous-bounded.ts export inventory and shard identity', () => {
-  test('exports strictly the 7 bounded-family namespaces matching 1.x static method inventory', () => {
+  test('exports strictly the 7 bounded-family namespaces matching bounded static method inventory', () => {
     const exportedKeys = Object.keys(continuousBoundedModule).sort();
     assert.deepEqual(exportedKeys, [
       'arcsine',
@@ -52,8 +52,21 @@ describe('src/core/distributions/continuous-bounded.ts export inventory and shar
 
     for (const hiddenName of [
       'betaCdf',
+      'betaSf',
+      'betaLogpdf',
+      'kumaraswamySf',
+      'kumaraswamyLogpdf',
+      'paretoSf',
+      'paretoLogpdf',
+      'uniformSf',
+      'uniformLogpdf',
+      'triangularSf',
+      'triangularLogpdf',
+      'arcsineSf',
+      'arcsineLogpdf',
       'tukeyCdf',
       'tukeyInv',
+      'tukeySf',
       'tukeyWprob',
       'tukeyQinv',
       'tukeySubintervalIntegral',
@@ -85,10 +98,12 @@ describe('src/core/distributions/continuous-bounded.ts export inventory and shar
       totalMethods += methodKeys.length;
     }
 
-    assert.equal(totalMethods, 48);
-    assert.deepEqual(Object.keys(tukey).sort(), ['cdf', 'inv']);
+    assert.equal(totalMethods, 61);
+    assert.deepEqual(Object.keys(tukey).sort(), ['cdf', 'inv', 'sf']);
     assert.equal(tukey.cdf.length, 3);
+    assert.equal(tukey.sf.length, 3);
     assert.equal(tukey.inv.length, 3);
+    assert.equal(Object.hasOwn(tukey, 'logpdf'), false);
   });
 
   test('re-exports all 3 shards with exact referential identity and exposes tukey leaf exports', () => {
@@ -462,6 +477,88 @@ describe('tukey differential parity against 1.x dist/jstat.js and downstream qte
           jStat.qtest(qscore, n, k),
           1e-8,
           `qtest seam (${qscore}, ${n}, ${k})`
+        );
+      }
+    });
+  });
+});
+
+describe('tukey pure core distribution — sf', () => {
+  test('complements cdf across R reference grids, boundaries, invalid params, ulen tiers, asymptotic df, and qtest seam', () => {
+    const qGrid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const refs = [
+      [
+        2,
+        2,
+        [
+          0.0, 0.4472266, 0.7071328, 0.8320894, 0.8944794, 0.9285421, 0.948762, 0.961616, 0.9702482,
+          0.9763065,
+        ],
+      ],
+      [
+        2,
+        100,
+        [
+          0.0, 0.5188553, 0.8395949, 0.9636331, 0.9943478, 0.9993817, 0.9999506, 0.999997,
+          0.9999999, 1.0,
+        ],
+      ],
+      [
+        100,
+        100,
+        [
+          0.0, 0.0, 0.0, 5.654157e-5, 5.078565e-2, 5.034959e-1, 9.022779e-1, 9.906062e-1,
+          9.994254e-1, 9.999738e-1,
+        ],
+      ],
+    ];
+
+    withPoisonedMathRandom(() => {
+      for (const [nmeans, df, expectedCdf] of refs) {
+        let prev = 2;
+        for (let i = 0; i < qGrid.length; i += 1) {
+          const val = tukey.sf(qGrid[i], nmeans, df);
+          assertApproxEqual(
+            val,
+            1 - expectedCdf[i],
+            CDF_TOL,
+            `tukey.sf(${qGrid[i]}, ${nmeans}, ${df})`
+          );
+          assert.equal(tukey.cdf(qGrid[i], nmeans, df) + val, 1);
+          assert.equal(val >= 0 && val <= 1, true);
+          assert.equal(val <= prev, true, `expected non-increasing sf at q=${qGrid[i]}`);
+          prev = val;
+        }
+      }
+
+      // Boundaries and invalid parameters preserving tukeyCdf domain validation.
+      assert.equal(tukey.sf(-1, 2, 10), 1);
+      assert.equal(tukey.sf(0, 5, 20), 1);
+      assert.equal(tukey.sf(Infinity, 2, 10), 0);
+      assert.equal(tukey.sf(Infinity, 5, 30000), 0);
+      assert.equal(Number.isNaN(tukey.sf(2, 1, 10)), true);
+      assert.equal(Number.isNaN(tukey.sf(2, 2, 1)), true);
+      assert.equal(Number.isNaN(tukey.sf(Infinity, 1, 10)), true);
+
+      // ulen quadrature tiers and asymptotic df > 25000 / Infinity (nmeans = 2 => erfc(q / 2)).
+      for (const df of [50, 500, 2000, 10000]) {
+        assert.equal(tukey.cdf(3, 2, df) + tukey.sf(3, 2, df), 1);
+      }
+      assertApproxEqual(tukey.sf(3, 2, 30000), erfc(3 / 2), CDF_TOL);
+      assertApproxEqual(tukey.sf(3, 2, Infinity), erfc(3 / 2), CDF_TOL);
+      assert.equal(tukey.sf(3, 2, 30000), tukey.sf(3, 2, Infinity));
+
+      // qtest seam parity: tukey.sf(qscore, k, n - k) === jStat.qtest(qscore, n, k).
+      for (const [qscore, n, k] of [
+        [3.5, 15, 3],
+        [4.2, 20, 4],
+        [5.1, 50, 5],
+      ]) {
+        assertApproxEqual(
+          tukey.sf(qscore, k, n - k),
+          jStat.qtest(qscore, n, k),
+          1e-8,
+          `tukey.sf qtest seam (${qscore}, ${n}, ${k})`
         );
       }
     });

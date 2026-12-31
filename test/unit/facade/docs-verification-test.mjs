@@ -15,6 +15,27 @@ const PKG_VERSION = JSON.parse(
   fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')
 ).version;
 
+const ALL_DISTRIBUTIONS = (
+  'arcsine beta binomial cauchy centralF chisquare exponential gamma hypgeom invgamma ' +
+  'kumaraswamy laplace lognormal negbin noncentralt normal pareto poisson studentt ' +
+  'triangular tukey uniform weibull'
+).split(' ');
+
+const M08_DISTRIBUTION_ANCHORS = [
+  'survival_Functions_and_Log_Densities',
+  'jStat.binomial.inv',
+  'jStat.noncentralt.inv',
+  'jStat.chisquare.sf',
+  'jStat.normal.logpdf',
+  'jStat.laplace.sf',
+  'jStat.tukey.sf',
+];
+
+function assertAnchorPair(html, fileName, anchor) {
+  assert.equal(html.includes(`id="${anchor}"`), true, `${fileName} must render id="${anchor}"`);
+  assert.equal(html.includes(`href="#${anchor}"`), true, `${fileName} must render #${anchor} TOC`);
+}
+
 const STALE_DOC_RULES = [
   { label: 'legacy j$ global', pattern: /\bj\$/ },
   { label: 'legacy Vows test runner', pattern: /\bvows\b/i },
@@ -153,6 +174,24 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
       assert.match(readme, pattern, `README.md migration guide missing: ${label}`);
     }
   });
+
+  test('documents M08 additive APIs, updated export counts, and ADR-009 supersession', () => {
+    assert.match(readme, /\b182 static keys\b/);
+    assert.match(readme, /\b183 pure-core\b/);
+    assert.match(readme, /\buppRegGamma\b/);
+    assert.match(readme, /\bbinomial\.inv\b/);
+    assert.match(readme, /1e-12[\s\S]*lower integer count/i);
+    assert.doesNotMatch(readme, /Exact discrete binomial quantile matching R/i);
+    assert.match(readme, /\bnoncentralt\.inv\b/);
+    assert.match(readme, /\bsf\b/);
+    assert.match(readme, /\blogpdf\b/);
+    assert.match(readme, /1 - tukey\.cdf/);
+    assert.match(readme, /tukey[\s\S]*omits[\s\S]*logpdf/i);
+    assert.match(readme, /supersed(?:es|ing)\s+`ADR-009`/i);
+
+    assert.doesNotMatch(readme, /\b181 static keys\b/);
+    assert.doesNotMatch(readme, /\b182 pure-core\b/);
+  });
 });
 
 describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
@@ -204,6 +243,55 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
     assert.doesNotMatch(testDoc, /regression is not included/i);
   });
 
+  test('documents M08 special-function and distribution APIs with heading hygiene', () => {
+    const special = readDoc('doc/md/special-functions.md');
+    const lowIdx = special.indexOf('### lowRegGamma(a, x)');
+    const uppIdx = special.indexOf('### uppRegGamma( a, x )');
+    const invIdx = special.indexOf('### gammapinv( p, a )');
+    assert.ok(lowIdx >= 0 && uppIdx > lowIdx && invIdx > uppIdx);
+    assert.match(special, /Q\(a, x\) = 1 - P\(a, x\)/);
+    assert.match(special, /cancellation-free/i);
+    assert.match(special, /jStat\.uppRegGamma\(\s*2,\s*161\.1336015828745\s*\/\s*2\s*\)/);
+    assert.match(special, /import \{\s*uppRegGamma\s*\} from 'jstat'/);
+
+    const distributions = readDoc('doc/md/distributions.md');
+    for (const name of ALL_DISTRIBUTIONS) {
+      assert.match(
+        distributions,
+        new RegExp(`^#### jStat\\.${name}\\.sf\\(`, 'm'),
+        `distributions.md must document jStat.${name}.sf`
+      );
+      if (name !== 'tukey') {
+        assert.match(
+          distributions,
+          new RegExp(`^#### jStat\\.${name}\\.logpdf\\(`, 'm'),
+          `distributions.md must document jStat.${name}.logpdf`
+        );
+      }
+    }
+    assert.doesNotMatch(distributions, /^#### jStat\.tukey\.logpdf/m);
+    assert.match(distributions, /^#### jStat\.binomial\.inv\( p, n, prob \)$/m);
+    assert.match(distributions, /min \{ k in 0\.\.n : P\(X <= k\) >= p \}/);
+    assert.match(distributions, /1e-12[\s\S]*lower integer count/i);
+    assert.doesNotMatch(distributions, /Returns the exact discrete quantile/i);
+    assert.match(distributions, /\bqbinom\b/);
+    assert.match(
+      distributions,
+      /uppRegGamma\(dof \/ 2, x \/ 2\)` for `x >= 0` \(and `1` for `x < 0` with valid `dof > 0`\)/
+    );
+    assert.match(
+      distributions,
+      /uppRegGamma\(shape, x \/ scale\)` for `x >= 0` \(and `1` for `x < 0` with valid `shape > 0` and `scale > 0`\)/
+    );
+    assert.match(distributions, /^#### jStat\.noncentralt\.inv\( p, dof, ncp \)$/m);
+    assert.match(distributions, /\bqt\(/);
+    assert.match(distributions, /\bnct\.ppf\b/);
+    assert.match(distributions, /jStat\.chisquare\(\s*4\s*\)\.sf\(/);
+    assert.match(distributions, /normal\(\s*0,\s*1\s*\)\.logpdf\(\)/);
+    assert.match(distributions, /1 - (?:jStat\.)?tukey\.cdf/);
+    assert.match(distributions, /tukey[\s\S]*omits[\s\S]*logpdf/i);
+  });
+
   test('README.md and doc/md/*.md contain zero stale references or fences in doc/md', () => {
     const mdFiles = fs
       .readdirSync(DOC_MD_DIR)
@@ -230,6 +318,11 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
         /^\s*```/m.test(content),
         false,
         `${relPath} must use 4-space indented code blocks instead of triple-backtick fences`
+      );
+      assert.equal(
+        /^#{1,6}\s+.*`/m.test(content),
+        false,
+        `${relPath} headings must not contain inline backticks`
       );
     }
   });
@@ -284,6 +377,25 @@ describe('build/doctool.js isolated HTML rendering verification', () => {
             [],
             `${fileName} has broken TOC anchors: ${brokenAnchors.join(', ')}`
           );
+        }
+
+        if (baseName === 'special-functions' || baseName === 'all') {
+          assertAnchorPair(html, fileName, 'uppRegGamma');
+          const codeBlocks = Array.from(
+            html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+            (m) => m[1]
+          );
+          assert.equal(
+            codeBlocks.some((block) => block.includes('uppRegGamma')),
+            true,
+            `${fileName} must render uppRegGamma inside a <pre><code> block`
+          );
+        }
+
+        if (baseName === 'distributions' || baseName === 'all') {
+          for (const anchor of M08_DISTRIBUTION_ANCHORS) {
+            assertAnchorPair(html, fileName, anchor);
+          }
         }
 
         if (baseName === 'overview' || baseName === 'all') {

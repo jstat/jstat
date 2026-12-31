@@ -16,7 +16,7 @@ const {
   EXPECTED_UTILS_KEYS,
 } = require('../compat/api-surface-data.js');
 const { assertExactSurface, compareLex } = require('../compat/surface-assert.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 
 const ESM_BUNDLE_PATH = path.resolve(__dirname, '..', '..', 'dist', 'jstat.esm.mjs');
 const SRC_INDEX_PATH = path.resolve(__dirname, '..', '..', 'src', 'index.ts');
@@ -80,7 +80,7 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assert.strictEqual(globalThis.jStat, undefined, 'globalThis.jStat must remain undefined');
   });
 
-  test('default jStat facade is callable with/without new and exposes exact 181/104 v2 surface', () => {
+  test('default jStat facade is callable with/without new and exposes exact 182/104 v2 surface', () => {
     const jStat = esm.default;
 
     assert.strictEqual(typeof jStat, 'function');
@@ -158,15 +158,15 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 145);
-    assert.strictEqual(totalProtoDistMethods, 184);
+    assert.strictEqual(totalStaticDistMethods, 192);
+    assert.strictEqual(totalProtoDistMethods, 230);
   });
 
-  test('exports exact 184 namespace symbols (default, jStat, and all 182 pure-core exports)', () => {
+  test('exports exact 185 namespace symbols (default, jStat, and all 183 pure-core exports)', () => {
     const actualKeys = Object.keys(esm).sort(compareLex);
     const expectedKeys = Object.keys(srcEntry).sort(compareLex);
 
-    assert.strictEqual(actualKeys.length, 184);
+    assert.strictEqual(actualKeys.length, 185);
     assert.deepStrictEqual(actualKeys, expectedKeys);
     assert.strictEqual(esm.JSTAT_V2_VERSION, '2.0.0');
     assert.strictEqual('JSTAT_V2_VERSION' in esm.default, false);
@@ -184,9 +184,82 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assert.strictEqual(esm.mean([1, 2, 3, 4]), 2.5);
     assertApproxEqual(esm.stdev([1, 2, 3, 4], true), Math.sqrt(5 / 3), 1e-12);
     assert.strictEqual(esm.gammafn(5), 24);
+    assert.strictEqual(esm.uppRegGamma, esm.default.uppRegGamma);
+    assertRelativeEqual(
+      esm.uppRegGamma(2, 161.1336015828745 / 2),
+      8.352114133839945e-34,
+      1e-13
+    );
     assertApproxEqual(esm.normal.cdf(0, 0, 1), 0.5, 1e-12);
     assert.strictEqual(esm.arcsine.mode(0, 1), undefined);
     assert.strictEqual(Number.isFinite(esm.kumaraswamy.variance(2, 3)), true);
+    assertRelativeEqual(
+      esm.beta.sf(0.99, 2, 10),
+      Math.pow(1 - 0.99, 10) * (1 + 10 * 0.99),
+      1e-12
+    );
+    assertApproxEqual(esm.beta.logpdf(0.5, 1000, 5000), -1451.6858435839486, 1e-9);
+    assertRelativeEqual(
+      esm.kumaraswamy.sf(1 - Number.EPSILON / 2, 0.25, 0.5),
+      5.268356063861746e-9,
+      1e-12
+    );
+    assert.strictEqual(esm.triangular.sf(5e-201, 0, 1e-200, 5e-201), 0.5);
+    assertApproxEqual(esm.tukey.sf(3, 2, 100), 1 - 0.9636331, 1e-7);
+    assert.strictEqual(esm.tukey.logpdf, undefined);
+    assertRelativeEqual(esm.chisquare.sf(161.1336015828745, 4), 8.352114133839941e-34, 1e-13);
+    assertRelativeEqual(esm.gamma.sf(0.5, 1e-15, 1), 5.59773594776161e-16, 1e-12);
+    assertRelativeEqual(esm.chisquare.sf(1, 2e-15), 5.59773594776161e-16, 1e-12);
+    assertApproxEqual(esm.gamma.logpdf(1000, 5, 1), -975.5470327144194, 1e-9);
+    assertRelativeEqual(esm.centralF.sf(1e308, 4, 2), 1e-308, 1e-12);
+    assertApproxEqual(esm.centralF.sf(1e308, 2, 1e-16), 0.9999999999999627, 1e-15);
+    assert.strictEqual(esm.centralF.logpdf(0, 1, 5), Infinity);
+    assert.strictEqual(esm.gamma.logpdf(Infinity, 2, 1), -Infinity);
+    assertRelativeEqual(esm.weibull.sf(10, 1, 2), Math.exp(-100), 1e-12);
+    assertRelativeEqual(esm.binomial.sf(99, 100, 0.5), Math.pow(0.5, 100), 1e-12);
+    assertApproxEqual(esm.binomial.logpdf(5000, 10000, 0.5), -4.830986538647267, 1e-10);
+    assert.strictEqual(esm.binomial.inv(0.016462853, 200, 0.3), 46);
+    assert.strictEqual(esm.default.binomial(200, 0.3).inv(0.016462853), 46);
+    assertRelativeEqual(esm.hypgeom.sf(9, 100, 10, 10), 1 / 17310309456440, 1e-12);
+    assertRelativeEqual(esm.hypgeom.sf(1, 1e12, 1e6, 1e6), 0.26424111765688874, 1e-12);
+    assert.strictEqual(esm.hypgeom.logpdf(0, 0, 0, 0), 0);
+    assertRelativeEqual(esm.negbin.sf(1, 1e-10, 0.25), 6.362943611277721e-11, 1e-12);
+    assertApproxEqual(esm.negbin.logpdf(3, 0.5, 0.4), -3.1537730470407292, 1e-12);
+    assertRelativeEqual(esm.poisson.sf(50, 10), 3.6200015809232306e-20, 1e-12);
+    assertApproxEqual(esm.poisson.logpdf(4000, 4000), -5.0659841865890485, 1e-10);
+    assertRelativeEqual(esm.normal.sf(25, 0, 1), 3.056696706382561e-138, 1e-12);
+    assertApproxEqual(esm.normal.logpdf(100, 0, 1), -5000.918938533205, 1e-10);
+    assertRelativeEqual(esm.lognormal.sf(Math.exp(25), 0, 1), 3.056696706382561e-138, 1e-12);
+    assertApproxEqual(esm.lognormal.logpdf(Math.exp(100), 0, 1), -5100.918938533205, 1e-10);
+    assertRelativeEqual(esm.cauchy.sf(1e12, 0, 1), 1 / (Math.PI * 1e12), 1e-12);
+    assertApproxEqual(
+      esm.cauchy.logpdf(1e200, 0, 1),
+      -Math.log(Math.PI) - 2 * Math.log(1e200),
+      1e-12
+    );
+    assertRelativeEqual(esm.laplace.sf(100, 0, 1), 0.5 * Math.exp(-100), 1e-12);
+    assertApproxEqual(esm.laplace.logpdf(1000, 0, 1), -Math.LN2 - 1000, 1e-12);
+    assertRelativeEqual(esm.studentt.sf(10, 400), 1.8317732047783824e-21, 1e-12);
+    assertRelativeEqual(esm.studentt.cdf(-1e9, 2), 5e-19, 1e-10);
+    assertApproxEqual(esm.studentt.logpdf(100, 10000), -3467.001439923211, 1e-9);
+    assertRelativeEqual(esm.noncentralt.sf(1e6, 2, 1e6), 0.6321205588281898, 1e-12);
+    assertApproxEqual(esm.noncentralt.logpdf(1e6, 2, 1e6), -14.122363377406328, 1e-10);
+    assertRelativeEqual(esm.noncentralt.inv(0.99, 10, 40), 79.2432286178877, 1e-10);
+    assertRelativeEqual(esm.default.noncentralt(10, 2).inv(0.5), 2.05369115111849, 1e-10);
+    assertRelativeEqual(
+      esm.default.chisquare(4).sf(161.1336015828745),
+      8.352114133839941e-34,
+      1e-13
+    );
+    assertApproxEqual(esm.default.normal(0, 1).logpdf(100), -5000.918938533205, 1e-10);
+    const boundSf = esm.default([0, 1]).normal(0, 1).sf().toArray();
+    assertApproxEqual(boundSf[0], 0.5, 1e-12);
+    assertApproxEqual(boundSf[1], esm.normal.sf(1, 0, 1), 1e-12);
+    assert.strictEqual(Number.isNaN(esm.default([0, 1]).normal(0, 1).sf(NaN)), true);
+    assert.strictEqual(Number.isNaN(esm.default.normal(0, 1).logpdf(NaN)), true);
+    assert.throws(() => esm.default.tukey(3, 10).logpdf(2), TypeError);
+    assert.throws(() => esm.default.tukey(3, 10).logpdf([]), TypeError);
+    assert.throws(() => esm.default([]).tukey(3, 10).logpdf(), TypeError);
 
     const fit = esm.ols(
       [1, 3, 5],

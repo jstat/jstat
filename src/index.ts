@@ -95,6 +95,7 @@ export {
   permutation,
   randg,
   randn,
+  uppRegGamma,
 } from './core/special.ts';
 
 export {

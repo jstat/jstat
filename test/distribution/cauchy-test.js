@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -72,6 +73,71 @@ describe('jStat.cauchy', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('evaluates cancellation-free upper tails across all z branches and validates domain', () => {
+      assertApproxEqual(jStat.cauchy.sf(0, 0, 1), 0.5, 1e-12);
+      for (const [local, scale] of [[0, 1], [-2, 3]]) {
+        for (const x of [-20, -2, 0, 2, 20]) {
+          assertApproxEqual(
+            jStat.cauchy.cdf(x, local, scale) + jStat.cauchy.sf(x, local, scale),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      // Deep tail where 1 - cdf loses precision and representable subnormal tails when z overflows
+      assertRelativeEqual(jStat.cauchy.sf(1e12, 0, 1), 1 / (Math.PI * 1e12), 1e-12);
+      assertRelativeEqual(jStat.cauchy.sf(1e16, 0, 1), 1 / (Math.PI * 1e16), 1e-12);
+      const subnormalTail = jStat.cauchy.sf(1e300, 0, 1e-10);
+      assert.ok(subnormalTail > 0, `expected positive subnormal tail, got ${subnormalTail}`);
+      assertRelativeEqual(subnormalTail, 1e-310 / Math.PI, 1e-10);
+      assertRelativeEqual(jStat.cauchy.sf(1e308, -1e308, 1e-2), 5e-311 / Math.PI, 1e-10);
+      assertApproxEqual(jStat.cauchy.sf(-10, 0, 1), 1 - Math.atan(0.1) / Math.PI, 1e-12);
+
+      assert.equal(jStat.cauchy.sf(-Infinity, 0, 1), 1);
+      assert.equal(jStat.cauchy.sf(Infinity, 0, 1), 0);
+      assert.ok(Number.isNaN(jStat.cauchy.sf(0, 0, 0)));
+      assert.ok(Number.isNaN(jStat.cauchy.sf(0, 0, -1)));
+      assert.ok(Number.isNaN(jStat.cauchy.sf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.cauchy.sf(0, NaN, 1)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('evaluates overflow-safe log-density for z > 1e8, interior, endpoints, and invalid params', () => {
+      for (const [local, scale] of [[0, 1], [-2, 3]]) {
+        for (const x of [-10, 0, 1, 5]) {
+          assertRelativeEqual(
+            Math.exp(jStat.cauchy.logpdf(x, local, scale)),
+            jStat.cauchy.pdf(x, local, scale),
+            1e-12
+          );
+        }
+      }
+
+      // Overflow-safe z > 1e8 branch
+      assertApproxEqual(
+        jStat.cauchy.logpdf(1e200, 0, 1),
+        -Math.log(Math.PI) - 2 * Math.log(1e200),
+        1e-12
+      );
+      assertApproxEqual(
+        jStat.cauchy.logpdf(1e10, 0, 1),
+        -Math.log(Math.PI) - 2 * Math.log(1e10) - Math.log1p(1e-20),
+        1e-12
+      );
+      assert.ok(Number.isFinite(jStat.cauchy.logpdf(1e300, 0, 1e-100)));
+
+      assert.equal(jStat.cauchy.logpdf(-Infinity, 0, 1), -Infinity);
+      assert.equal(jStat.cauchy.logpdf(Infinity, 0, 1), -Infinity);
+      assert.ok(Number.isNaN(jStat.cauchy.logpdf(0, 0, 0)));
+      assert.ok(Number.isNaN(jStat.cauchy.logpdf(0, 0, -1)));
+      assert.ok(Number.isNaN(jStat.cauchy.logpdf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.cauchy.logpdf(0, NaN, 1)));
     });
   });
 
@@ -163,9 +229,17 @@ describe('jStat.cauchy', () => {
         assertApproxEqual(d1.pdf(x), jStat.cauchy.pdf(x, local, scale), 0);
         assertApproxEqual(d2.pdf(x), jStat.cauchy.pdf(x, local, scale), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.cauchy.logpdf(x, local, scale), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.cauchy.logpdf(x, local, scale), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.cauchy.cdf(x, local, scale), 0);
         assertApproxEqual(d2.cdf(x), jStat.cauchy.cdf(x, local, scale), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.cauchy.sf(x, local, scale), 0);
+        assertApproxEqual(d2.sf(x), jStat.cauchy.sf(x, local, scale), 0);
       }
 
       for (const p of pVec) {
@@ -180,7 +254,7 @@ describe('jStat.cauchy', () => {
       }
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.cauchy(local, scale);
       const d2 = new jStat.cauchy(local, scale);
 
@@ -195,6 +269,21 @@ describe('jStat.cauchy', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.cauchy.logpdf(x, local, scale)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.cauchy.logpdf(x, local, scale))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -203,6 +292,17 @@ describe('jStat.cauchy', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.cauchy.cdf(x, local, scale))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.cauchy.sf(x, local, scale)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.cauchy.sf(x, local, scale))),
         1e-12
       );
 
@@ -246,6 +346,32 @@ describe('jStat.cauchy', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.cauchy.logpdf(x, local, scale)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.cauchy.logpdf(x, local, scale))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.cauchy.sf(x, local, scale)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.cauchy.sf(x, local, scale))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -259,8 +385,12 @@ describe('jStat.cauchy', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assertApproxEqual(boundVec.cdf(0), jStat.cauchy.cdf(0, local, scale), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assertApproxEqual(boundVec.sf(0), jStat.cauchy.sf(0, local, scale), 0);
       assert.equal(typeof boundVec.pdf(0), 'number');
       assertApproxEqual(boundVec.pdf(0), jStat.cauchy.pdf(0, local, scale), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assertApproxEqual(boundVec.logpdf(0), jStat.cauchy.logpdf(0, local, scale), 0);
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

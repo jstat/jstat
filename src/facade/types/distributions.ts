@@ -1,8 +1,8 @@
 import type { NumericData, ReadonlyNumericData } from '../../core/types.ts';
 
 /**
- * Parameterized distribution instance contract matching all 8 prototype methods
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`) plus stored parameters.
+ * Parameterized distribution instance contract matching all 10 prototype methods
+ * (`pdf`, `logpdf`, `cdf`, `sf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`) plus stored parameters.
  */
 export interface DistributionInstance<
   TInstance,
@@ -17,8 +17,12 @@ export interface DistributionInstance<
   data?: TInstance;
   pdf(x: number): TPdfReturn;
   pdf(x?: ReadonlyNumericData | TInstance): TInstance;
+  logpdf(x: number): number;
+  logpdf(x?: ReadonlyNumericData | TInstance): TInstance;
   cdf(x: number): number;
   cdf(x?: ReadonlyNumericData | TInstance): TInstance;
+  sf(x: number): number;
+  sf(x?: ReadonlyNumericData | TInstance): TInstance;
   inv(p: number): number;
   inv(p?: ReadonlyNumericData | TInstance): TInstance;
   mean(): TMeanReturn;
@@ -165,13 +169,15 @@ export type WeibullDistributionInstance<TInstance> = DistributionInstance<
   number
 >;
 
-/** `jStat.arcsine` constructor and 8 static methods (`mode` returns `undefined` per `ADR-011`). */
+/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined` per `ADR-011`). */
 export interface ArcsineDistributionConstructor<TInstance> {
   (a: number, b: number): ArcsineDistributionInstance<TInstance>;
   new (a: number, b: number): ArcsineDistributionInstance<TInstance>;
   readonly prototype: ArcsineDistributionInstance<TInstance>;
   pdf(x: number, a: number, b: number): number;
   cdf(x: number, a: number, b: number): number;
+  sf(x: number, a: number, b: number): number;
+  logpdf(x: number, a: number, b: number): number;
   inv(p: number, a: number, b: number): number;
   mean(a: number, b: number): number;
   median(a: number, b: number): number;
@@ -180,13 +186,15 @@ export interface ArcsineDistributionConstructor<TInstance> {
   variance(a: number, b: number): number;
 }
 
-/** `jStat.beta` constructor and 8 static methods. */
+/** `jStat.beta` constructor and 10 static methods. */
 export interface BetaDistributionConstructor<TInstance> {
   (alpha: number, beta: number): BetaDistributionInstance<TInstance>;
   new (alpha: number, beta: number): BetaDistributionInstance<TInstance>;
   readonly prototype: BetaDistributionInstance<TInstance>;
   pdf(x: number, alpha: number, beta: number): number;
   cdf(x: number, alpha: number, beta: number): number;
+  sf(x: number, alpha: number, beta: number): number;
+  logpdf(x: number, alpha: number, beta: number): number;
   inv(p: number, alpha: number, beta: number): number;
   mean(alpha: number, beta: number): number;
   median(alpha: number, beta: number): number;
@@ -195,35 +203,42 @@ export interface BetaDistributionConstructor<TInstance> {
   variance(alpha: number, beta: number): number;
 }
 
-/** `jStat.binomial` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.binomial` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 export interface BinomialDistributionConstructor<TInstance> {
   (n: number, p: number): BinomialDistributionInstance<TInstance>;
   new (n: number, p: number): BinomialDistributionInstance<TInstance>;
   readonly prototype: BinomialDistributionInstance<TInstance>;
   pdf(k: number, n: number, p: number): number;
   cdf(x: number, n: number, p: number): number;
+  sf(x: number, n: number, p: number): number;
+  logpdf(k: number, n: number, p: number): number;
+  inv(p: number, n: number, prob: number): number;
 }
 
-/** `jStat.cauchy` constructor and 6 static methods. */
+/** `jStat.cauchy` constructor and 8 static methods. */
 export interface CauchyDistributionConstructor<TInstance> {
   (local: number, scale: number): CauchyDistributionInstance<TInstance>;
   new (local: number, scale: number): CauchyDistributionInstance<TInstance>;
   readonly prototype: CauchyDistributionInstance<TInstance>;
   pdf(x: number, local: number, scale: number): number;
   cdf(x: number, local: number, scale: number): number;
+  sf(x: number, local: number, scale: number): number;
+  logpdf(x: number, local: number, scale: number): number;
   inv(p: number, local: number, scale: number): number;
   median(local: number, scale?: number): number;
   mode(local: number, scale?: number): number;
   sample(local: number, scale: number): number;
 }
 
-/** `jStat.centralF` constructor and 7 static methods. */
+/** `jStat.centralF` constructor and 9 static methods. */
 export interface CentralFDistributionConstructor<TInstance> {
   (df1: number, df2: number): CentralFDistributionInstance<TInstance>;
   new (df1: number, df2: number): CentralFDistributionInstance<TInstance>;
   readonly prototype: CentralFDistributionInstance<TInstance>;
   pdf(x: number, df1: number, df2: number): number;
   cdf(x: number, df1: number, df2: number): number;
+  sf(x: number, df1: number, df2: number): number;
+  logpdf(x: number, df1: number, df2: number): number;
   inv(p: number, df1: number, df2: number): number;
   mean(df1: number, df2: number): number | undefined;
   mode(df1: number, df2: number): number | undefined;
@@ -231,13 +246,15 @@ export interface CentralFDistributionConstructor<TInstance> {
   variance(df1: number, df2: number): number | undefined;
 }
 
-/** `jStat.chisquare` constructor and 8 static methods. */
+/** `jStat.chisquare` constructor and 10 static methods. */
 export interface ChisquareDistributionConstructor<TInstance> {
   (dof: number): ChisquareDistributionInstance<TInstance>;
   new (dof: number): ChisquareDistributionInstance<TInstance>;
   readonly prototype: ChisquareDistributionInstance<TInstance>;
   pdf(x: number, dof: number): number;
   cdf(x: number, dof: number): number;
+  sf(x: number, dof: number): number;
+  logpdf(x: number, dof: number): number;
   inv(p: number, dof: number): number;
   mean(dof: number): number;
   median(dof: number): number;
@@ -246,13 +263,15 @@ export interface ChisquareDistributionConstructor<TInstance> {
   variance(dof: number): number;
 }
 
-/** `jStat.exponential` constructor and 8 static methods. */
+/** `jStat.exponential` constructor and 10 static methods. */
 export interface ExponentialDistributionConstructor<TInstance> {
   (rate: number): ExponentialDistributionInstance<TInstance>;
   new (rate: number): ExponentialDistributionInstance<TInstance>;
   readonly prototype: ExponentialDistributionInstance<TInstance>;
   pdf(x: number, rate: number): number;
   cdf(x: number, rate: number): number;
+  sf(x: number, rate: number): number;
+  logpdf(x: number, rate: number): number;
   inv(p: number, rate: number): number;
   mean(rate: number): number;
   median(rate: number): number;
@@ -261,13 +280,15 @@ export interface ExponentialDistributionConstructor<TInstance> {
   variance(rate: number): number;
 }
 
-/** `jStat.gamma` constructor and 7 static methods. */
+/** `jStat.gamma` constructor and 9 static methods. */
 export interface GammaDistributionConstructor<TInstance> {
   (shape: number, scale: number): GammaDistributionInstance<TInstance>;
   new (shape: number, scale: number): GammaDistributionInstance<TInstance>;
   readonly prototype: GammaDistributionInstance<TInstance>;
   pdf(x: number, shape: number, scale: number): number;
   cdf(x: number, shape: number, scale: number): number;
+  sf(x: number, shape: number, scale: number): number;
+  logpdf(x: number, shape: number, scale: number): number;
   inv(p: number, shape: number, scale: number): number;
   mean(shape: number, scale: number): number;
   mode(shape: number, scale: number): number | undefined;
@@ -275,22 +296,26 @@ export interface GammaDistributionConstructor<TInstance> {
   variance(shape: number, scale: number): number;
 }
 
-/** `jStat.hypgeom` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.hypgeom` constructor and 4 static methods (`pdf`, `cdf`, `sf`, `logpdf`). */
 export interface HypgeomDistributionConstructor<TInstance> {
   (N: number, m: number, n: number): HypgeomDistributionInstance<TInstance>;
   new (N: number, m: number, n: number): HypgeomDistributionInstance<TInstance>;
   readonly prototype: HypgeomDistributionInstance<TInstance>;
   pdf(k: number, N: number, m: number, n: number): number | false;
   cdf(x: number, N: number, m: number, n: number): number;
+  sf(x: number, N: number, m: number, n: number): number;
+  logpdf(k: number, N: number, m: number, n: number): number;
 }
 
-/** `jStat.invgamma` constructor and 7 static methods. */
+/** `jStat.invgamma` constructor and 9 static methods. */
 export interface InvgammaDistributionConstructor<TInstance> {
   (shape: number, scale: number): InvgammaDistributionInstance<TInstance>;
   new (shape: number, scale: number): InvgammaDistributionInstance<TInstance>;
   readonly prototype: InvgammaDistributionInstance<TInstance>;
   pdf(x: number, shape: number, scale: number): number;
   cdf(x: number, shape: number, scale: number): number;
+  sf(x: number, shape: number, scale: number): number;
+  logpdf(x: number, shape: number, scale: number): number;
   inv(p: number, shape: number, scale: number): number;
   mean(shape: number, scale: number): number | undefined;
   mode(shape: number, scale: number): number;
@@ -298,13 +323,15 @@ export interface InvgammaDistributionConstructor<TInstance> {
   variance(shape: number, scale: number): number | undefined;
 }
 
-/** `jStat.kumaraswamy` constructor and 7 static methods (omits `sample`; implements `variance` per `ADR-001`). */
+/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance` per `ADR-001`). */
 export interface KumaraswamyDistributionConstructor<TInstance> {
   (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
   new (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
   readonly prototype: KumaraswamyDistributionInstance<TInstance>;
   pdf(x: number, alpha: number, beta: number): number;
   cdf(x: number, alpha: number, beta: number): number;
+  sf(x: number, alpha: number, beta: number): number;
+  logpdf(x: number, alpha: number, beta: number): number;
   inv(p: number, alpha: number, beta: number): number;
   mean(alpha: number, beta: number): number;
   median(alpha: number, beta: number): number;
@@ -312,13 +339,15 @@ export interface KumaraswamyDistributionConstructor<TInstance> {
   variance(alpha: number, beta: number): number;
 }
 
-/** `jStat.laplace` constructor and 7 static methods. */
+/** `jStat.laplace` constructor and 9 static methods. */
 export interface LaplaceDistributionConstructor<TInstance> {
   (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
   new (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
   readonly prototype: LaplaceDistributionInstance<TInstance>;
   pdf(x: number, mu: number, b: number): number;
   cdf(x: number, mu: number, b: number): number;
+  sf(x: number, mu: number, b: number): number;
+  logpdf(x: number, mu: number, b: number): number;
   mean(mu: number, b?: number): number;
   median(mu: number, b?: number): number;
   mode(mu: number, b?: number): number;
@@ -326,13 +355,15 @@ export interface LaplaceDistributionConstructor<TInstance> {
   variance(mu: number, b: number): number;
 }
 
-/** `jStat.lognormal` constructor and 8 static methods. */
+/** `jStat.lognormal` constructor and 10 static methods. */
 export interface LognormalDistributionConstructor<TInstance> {
   (mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
   new (mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
   readonly prototype: LognormalDistributionInstance<TInstance>;
   pdf(x: number, mu: number, sigma: number): number;
   cdf(x: number, mu: number, sigma: number): number;
+  sf(x: number, mu: number, sigma: number): number;
+  logpdf(x: number, mu: number, sigma: number): number;
   inv(p: number, mu: number, sigma: number): number;
   mean(mu: number, sigma: number): number;
   median(mu: number, sigma?: number): number;
@@ -341,31 +372,38 @@ export interface LognormalDistributionConstructor<TInstance> {
   variance(mu: number, sigma: number): number;
 }
 
-/** `jStat.negbin` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.negbin` constructor and 4 static methods (`pdf`, `cdf`, `sf`, `logpdf`). */
 export interface NegbinDistributionConstructor<TInstance> {
   (r: number, p: number): NegbinDistributionInstance<TInstance>;
   new (r: number, p: number): NegbinDistributionInstance<TInstance>;
   readonly prototype: NegbinDistributionInstance<TInstance>;
   pdf(k: number, r: number, p: number): number | false;
   cdf(x: number, r: number, p: number): number;
+  sf(x: number, r: number, p: number): number;
+  logpdf(k: number, r: number, p: number): number;
 }
 
-/** `jStat.noncentralt` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.noncentralt` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 export interface NoncentraltDistributionConstructor<TInstance> {
   (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
   new (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
   readonly prototype: NoncentraltDistributionInstance<TInstance>;
   pdf(x: number, dof: number, ncp: number): number;
   cdf(x: number, dof: number, ncp: number): number;
+  sf(x: number, dof: number, ncp: number): number;
+  logpdf(x: number, dof: number, ncp: number): number;
+  inv(p: number, dof: number, ncp: number): number;
 }
 
-/** `jStat.normal` constructor and 8 static methods. */
+/** `jStat.normal` constructor and 10 static methods. */
 export interface NormalDistributionConstructor<TInstance> {
   (mean: number, std: number): NormalDistributionInstance<TInstance>;
   new (mean: number, std: number): NormalDistributionInstance<TInstance>;
   readonly prototype: NormalDistributionInstance<TInstance>;
   pdf(x: number, mean: number, std: number): number;
   cdf(x: number, mean: number, std: number): number;
+  sf(x: number, mean: number, std: number): number;
+  logpdf(x: number, mean: number, std: number): number;
   inv(p: number, mean: number, std: number): number;
   mean(mean: number, std?: number): number;
   median(mean: number, std?: number): number;
@@ -374,13 +412,15 @@ export interface NormalDistributionConstructor<TInstance> {
   variance(mean: number, std: number): number;
 }
 
-/** `jStat.pareto` constructor and 7 static methods (omits `sample`). */
+/** `jStat.pareto` constructor and 9 static methods (omits `sample`). */
 export interface ParetoDistributionConstructor<TInstance> {
   (scale: number, shape: number): ParetoDistributionInstance<TInstance>;
   new (scale: number, shape: number): ParetoDistributionInstance<TInstance>;
   readonly prototype: ParetoDistributionInstance<TInstance>;
   pdf(x: number, scale: number, shape: number): number;
   cdf(x: number, scale: number, shape: number): number;
+  sf(x: number, scale: number, shape: number): number;
+  logpdf(x: number, scale: number, shape: number): number;
   inv(p: number, scale: number, shape: number): number;
   mean(scale: number, shape: number): number | undefined;
   median(scale: number, shape: number): number;
@@ -388,13 +428,15 @@ export interface ParetoDistributionConstructor<TInstance> {
   variance(scale: number, shape: number): number | undefined;
 }
 
-/** `jStat.poisson` constructor and 7 static methods (`pdf`, `cdf`, `mean`, `variance`, `sample`, `sampleSmall`, `sampleLarge`). */
+/** `jStat.poisson` constructor and 9 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `variance`, `sample`, `sampleSmall`, `sampleLarge`). */
 export interface PoissonDistributionConstructor<TInstance> {
   (l: number): PoissonDistributionInstance<TInstance>;
   new (l: number): PoissonDistributionInstance<TInstance>;
   readonly prototype: PoissonDistributionInstance<TInstance>;
   pdf(k: number, l: number): number;
   cdf(x: number, l: number): number;
+  sf(x: number, l: number): number;
+  logpdf(k: number, l: number): number;
   mean(l: number): number;
   sample(l: number): number;
   sampleLarge(l: number): number;
@@ -402,13 +444,15 @@ export interface PoissonDistributionConstructor<TInstance> {
   variance(l: number): number;
 }
 
-/** `jStat.studentt` constructor and 8 static methods. */
+/** `jStat.studentt` constructor and 10 static methods. */
 export interface StudenttDistributionConstructor<TInstance> {
   (dof: number): StudenttDistributionInstance<TInstance>;
   new (dof: number): StudenttDistributionInstance<TInstance>;
   readonly prototype: StudenttDistributionInstance<TInstance>;
   pdf(x: number, dof: number): number;
   cdf(x: number, dof: number): number;
+  sf(x: number, dof: number): number;
+  logpdf(x: number, dof: number): number;
   inv(p: number, dof: number): number;
   mean(dof: number): number | undefined;
   median(dof?: number): number;
@@ -417,13 +461,15 @@ export interface StudenttDistributionConstructor<TInstance> {
   variance(dof: number): number | undefined;
 }
 
-/** `jStat.triangular` constructor and 8 static methods. */
+/** `jStat.triangular` constructor and 10 static methods. */
 export interface TriangularDistributionConstructor<TInstance> {
   (a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
   new (a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
   readonly prototype: TriangularDistributionInstance<TInstance>;
   pdf(x: number, a: number, b: number, c: number): number;
   cdf(x: number, a: number, b: number, c: number): number;
+  sf(x: number, a: number, b: number, c: number): number;
+  logpdf(x: number, a: number, b: number, c: number): number;
   inv(p: number, a: number, b: number, c: number): number;
   mean(a: number, b: number, c: number): number;
   median(a: number, b: number, c: number): number;
@@ -432,22 +478,25 @@ export interface TriangularDistributionConstructor<TInstance> {
   variance(a: number, b: number, c: number): number;
 }
 
-/** `jStat.tukey` constructor and 2 static methods (`cdf`, `inv`). */
+/** `jStat.tukey` constructor and 3 static methods (`cdf`, `sf`, `inv`). */
 export interface TukeyDistributionConstructor<TInstance> {
   (nmeans: number, df: number): TukeyDistributionInstance<TInstance>;
   new (nmeans: number, df: number): TukeyDistributionInstance<TInstance>;
   readonly prototype: TukeyDistributionInstance<TInstance>;
   cdf(q: number, nmeans: number, df: number): number;
+  sf(q: number, nmeans: number, df: number): number;
   inv(p: number, nmeans: number, df: number): number;
 }
 
-/** `jStat.uniform` constructor and 8 static methods. */
+/** `jStat.uniform` constructor and 10 static methods. */
 export interface UniformDistributionConstructor<TInstance> {
   (a: number, b: number): UniformDistributionInstance<TInstance>;
   new (a: number, b: number): UniformDistributionInstance<TInstance>;
   readonly prototype: UniformDistributionInstance<TInstance>;
   pdf(x: number, a: number, b: number): number;
   cdf(x: number, a: number, b: number): number;
+  sf(x: number, a: number, b: number): number;
+  logpdf(x: number, a: number, b: number): number;
   inv(p: number, a: number, b: number): number;
   mean(a: number, b: number): number;
   median(a: number, b: number): number;
@@ -456,13 +505,15 @@ export interface UniformDistributionConstructor<TInstance> {
   variance(a: number, b: number): number;
 }
 
-/** `jStat.weibull` constructor and 8 static methods (scale-first parameter order). */
+/** `jStat.weibull` constructor and 10 static methods (scale-first parameter order). */
 export interface WeibullDistributionConstructor<TInstance> {
   (scale: number, shape: number): WeibullDistributionInstance<TInstance>;
   new (scale: number, shape: number): WeibullDistributionInstance<TInstance>;
   readonly prototype: WeibullDistributionInstance<TInstance>;
   pdf(x: number, scale: number, shape: number): number;
   cdf(x: number, scale: number, shape: number): number;
+  sf(x: number, scale: number, shape: number): number;
+  logpdf(x: number, scale: number, shape: number): number;
   inv(p: number, scale: number, shape: number): number;
   mean(scale: number, shape: number): number;
   median(scale: number, shape: number): number;

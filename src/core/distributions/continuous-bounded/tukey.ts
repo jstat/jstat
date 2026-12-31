@@ -4,6 +4,7 @@ import { normalCdf } from '../continuous-location/normal-lognormal-cauchy.ts';
 /** Pure-core static namespace interface for the Tukey studentized range distribution. */
 export interface TukeyDistribution {
   readonly cdf: (q: number, nmeans: number, df: number) => number;
+  readonly sf: (q: number, nmeans: number, df: number) => number;
   readonly inv: (p: number, nmeans: number, df: number) => number;
 }
 
@@ -315,8 +316,13 @@ export function tukeyInv(p: number, nmeans: number, df: number): number {
   throw new Error('tukey.inv failed to converge');
 }
 
+function tukeySf(q: number, nmeans: number, df: number): number {
+  return 1 - tukeyCdf(q, nmeans, df);
+}
+
 /** Pure-core Tukey studentized range distribution namespace. */
 export const tukey: TukeyDistribution = {
   cdf: tukeyCdf,
+  sf: tukeySf,
   inv: tukeyInv,
 };

@@ -73,6 +73,31 @@ describe('jStat.tukey', () => {
     assert.equal(jStat.tukey.cdf(16, 5, Infinity), 1);
   });
 
+  test('sf complements cdf across references, boundaries, invalid params, and omits logpdf', () => {
+    assert.equal(jStat.tukey.logpdf, undefined);
+
+    assert.equal(jStat.tukey.sf(-1, 2, 10), 1);
+    assert.equal(jStat.tukey.sf(0, 5, 20), 1);
+    assert.equal(jStat.tukey.sf(Infinity, 2, 10), 0);
+    assert.equal(jStat.tukey.sf(Infinity, 5, 30000), 0);
+    assert.ok(Number.isNaN(jStat.tukey.sf(2, 1, 10)));
+    assert.ok(Number.isNaN(jStat.tukey.sf(2, 2, 1)));
+
+    for (const [q, nmeans, df, expectedCdf] of [
+      [1, 2, 2, 0.4472266],
+      [3, 2, 100, 0.9636331],
+      [5, 100, 100, 0.5034959],
+      [6, 100, 500, 0.9304461],
+    ]) {
+      const sfVal = jStat.tukey.sf(q, nmeans, df);
+      assertApproxEqual(sfVal, 1 - expectedCdf, CDF_TOL);
+      assert.equal(jStat.tukey.cdf(q, nmeans, df) + sfVal, 1);
+    }
+
+    assertApproxEqual(jStat.tukey.sf(3, 2, 30000), jStat.erfc(3 / 2), CDF_TOL);
+    assert.equal(jStat.tukey.sf(3, 2, 30000), jStat.tukey.sf(3, 2, Infinity));
+  });
+
   test('inv matches R qtukey() references, boundaries, invalid inputs, and cdf(inv(p)) round-trip', () => {
     const pVals = [0.9, 0.95, 0.997, 0.9995];
     const k2v2 = [4.128183, 6.079637, 24.226336, 40.514830];
@@ -110,13 +135,15 @@ describe('jStat.tukey', () => {
   });
 
   describe('tukey instance and data-bound forms', () => {
-    test('supports factory, new, scalar, vector, matrix, and data-bound cdf and inv', () => {
+    test('supports factory, new, scalar, vector, matrix, and data-bound cdf, sf, and inv', () => {
       const inst = jStat.tukey(2, 100);
       const instNew = new jStat.tukey(2, 100);
       assert.ok(inst instanceof jStat.tukey);
       assert.ok(instNew instanceof jStat.tukey);
 
       assertApproxEqual(inst.cdf(2), jStat.tukey.cdf(2, 2, 100), CDF_TOL);
+      assertApproxEqual(inst.sf(2), jStat.tukey.sf(2, 2, 100), CDF_TOL);
+      assertApproxEqual(instNew.sf(2), jStat.tukey.sf(2, 2, 100), CDF_TOL);
       assertApproxEqual(instNew.inv(0.95), jStat.tukey.inv(0.95, 2, 100), INV_TOL);
 
       const qVec = [1, 2, 3];
@@ -137,6 +164,22 @@ describe('jStat.tukey', () => {
       assertApproxDeepEqual(
         matCdf.toArray(),
         qMat.map((row) => row.map((q) => jStat.tukey.cdf(q, 2, 100))),
+        CDF_TOL
+      );
+
+      const vecSf = inst.sf(qVec);
+      assert.ok(vecSf instanceof jStat);
+      assertApproxDeepEqual(
+        vecSf.toArray(),
+        qVec.map((q) => jStat.tukey.sf(q, 2, 100)),
+        CDF_TOL
+      );
+
+      const matSf = inst.sf(qMat);
+      assert.ok(matSf instanceof jStat);
+      assertApproxDeepEqual(
+        matSf.toArray(),
+        qMat.map((row) => row.map((q) => jStat.tukey.sf(q, 2, 100))),
         CDF_TOL
       );
 
@@ -181,6 +224,22 @@ describe('jStat.tukey', () => {
         CDF_TOL
       );
 
+      const boundQSf = boundQ.sf();
+      assert.ok(boundQSf instanceof jStat);
+      assertApproxDeepEqual(
+        boundQSf.toArray(),
+        qVec.map((q) => jStat.tukey.sf(q, 2, 100)),
+        CDF_TOL
+      );
+
+      const boundQMatSf = boundQMatInst.sf();
+      assert.ok(boundQMatSf instanceof jStat);
+      assertApproxDeepEqual(
+        boundQMatSf.toArray(),
+        qMat.map((row) => row.map((q) => jStat.tukey.sf(q, 2, 100))),
+        CDF_TOL
+      );
+
       const boundPInv = boundP.inv();
       assert.ok(boundPInv instanceof jStat);
       assertApproxDeepEqual(
@@ -199,6 +258,7 @@ describe('jStat.tukey', () => {
 
       // Explicit 0 evaluates at scalar 0 rather than mapping bound data
       assert.equal(boundQ.cdf(0), jStat.tukey.cdf(0, 2, 100));
+      assert.equal(boundQ.sf(0), jStat.tukey.sf(0, 2, 100));
       assert.equal(boundP.inv(0), jStat.tukey.inv(0, 2, 100));
     });
   });

@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -49,9 +50,11 @@ describe('jStat.studentt', () => {
       assertApproxEqual(jStat.studentt.cdf(2, 2), 0.5 + 1 / Math.sqrt(6), 1e-7);
       assertApproxEqual(jStat.studentt.cdf(0, 5), 0.5, 1e-7);
 
-      // Tail decay
+      // Tail decay and cancellation-free small lower tail
       assert.ok(jStat.studentt.cdf(-1000, 5) < 1e-10);
       assert.ok(jStat.studentt.cdf(1000, 5) > 1 - 1e-10);
+      assertRelativeEqual(jStat.studentt.cdf(-1e9, 2), 5e-19, 1e-10);
+      assertRelativeEqual(jStat.studentt.cdf(-10, 400), 1.8317732047783824e-21, 1e-12);
     });
 
     test('is strictly increasing across the real line and bounded in [0, 1]', () => {
@@ -65,6 +68,55 @@ describe('jStat.studentt', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('evaluates cancellation-free upper tails, complements cdf, and validates domain', () => {
+      assertApproxEqual(jStat.studentt.sf(0, 5), 0.5, 1e-12);
+      for (const dof of [1, 2, 5, 40]) {
+        for (const x of [-5, -0.25, 0, 0.25, 5]) {
+          assertApproxEqual(jStat.studentt.cdf(x, dof) + jStat.studentt.sf(x, dof), 1, 1e-12);
+        }
+      }
+
+      // Deep cancellation-free upper tails and fractional-dof direct tail guard
+      assertRelativeEqual(jStat.studentt.sf(10, 400), 1.8317732047783824e-21, 1e-12);
+      assertApproxEqual(jStat.studentt.sf(0.25, 1e-20), 0.5, 1e-12);
+      assertApproxEqual(jStat.studentt.cdf(-0.25, 1e-20), 0.5, 1e-12);
+      assertRelativeEqual(jStat.studentt.sf(1e6, 2), 5e-13, 1e-10);
+      assertRelativeEqual(jStat.studentt.sf(1e200, 1), 1 / (Math.PI * 1e200), 1e-12);
+      assertRelativeEqual(jStat.studentt.sf(10, 1e16), jStat.normal.sf(10, 0, 1), 1e-12);
+
+      assert.equal(jStat.studentt.sf(-Infinity, 5), 1);
+      assert.equal(jStat.studentt.sf(Infinity, 5), 0);
+      assert.ok(Number.isNaN(jStat.studentt.sf(0, 0)));
+      assert.ok(Number.isNaN(jStat.studentt.sf(0, -5)));
+      assert.ok(Number.isNaN(jStat.studentt.sf(NaN, 5)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('evaluates direct log-density in extreme tails, Stirling regime, and invalid params', () => {
+      for (const dof of [1, 5, 40, 2000]) {
+        for (const x of [-3, 0, 1.5, 4]) {
+          assertRelativeEqual(
+            Math.exp(jStat.studentt.logpdf(x, dof)),
+            jStat.studentt.pdf(x, dof),
+            1e-12
+          );
+        }
+      }
+
+      assertApproxEqual(jStat.studentt.logpdf(100, 10000), -3467.001439923211, 1e-9);
+      assert.ok(Number.isFinite(jStat.studentt.logpdf(1e100, 5)));
+      assert.ok(Number.isFinite(jStat.studentt.logpdf(1e10, 1e100)));
+
+      assert.equal(jStat.studentt.logpdf(-Infinity, 5), -Infinity);
+      assert.equal(jStat.studentt.logpdf(Infinity, 5), -Infinity);
+      assert.ok(Number.isNaN(jStat.studentt.logpdf(0, 0)));
+      assert.ok(Number.isNaN(jStat.studentt.logpdf(0, -5)));
+      assert.ok(Number.isNaN(jStat.studentt.logpdf(NaN, 5)));
     });
   });
 
@@ -167,9 +219,17 @@ describe('jStat.studentt', () => {
         assertApproxEqual(d1.pdf(x), jStat.studentt.pdf(x, dof), 0);
         assertApproxEqual(d2.pdf(x), jStat.studentt.pdf(x, dof), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.studentt.logpdf(x, dof), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.studentt.logpdf(x, dof), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.studentt.cdf(x, dof), 0);
         assertApproxEqual(d2.cdf(x), jStat.studentt.cdf(x, dof), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.studentt.sf(x, dof), 0);
+        assertApproxEqual(d2.sf(x), jStat.studentt.sf(x, dof), 0);
       }
 
       for (const p of pVec) {
@@ -189,7 +249,7 @@ describe('jStat.studentt', () => {
       assert.equal(jStat.studentt(2).variance(), Infinity);
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.studentt(dof);
       const d2 = new jStat.studentt(dof);
 
@@ -204,6 +264,21 @@ describe('jStat.studentt', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.studentt.logpdf(x, dof)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.studentt.logpdf(x, dof))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -212,6 +287,17 @@ describe('jStat.studentt', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.studentt.cdf(x, dof))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.studentt.sf(x, dof)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.studentt.sf(x, dof))),
         1e-12
       );
 
@@ -255,6 +341,32 @@ describe('jStat.studentt', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.studentt.logpdf(x, dof)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.studentt.logpdf(x, dof))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.studentt.sf(x, dof)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.studentt.sf(x, dof))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -268,8 +380,12 @@ describe('jStat.studentt', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assertApproxEqual(boundVec.cdf(0), jStat.studentt.cdf(0, dof), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assertApproxEqual(boundVec.sf(0), jStat.studentt.sf(0, dof), 0);
       assert.equal(typeof boundVec.pdf(0), 'number');
       assertApproxEqual(boundVec.pdf(0), jStat.studentt.pdf(0, dof), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assertApproxEqual(boundVec.logpdf(0), jStat.studentt.logpdf(0, dof), 0);
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

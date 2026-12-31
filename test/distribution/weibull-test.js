@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -73,6 +74,69 @@ describe('jStat.weibull', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('is cancellation-free, preserves scale-first order, complements cdf, and validates domain', () => {
+      assert.equal(jStat.weibull.sf(-1, 2, 1.5), 1);
+      assert.equal(jStat.weibull.sf(0, 2, 1.5), 1);
+      assert.equal(jStat.weibull.sf(Infinity, 2, 1.5), 0);
+
+      for (const [scale, shape] of [[1, 0.5], [2, 1], [2, 1.5], [1, 2]]) {
+        for (const x of [0.25, 1, 2, 4]) {
+          assertApproxEqual(
+            jStat.weibull.cdf(x, scale, shape) + jStat.weibull.sf(x, scale, shape),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      assert.notEqual(jStat.weibull.sf(2, 2, 1), jStat.weibull.sf(2, 1, 2));
+      assert.equal(1 - jStat.weibull.cdf(10, 1, 2), 0);
+      assertRelativeEqual(jStat.weibull.sf(10, 1, 2), Math.exp(-100), 1e-12);
+      assertRelativeEqual(jStat.weibull.sf(1e200, 1e-200, 0.001), 0.08111507678432228, 1e-12);
+
+      assert.ok(Number.isNaN(jStat.weibull.sf(1, 0, 1.5)));
+      assert.ok(Number.isNaN(jStat.weibull.sf(1, 2, -1)));
+      assert.ok(Number.isNaN(jStat.weibull.sf(NaN, 2, 1.5)));
+      assert.ok(Number.isNaN(jStat.weibull.sf(-1, 0, 1.5)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('handles extreme tails, poles, scale-first order, +Infinity, and invalid parameters', () => {
+      assert.equal(jStat.weibull.logpdf(-1, 2, 1.5), -Infinity);
+      assert.equal(jStat.weibull.logpdf(0, 2, 0.5), Infinity);
+      assert.equal(Object.is(jStat.weibull.logpdf(0, 1, 1), 0), true);
+      assertApproxEqual(jStat.weibull.logpdf(0, 2, 1), -Math.log(2), 1e-12);
+      assert.equal(jStat.weibull.logpdf(0, 2, 2), -Infinity);
+      assert.equal(jStat.weibull.logpdf(Infinity, 2, 2), -Infinity);
+
+      for (const [scale, shape] of [[1, 0.5], [2, 1], [2, 1.5], [1, 2]]) {
+        for (const x of [0.25, 1, 2, 4]) {
+          assertRelativeEqual(
+            Math.exp(jStat.weibull.logpdf(x, scale, shape)),
+            jStat.weibull.pdf(x, scale, shape),
+            1e-12
+          );
+        }
+      }
+
+      assert.notEqual(jStat.weibull.logpdf(2, 2, 1), jStat.weibull.logpdf(2, 1, 2));
+      assert.equal(jStat.weibull.pdf(100, 1, 2), 0);
+      assertApproxEqual(jStat.weibull.logpdf(100, 1, 2), -9994.701682633451, 1e-9);
+      assertApproxEqual(
+        jStat.weibull.logpdf(1e-200, 1e200, 0.001),
+        196.6 * Math.LN10 - Math.pow(10, -0.4),
+        1e-11
+      );
+
+      assert.ok(Number.isNaN(jStat.weibull.logpdf(1, 0, 1.5)));
+      assert.ok(Number.isNaN(jStat.weibull.logpdf(1, 2, -1)));
+      assert.ok(Number.isNaN(jStat.weibull.logpdf(NaN, 2, 1.5)));
+      assert.ok(Number.isNaN(jStat.weibull.logpdf(Infinity, 0, 1.5)));
     });
   });
 
@@ -179,9 +243,17 @@ describe('jStat.weibull', () => {
         assertApproxEqual(d1.pdf(x), jStat.weibull.pdf(x, scale, shape), 0);
         assertApproxEqual(d2.pdf(x), jStat.weibull.pdf(x, scale, shape), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.weibull.logpdf(x, scale, shape), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.weibull.logpdf(x, scale, shape), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.weibull.cdf(x, scale, shape), 0);
         assertApproxEqual(d2.cdf(x), jStat.weibull.cdf(x, scale, shape), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.weibull.sf(x, scale, shape), 0);
+        assertApproxEqual(d2.sf(x), jStat.weibull.sf(x, scale, shape), 0);
       }
 
       for (const p of pVec) {
@@ -196,7 +268,7 @@ describe('jStat.weibull', () => {
       }
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.weibull(scale, shape);
       const d2 = new jStat.weibull(scale, shape);
 
@@ -211,6 +283,21 @@ describe('jStat.weibull', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.weibull.logpdf(x, scale, shape)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.weibull.logpdf(x, scale, shape))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -219,6 +306,17 @@ describe('jStat.weibull', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.weibull.cdf(x, scale, shape))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.weibull.sf(x, scale, shape)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.weibull.sf(x, scale, shape))),
         1e-12
       );
 
@@ -262,6 +360,32 @@ describe('jStat.weibull', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.weibull.logpdf(x, scale, shape)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.weibull.logpdf(x, scale, shape))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.weibull.sf(x, scale, shape)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.weibull.sf(x, scale, shape))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -275,8 +399,12 @@ describe('jStat.weibull', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.weibull.sf(0, scale, shape));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assert.equal(boundVec.logpdf(0), jStat.weibull.logpdf(0, scale, shape));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

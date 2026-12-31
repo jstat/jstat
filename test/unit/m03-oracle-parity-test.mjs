@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { after, describe, test } from 'node:test';
 import * as distributions from '../../src/core/distributions/index.ts';
+import { ibeta } from '../../src/core/special/beta.ts';
 
 const require = createRequire(import.meta.url);
 const jStat = require('../fixtures/jstat-1.9.6.js');
@@ -399,8 +400,60 @@ const SET_RANDOM_COMPATIBLE_SAMPLERS = [
 // 1 sampler excluded from 1.x setRandom-only parity (1.x hardcodes Math.random).
 const V2_RNG_INJECTED_SAMPLER_EXCLUSIONS = [['poisson', 'sampleLarge']];
 
-// 17 distributions defining inv (ADR-009); 6 distributions intentionally omit inv.
-// All 16 non-tukey distributions pass at 1e-9 across 2 parameter sets; tukey uses 1e-4.
+// 47 v2-added static methods across all 23 distributions (absent from frozen 1.9.6).
+const V2_ADDED_METHODS = [
+  ['arcsine', 'logpdf'],
+  ['arcsine', 'sf'],
+  ['beta', 'logpdf'],
+  ['beta', 'sf'],
+  ['binomial', 'inv'],
+  ['binomial', 'logpdf'],
+  ['binomial', 'sf'],
+  ['cauchy', 'logpdf'],
+  ['cauchy', 'sf'],
+  ['centralF', 'logpdf'],
+  ['centralF', 'sf'],
+  ['chisquare', 'logpdf'],
+  ['chisquare', 'sf'],
+  ['exponential', 'logpdf'],
+  ['exponential', 'sf'],
+  ['gamma', 'logpdf'],
+  ['gamma', 'sf'],
+  ['hypgeom', 'logpdf'],
+  ['hypgeom', 'sf'],
+  ['invgamma', 'logpdf'],
+  ['invgamma', 'sf'],
+  ['kumaraswamy', 'logpdf'],
+  ['kumaraswamy', 'sf'],
+  ['laplace', 'logpdf'],
+  ['laplace', 'sf'],
+  ['lognormal', 'logpdf'],
+  ['lognormal', 'sf'],
+  ['negbin', 'logpdf'],
+  ['negbin', 'sf'],
+  ['noncentralt', 'inv'],
+  ['noncentralt', 'logpdf'],
+  ['noncentralt', 'sf'],
+  ['normal', 'logpdf'],
+  ['normal', 'sf'],
+  ['pareto', 'logpdf'],
+  ['pareto', 'sf'],
+  ['poisson', 'logpdf'],
+  ['poisson', 'sf'],
+  ['studentt', 'logpdf'],
+  ['studentt', 'sf'],
+  ['triangular', 'logpdf'],
+  ['triangular', 'sf'],
+  ['tukey', 'sf'],
+  ['uniform', 'logpdf'],
+  ['uniform', 'sf'],
+  ['weibull', 'logpdf'],
+  ['weibull', 'sf'],
+];
+
+// 18 continuous distributions defining inv (plus discrete binomial.inv checked separately);
+// 4 distributions intentionally omit inv.
+// All 17 non-tukey continuous distributions pass at 1e-9 across 2 parameter sets; tukey uses 1e-4.
 const INV_ROUNDTRIP_CASES = [
   ['arcsine', tuples(2, [0, 1, -2, 6]), 1e-9],
   ['beta', tuples(2, [2, 3, 0.5, 4]), 1e-9],
@@ -412,6 +465,7 @@ const INV_ROUNDTRIP_CASES = [
   ['invgamma', tuples(2, [3, 2, 5, 3]), 1e-9],
   ['kumaraswamy', tuples(2, [2, 3, 1.5, 2.5]), 1e-9],
   ['lognormal', tuples(2, [0, 1, 0.5, 0.75]), 1e-9],
+  ['noncentralt', tuples(2, [6, 2, 10, -3]), 1e-9],
   ['normal', tuples(2, [0, 1, -2, 3.5]), 1e-9],
   ['pareto', tuples(2, [2, 3, 1.5, 2.5]), 1e-9],
   ['studentt', unary([6, 12]), 1e-9],
@@ -421,14 +475,7 @@ const INV_ROUNDTRIP_CASES = [
   ['weibull', tuples(2, [2, 1.5, 1.5, 3]), 1e-9],
 ];
 
-const NON_INV_DISTRIBUTIONS = [
-  'binomial',
-  'hypgeom',
-  'laplace',
-  'negbin',
-  'noncentralt',
-  'poisson',
-];
+const NON_INV_DISTRIBUTIONS = ['hypgeom', 'laplace', 'negbin', 'poisson'];
 
 function collectTableEntries(table) {
   const entries = [];
@@ -440,13 +487,14 @@ function collectTableEntries(table) {
   return entries;
 }
 
-describe('M03 145-method differential oracle parity against 1.x dist/jstat.js', () => {
-  test('145-method parity catalog accounts for every static method across all 23 distributions without omission or overlap', () => {
+describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+ 47 v2-added)', () => {
+  test('145 frozen 1.x parity entries + 47 v2-added methods account for all 192 static methods without omission or overlap', () => {
     const bitEntries = collectTableEntries(BIT_IDENTICAL_PARITY_TABLE);
     const closeEntries = collectTableEntries(CLOSE_TOLERANCE_PARITY_TABLE);
     const v2ChangedEntries = V2_CHANGED_DETERMINISTIC_EXCLUSIONS.map(([d, m]) => `${d}.${m}`);
     const samplerEntries = SET_RANDOM_COMPATIBLE_SAMPLERS.map(([d, m]) => `${d}.${m}`);
     const v2RngEntries = V2_RNG_INJECTED_SAMPLER_EXCLUSIONS.map(([d, m]) => `${d}.${m}`);
+    const v2AddedEntries = V2_ADDED_METHODS.map(([d, m]) => `${d}.${m}`);
 
     assert.deepStrictEqual(
       [
@@ -455,22 +503,31 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js', 
         v2ChangedEntries.length,
         samplerEntries.length,
         v2RngEntries.length,
+        v2AddedEntries.length,
       ],
-      [116, 5, 6, 17, 1]
+      [116, 5, 6, 17, 1, 47]
     );
 
-    const allCatalogEntries = [
+    const v1CatalogEntries = [
       ...bitEntries,
       ...closeEntries,
       ...v2ChangedEntries,
       ...samplerEntries,
       ...v2RngEntries,
     ];
-    assert.strictEqual(allCatalogEntries.length, 145);
+    assert.strictEqual(v1CatalogEntries.length, 145);
+    assert.strictEqual(
+      new Set(v1CatalogEntries).size,
+      145,
+      '1.x parity catalog buckets must be pairwise disjoint'
+    );
+
+    const allCatalogEntries = [...v1CatalogEntries, ...v2AddedEntries];
+    assert.strictEqual(allCatalogEntries.length, 192);
     assert.strictEqual(
       new Set(allCatalogEntries).size,
-      145,
-      'parity catalog buckets must be pairwise disjoint'
+      192,
+      'parity catalog and v2-added buckets must be pairwise disjoint'
     );
 
     const expectedAll = [];
@@ -480,6 +537,20 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js', 
       }
     }
     assert.deepStrictEqual(allCatalogEntries.sort(compareLex), expectedAll.sort(compareLex));
+
+    for (const [distName, methodName] of V2_ADDED_METHODS) {
+      assert.strictEqual(
+        typeof distributions[distName][methodName],
+        'function',
+        `core ${distName}.${methodName}`
+      );
+      assert.strictEqual(
+        jStat[distName][methodName],
+        undefined,
+        `1.9.6 oracle must omit ${distName}.${methodName}`
+      );
+    }
+    assert.strictEqual(distributions.tukey.logpdf, undefined);
   });
 
   test('116 deterministic methods match dist/jstat.js (exact on boundaries/algebra, within 1.x precision on upgraded math) under poisoned Math.random', () => {
@@ -737,22 +808,35 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js', 
     });
   });
 
-  test('cdf(inv(p)) round-trip passes across all 17 inv distributions and confirms 6 omit inv (ADR-009)', () => {
+  test('cdf(inv(p)) round-trip passes across all 18 continuous inv distributions, verifies discrete binomial.inv bracket, and confirms 4 omit inv (ADR-009)', () => {
     const withInv = EXPECTED_DISTRIBUTION_NAMES.filter((name) =>
       Object.prototype.hasOwnProperty.call(distributions[name], 'inv')
     );
     const withoutInv = EXPECTED_DISTRIBUTION_NAMES.filter(
       (name) => !Object.prototype.hasOwnProperty.call(distributions[name], 'inv')
     );
-    assert.strictEqual(withInv.length, 17);
+    assert.strictEqual(withInv.length, 19);
     assert.deepStrictEqual(
       withInv,
-      INV_ROUNDTRIP_CASES.map(([name]) => name)
+      [...INV_ROUNDTRIP_CASES.map(([name]) => name), 'binomial'].sort(compareLex)
     );
     assert.deepStrictEqual(withoutInv, NON_INV_DISTRIBUTIONS);
 
     const standardProbs = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
     const tukeyProbs = [0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99];
+    const exactBinomCdfViaIbeta = (k, n, prob) => {
+      if (k < 0) {
+        return 0;
+      }
+      if (k >= n) {
+        return 1;
+      }
+      if (k === 0) {
+        return Math.pow(1 - prob, n);
+      }
+      const res = ibeta(1 - prob, n - k, k + 1);
+      return res === false ? NaN : res;
+    };
 
     withPoisonedMathRandomSync(() => {
       for (const [distName, paramSets, tol] of INV_ROUNDTRIP_CASES) {
@@ -779,6 +863,24 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js', 
         const q = distributions.studentt.inv(p, 3);
         assertApproxEqual(distributions.studentt.cdf(q, 3), p, 1e-8, `studentt(dof=3) p=${p}`);
       }
+
+      // Discrete binomial.inv bracket check: exactBinomialCdf(k - 1) < p <= exactBinomialCdf(k)
+      for (const [n, prob] of [
+        [10, 0.3],
+        [200, 0.3],
+      ]) {
+        for (const p of [...standardProbs, 0.016462853]) {
+          const k = distributions.binomial.inv(p, n, prob);
+          assert.strictEqual(Number.isInteger(k) && k >= 0 && k <= n, true);
+          const cdfAtK = exactBinomCdfViaIbeta(k, n, prob);
+          const cdfPrev = exactBinomCdfViaIbeta(k - 1, n, prob);
+          assert.ok(
+            cdfPrev < p && p <= cdfAtK,
+            `binomial.inv(${p}, ${n}, ${prob})=${k}: expected ${cdfPrev} < ${p} <= ${cdfAtK}`
+          );
+        }
+      }
+      assert.strictEqual(distributions.binomial.inv(0.016462853, 200, 0.3), 46);
     });
   });
 });

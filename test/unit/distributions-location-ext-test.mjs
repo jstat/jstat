@@ -12,12 +12,13 @@ import {
   studenttCdf,
   studenttInv,
   studenttPdf,
+  studenttSf,
 } from '../../src/core/distributions/continuous-location/laplace-studentt-noncentralt.ts';
 import * as nlcShard from '../../src/core/distributions/continuous-location/normal-lognormal-cauchy.ts';
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
@@ -67,14 +68,27 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
     for (const hiddenName of [
       'normalCdf',
       'normalInv',
+      'normalSf',
+      'normalLogpdf',
       'studenttPdf',
       'studenttCdf',
+      'studenttSf',
+      'studenttLogpdf',
       'studenttInv',
       'laplaceSign',
       'laplacePdf',
       'laplaceCdf',
+      'laplaceSf',
+      'laplaceLogpdf',
       'noncentraltPdf',
       'noncentraltCdf',
+      'noncentraltSf',
+      'noncentraltLogpdf',
+      'noncentraltInv',
+      'noncentraltCdfCore',
+      'noncentraltSfCore',
+      'noncentraltLogpdfCore',
+      'noncentraltInvCore',
     ]) {
       assert.equal(
         Object.hasOwn(continuousLocationModule, hiddenName),
@@ -100,12 +114,12 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       }
       totalMethods += methodKeys.length;
     }
-    assert.equal(totalMethods, 39);
+    assert.equal(totalMethods, 52);
     assert.equal(Object.hasOwn(laplace, 'inv'), false);
-    assert.deepEqual(Object.keys(noncentralt).sort(), ['cdf', 'pdf']);
+    assert.deepEqual(Object.keys(noncentralt).sort(), ['cdf', 'inv', 'logpdf', 'pdf', 'sf']);
   });
 
-  test('re-exports shards with exact referential identity, arities, and M04 leaf helpers', () => {
+  test('re-exports shards with exact referential identity, arities, and M04/M09 leaf helpers', () => {
     assert.strictEqual(continuousLocationModule.normal, nlcShard.normal);
     assert.strictEqual(continuousLocationModule.lognormal, nlcShard.lognormal);
     assert.strictEqual(continuousLocationModule.cauchy, nlcShard.cauchy);
@@ -120,29 +134,38 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       'studenttCdf',
       'studenttInv',
       'studenttPdf',
+      'studenttSf',
     ]);
 
     assert.equal(Object.hasOwn(lsnShard, 'laplaceSign'), false);
     assert.equal(Object.hasOwn(lsnShard, 'laplacePdf'), false);
+    assert.equal(Object.hasOwn(lsnShard, 'laplaceSf'), false);
+    assert.equal(Object.hasOwn(lsnShard, 'studenttLogpdf'), false);
     assert.equal(Object.hasOwn(lsnShard, 'noncentraltCdf'), false);
+    assert.equal(Object.hasOwn(lsnShard, 'noncentraltSf'), false);
+    assert.equal(Object.hasOwn(lsnShard, 'noncentraltInv'), false);
 
     assert.deepEqual(
       {
         pdf: laplace.pdf.length,
         cdf: laplace.cdf.length,
+        sf: laplace.sf.length,
+        logpdf: laplace.logpdf.length,
         mean: laplace.mean.length,
         median: laplace.median.length,
         mode: laplace.mode.length,
         sample: laplace.sample.length,
         variance: laplace.variance.length,
       },
-      { pdf: 3, cdf: 3, mean: 1, median: 1, mode: 1, sample: 3, variance: 2 }
+      { pdf: 3, cdf: 3, sf: 3, logpdf: 3, mean: 1, median: 1, mode: 1, sample: 3, variance: 2 }
     );
 
     assert.deepEqual(
       {
         pdf: studentt.pdf.length,
         cdf: studentt.cdf.length,
+        sf: studentt.sf.length,
+        logpdf: studentt.logpdf.length,
         inv: studentt.inv.length,
         mean: studentt.mean.length,
         median: studentt.median.length,
@@ -150,16 +173,34 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
         sample: studentt.sample.length,
         variance: studentt.variance.length,
       },
-      { pdf: 2, cdf: 2, inv: 2, mean: 1, median: 0, mode: 0, sample: 2, variance: 1 }
+      {
+        pdf: 2,
+        cdf: 2,
+        sf: 2,
+        logpdf: 2,
+        inv: 2,
+        mean: 1,
+        median: 0,
+        mode: 0,
+        sample: 2,
+        variance: 1,
+      }
     );
 
     assert.deepEqual(
-      { pdf: noncentralt.pdf.length, cdf: noncentralt.cdf.length },
-      { pdf: 3, cdf: 3 }
+      {
+        pdf: noncentralt.pdf.length,
+        cdf: noncentralt.cdf.length,
+        sf: noncentralt.sf.length,
+        logpdf: noncentralt.logpdf.length,
+        inv: noncentralt.inv.length,
+      },
+      { pdf: 3, cdf: 3, sf: 3, logpdf: 3, inv: 3 }
     );
 
     assert.strictEqual(studentt.pdf, studenttPdf);
     assert.strictEqual(studentt.cdf, studenttCdf);
+    assert.strictEqual(studentt.sf, studenttSf);
     assert.strictEqual(studentt.inv, studenttInv);
 
     // M04 hypothesis.ts (ttest/tci) and models.ts (ols) direct call patterns.
@@ -332,6 +373,45 @@ describe('laplace pure core distribution', () => {
         jStat.laplace.variance(mu, b),
         'laplace.variance'
       );
+    }
+  });
+
+  test('sf and logpdf evaluate extreme tails, large scales, invalid scales, and NaN', () => {
+    assertRelativeEqual(laplace.sf(100, 0, 1), 0.5 * Math.exp(-100), EXACT_TOL);
+    assertApproxEqual(laplace.sf(-2, 0, 4), 1 - 0.5 * Math.exp(-0.5), EXACT_TOL);
+    // CR3 regression: scaled displacement fallback when finite x - mu overflows
+    assertRelativeEqual(laplace.sf(1e308, -1e308, 1e308), 0.5 * Math.exp(-2), EXACT_TOL);
+    assertRelativeEqual(laplace.sf(-1e308, 1e308, 1e308), 1 - 0.5 * Math.exp(-2), EXACT_TOL);
+    assert.equal(laplace.sf(0, 0, 1), 0.5);
+    assert.equal(laplace.sf(1, 1, 0), 0);
+    assert.equal(laplace.sf(1, 1, -2), 0);
+    assert.equal(laplace.sf(-Infinity, 0, 1), 1);
+    assert.equal(laplace.sf(Infinity, 0, 1), 0);
+
+    assertApproxEqual(laplace.logpdf(1000, 0, 1), -Math.LN2 - 1000, EXACT_TOL);
+    assertApproxEqual(laplace.logpdf(0, 0, 1e308), -Math.LN2 - Math.log(1e308), EXACT_TOL);
+    assertApproxEqual(
+      laplace.logpdf(1e308, -1e308, 1e308),
+      -Math.LN2 - Math.log(1e308) - 2,
+      EXACT_TOL
+    );
+    assertApproxEqual(
+      laplace.logpdf(-1e308, 1e308, 1e308),
+      -Math.LN2 - Math.log(1e308) - 2,
+      EXACT_TOL
+    );
+    assert.equal(laplace.logpdf(0, 0, 0), -Infinity);
+    assert.equal(laplace.logpdf(0, 0, -2), -Infinity);
+    assert.equal(laplace.logpdf(-Infinity, 0, 1), -Infinity);
+    assert.equal(laplace.logpdf(Infinity, 0, 1), -Infinity);
+
+    for (const args of [
+      [NaN, 0, 1],
+      [0, NaN, 1],
+      [0, 0, NaN],
+    ]) {
+      assert.equal(Number.isNaN(laplace.sf(...args)), true);
+      assert.equal(Number.isNaN(laplace.logpdf(...args)), true);
     }
   });
 });
@@ -518,6 +598,52 @@ describe('studentt pure core distribution', () => {
         jStat.studentt.variance(dof),
         `studentt.variance(${dof})`
       );
+    }
+  });
+
+  test('sf, shared cancellation-free cdf, and logpdf cover deep tails, near-zero, and large-dof regimes', () => {
+    // Binding [inb-1c220d61-246] F1 regressions: both conjuncts of absX < 0.5 && absX * absX < dof
+    assertRelativeEqual(studentt.sf(10, 400), 1.8317732047783824e-21, EXACT_TOL);
+    assertRelativeEqual(studentt.cdf(-10, 400), 1.8317732047783824e-21, EXACT_TOL);
+    // CR5 regression: absX = 0.25 < 0.5 but absX^2 = 0.0625 >= dof = 1e-20 must use direct tail (~0.5, not 0)
+    assertApproxEqual(studentt.sf(0.25, 1e-20), 0.5, 1e-12);
+    assertApproxEqual(studentt.cdf(-0.25, 1e-20), 0.5, 1e-12);
+    assertObjectIsParity(studentt.sf(0.25, 1e-20), studentt.cdf(-0.25, 1e-20), 'CR5 sym');
+
+    // Deep tails and near-zero precision
+    assertRelativeEqual(studentt.sf(1e6, 2), 5e-13, 1e-10);
+    assertRelativeEqual(studentt.cdf(-1e9, 2), 5e-19, 1e-10);
+    assertApproxEqual(studentt.cdf(1e-8, 5), 0.5000000037960669, 1e-15);
+    assertRelativeEqual(studentt.sf(1e200, 1), 1 / (Math.PI * 1e200), EXACT_TOL);
+    assertRelativeEqual(studentt.sf(10, 1e16), nlcShard.normal.sf(10, 0, 1), EXACT_TOL);
+    assertRelativeEqual(studentt.sf(10, Infinity), nlcShard.normal.sf(10, 0, 1), EXACT_TOL);
+    assert.equal(studentt.sf(-Infinity, 5), 1);
+    assert.equal(studentt.sf(Infinity, 5), 0);
+    assert.equal(Number.isNaN(studentt.cdf(-Infinity, 5)), true);
+    assert.equal(Number.isNaN(studentt.cdf(Infinity, 5)), true);
+
+    // Exact sign symmetry for all finite x between studenttSf and studenttCdf
+    for (const dof of [0.5, 1, 2, 5, 400, 1e12]) {
+      for (const x of [-10, -0.25, -0, 0, 0.25, 10]) {
+        assertObjectIsParity(studenttSf(x, dof), studenttCdf(-x, dof), `sym(${x}, ${dof})`);
+      }
+    }
+
+    // Direct logpdf across ordinary, Stirling (>1000), huge-x, and huge-dof regimes
+    assertApproxEqual(studentt.logpdf(100, 10000), -3467.001439923211, 1e-9);
+    assertApproxEqual(studentt.logpdf(1e100, 5), -1377.69136164818, 1e-9);
+    assert.equal(Number.isFinite(studentt.logpdf(1e10, 1e100)), true);
+    assert.equal(studentt.logpdf(-Infinity, 5), -Infinity);
+    assert.equal(studentt.logpdf(Infinity, 5), -Infinity);
+
+    for (const [x, dof] of [
+      [0, 0],
+      [0, -1],
+      [NaN, 5],
+      [1, NaN],
+    ]) {
+      assert.equal(Number.isNaN(studentt.sf(x, dof)), true);
+      assert.equal(Number.isNaN(studentt.logpdf(x, dof)), true);
     }
   });
 });

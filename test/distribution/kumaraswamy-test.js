@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   v1Test,
 } = require('../helpers.js');
 
@@ -94,6 +95,77 @@ describe('jStat.kumaraswamy', () => {
     assert.equal(jStat.kumaraswamy.cdf(5, 2, 2), 1);
   });
 
+  test('sf is cancellation-free in upper tails, avoids near-one log1mexp pole, and validates domain', () => {
+    assert.equal(jStat.kumaraswamy.sf(-0.5, 2, 3), 1);
+    assert.equal(jStat.kumaraswamy.sf(0, 2, 3), 1);
+    assert.equal(jStat.kumaraswamy.sf(1, 2, 3), 0);
+    assert.equal(jStat.kumaraswamy.sf(1.5, 2, 3), 0);
+
+    for (const [a, b] of [
+      [0.5, 0.5],
+      [1, 1],
+      [2, 3],
+      [7, 25],
+    ]) {
+      for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        assertApproxEqual(
+          jStat.kumaraswamy.cdf(x, a, b) + jStat.kumaraswamy.sf(x, a, b),
+          1,
+          1e-12
+        );
+      }
+    }
+
+    assertRelativeEqual(jStat.kumaraswamy.sf(0.99, 2, 20), Math.pow(1 - 0.99 * 0.99, 20), 1e-12);
+    assertRelativeEqual(
+      jStat.kumaraswamy.sf(1 - Number.EPSILON / 2, 0.25, 0.5),
+      5.268356063861746e-9,
+      1e-12
+    );
+
+    assert.ok(Number.isNaN(jStat.kumaraswamy.sf(0.5, 0, 2)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.sf(0.5, 2, -1)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.sf(NaN, 2, 3)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.sf(-1, 0, 2)));
+  });
+
+  test('logpdf handles near-one precision, poles, boundaries, and invalid parameters', () => {
+    assert.equal(jStat.kumaraswamy.logpdf(-0.1, 2, 3), -Infinity);
+    assert.equal(jStat.kumaraswamy.logpdf(1.1, 2, 3), -Infinity);
+    assert.equal(jStat.kumaraswamy.logpdf(0, 0.5, 2), Infinity);
+    assert.equal(jStat.kumaraswamy.logpdf(1, 2, 0.5), Infinity);
+    assertApproxEqual(jStat.kumaraswamy.logpdf(0, 1, 3), Math.log(3), 1e-12);
+    assertApproxEqual(jStat.kumaraswamy.logpdf(1, 3, 1), Math.log(3), 1e-12);
+    assert.equal(jStat.kumaraswamy.logpdf(0, 2, 3), -Infinity);
+    assert.equal(jStat.kumaraswamy.logpdf(1, 2, 3), -Infinity);
+
+    for (const [a, b] of [
+      [0.5, 0.5],
+      [1, 1],
+      [2, 3],
+      [7, 25],
+    ]) {
+      for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        assertRelativeEqual(
+          Math.exp(jStat.kumaraswamy.logpdf(x, a, b)),
+          jStat.kumaraswamy.pdf(x, a, b),
+          1e-12
+        );
+      }
+    }
+
+    assertRelativeEqual(
+      jStat.kumaraswamy.logpdf(1 - Number.EPSILON / 2, 0.25, 0.5),
+      16.982105923718663,
+      1e-12
+    );
+
+    assert.ok(Number.isNaN(jStat.kumaraswamy.logpdf(0.5, 0, 2)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.logpdf(0.5, 2, -1)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.logpdf(NaN, 2, 3)));
+    assert.ok(Number.isNaN(jStat.kumaraswamy.logpdf(-1, 0, 2)));
+  });
+
   test('inv matches R VGAM references and cdf(inv(p)) round-trip', () => {
     // Checked against R's qkumar(p, shape1, shape2) in package VGAM
     const cases = [
@@ -161,7 +233,9 @@ describe('jStat.kumaraswamy', () => {
       assert.ok(instNew instanceof jStat.kumaraswamy);
 
       assertApproxEqual(inst.pdf(0.4), jStat.kumaraswamy.pdf(0.4, 2, 3), TOL);
+      assertApproxEqual(inst.logpdf(0.4), jStat.kumaraswamy.logpdf(0.4, 2, 3), TOL);
       assertApproxEqual(instNew.cdf(0.4), jStat.kumaraswamy.cdf(0.4, 2, 3), TOL);
+      assertApproxEqual(instNew.sf(0.4), jStat.kumaraswamy.sf(0.4, 2, 3), TOL);
       assertApproxEqual(inst.inv(0.5), jStat.kumaraswamy.inv(0.5, 2, 3), TOL);
 
       const vec = [0.2, 0.5, 0.8];
@@ -173,8 +247,12 @@ describe('jStat.kumaraswamy', () => {
 
       const expectedVecPdf = vec.map((x) => jStat.kumaraswamy.pdf(x, 2, 3));
       const expectedMatPdf = mat.map((row) => row.map((x) => jStat.kumaraswamy.pdf(x, 2, 3)));
+      const expectedVecLogpdf = vec.map((x) => jStat.kumaraswamy.logpdf(x, 2, 3));
+      const expectedMatLogpdf = mat.map((row) => row.map((x) => jStat.kumaraswamy.logpdf(x, 2, 3)));
       const expectedVecCdf = vec.map((x) => jStat.kumaraswamy.cdf(x, 2, 3));
       const expectedMatCdf = mat.map((row) => row.map((x) => jStat.kumaraswamy.cdf(x, 2, 3)));
+      const expectedVecSf = vec.map((x) => jStat.kumaraswamy.sf(x, 2, 3));
+      const expectedMatSf = mat.map((row) => row.map((x) => jStat.kumaraswamy.sf(x, 2, 3)));
       const expectedVecInv = vec.map((p) => jStat.kumaraswamy.inv(p, 2, 3));
       const expectedMatInv = mat.map((row) => row.map((p) => jStat.kumaraswamy.inv(p, 2, 3)));
 
@@ -186,6 +264,14 @@ describe('jStat.kumaraswamy', () => {
       assert.ok(matPdf instanceof jStat);
       assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
 
+      const vecLogpdf = inst.logpdf(vec);
+      assert.ok(vecLogpdf instanceof jStat);
+      assertApproxDeepEqual(vecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const matLogpdf = inst.logpdf(mat);
+      assert.ok(matLogpdf instanceof jStat);
+      assertApproxDeepEqual(matLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const vecCdf = inst.cdf(vec);
       assert.ok(vecCdf instanceof jStat);
       assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
@@ -193,6 +279,14 @@ describe('jStat.kumaraswamy', () => {
       const matCdf = inst.cdf(mat);
       assert.ok(matCdf instanceof jStat);
       assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecSf = inst.sf(vec);
+      assert.ok(vecSf instanceof jStat);
+      assertApproxDeepEqual(vecSf.toArray(), expectedVecSf, TOL);
+
+      const matSf = inst.sf(mat);
+      assert.ok(matSf instanceof jStat);
+      assertApproxDeepEqual(matSf.toArray(), expectedMatSf, TOL);
 
       const vecInv = inst.inv(vec);
       assert.ok(vecInv instanceof jStat);
@@ -210,6 +304,14 @@ describe('jStat.kumaraswamy', () => {
       assert.ok(boundMatPdf instanceof jStat);
       assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
 
+      const boundVecLogpdf = boundVec.logpdf();
+      assert.ok(boundVecLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundVecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const boundMatLogpdf = boundMat.logpdf();
+      assert.ok(boundMatLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundMatLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const boundVecCdf = boundVec.cdf();
       assert.ok(boundVecCdf instanceof jStat);
       assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
@@ -217,6 +319,14 @@ describe('jStat.kumaraswamy', () => {
       const boundMatCdf = boundMat.cdf();
       assert.ok(boundMatCdf instanceof jStat);
       assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecSf = boundVec.sf();
+      assert.ok(boundVecSf instanceof jStat);
+      assertApproxDeepEqual(boundVecSf.toArray(), expectedVecSf, TOL);
+
+      const boundMatSf = boundMat.sf();
+      assert.ok(boundMatSf instanceof jStat);
+      assertApproxDeepEqual(boundMatSf.toArray(), expectedMatSf, TOL);
 
       const boundVecInv = boundVec.inv();
       assert.ok(boundVecInv instanceof jStat);
@@ -228,7 +338,9 @@ describe('jStat.kumaraswamy', () => {
 
       // Explicit 0 evaluates at scalar 0 rather than mapping bound data
       assert.equal(boundVec.pdf(0), jStat.kumaraswamy.pdf(0, 2, 3));
+      assert.equal(boundVec.logpdf(0), jStat.kumaraswamy.logpdf(0, 2, 3));
       assert.equal(boundVec.cdf(0), jStat.kumaraswamy.cdf(0, 2, 3));
+      assert.equal(boundVec.sf(0), jStat.kumaraswamy.sf(0, 2, 3));
       assert.equal(boundVec.inv(0), jStat.kumaraswamy.inv(0, 2, 3));
 
       assertApproxEqual(inst.mean(), jStat.kumaraswamy.mean(2, 3), TOL);

@@ -46,6 +46,9 @@ const ALL_89_MATH_NAMES = [
   ...EXPECTED_VECTOR_EXPORTS,
   ...EXPECTED_SPECIAL_EXPORTS,
 ].sort(compareLex);
+const V2_ADDED_SPECIAL_EXPORTS = ['uppRegGamma'];
+const SPECIAL_V2 = [...EXPECTED_SPECIAL_EXPORTS, ...V2_ADDED_SPECIAL_EXPORTS].sort(compareLex);
+const ALL_90_CORE_NAMES = [...ALL_89_MATH_NAMES, ...V2_ADDED_SPECIAL_EXPORTS].sort(compareLex);
 
 const ORIG_MATH_RANDOM = Math.random;
 const ORIG_JSTAT_RANDOM = jStat._random_fn;
@@ -670,14 +673,14 @@ describe('M02 pure-core export inventory and pure-leaf DAG', () => {
     assert.deepStrictEqual(utilsKeys, EXPECTED_UTILS_EXPORTS);
     assert.deepStrictEqual(matrixKeys, EXPECTED_MATRIX_EXPORTS);
     assert.deepStrictEqual(vectorKeys, EXPECTED_VECTOR_EXPORTS);
-    assert.deepStrictEqual(specialKeys, EXPECTED_SPECIAL_EXPORTS);
+    assert.deepStrictEqual(specialKeys, SPECIAL_V2);
     assert.deepStrictEqual(Object.keys(versionModule).sort(compareLex), EXPECTED_VERSION_EXPORTS);
     assert.deepStrictEqual(Object.keys(typesModule), []);
     assert.strictEqual(versionModule.JSTAT_V2_VERSION, '2.0.0');
 
     const union = new Set([...utilsKeys, ...matrixKeys, ...vectorKeys, ...specialKeys]);
-    assert.strictEqual(union.size, 89);
-    assert.deepStrictEqual(Array.from(union).sort(compareLex), ALL_89_MATH_NAMES);
+    assert.strictEqual(union.size, 90);
+    assert.deepStrictEqual(Array.from(union).sort(compareLex), ALL_90_CORE_NAMES);
 
     for (const key of utilsKeys) {
       assert.strictEqual(typeof utilsModule[key], 'function', `utils.${key}`);
@@ -686,12 +689,16 @@ describe('M02 pure-core export inventory and pure-leaf DAG', () => {
     for (const [modName, mod, keys] of [
       ['matrix', matrixModule, matrixKeys],
       ['vector', vectorModule, vectorKeys],
-      ['special', specialModule, specialKeys],
+      ['special', specialModule, EXPECTED_SPECIAL_EXPORTS],
     ]) {
       for (const key of keys) {
         assert.strictEqual(typeof mod[key], 'function', `${modName}.${key}`);
         assert.strictEqual(typeof jStat[key], 'function', `jStat.${key}`);
       }
+    }
+    for (const key of V2_ADDED_SPECIAL_EXPORTS) {
+      assert.strictEqual(typeof specialModule[key], 'function', `special.${key}`);
+      assert.strictEqual(jStat[key], undefined, `1.9.6 oracle omits jStat.${key}`);
     }
   });
 
@@ -1015,6 +1022,10 @@ describe('M02 89-function differential oracle parity against 1.x dist/jstat.js',
     ]);
     assert.strictEqual(covered.size, 89);
     assert.deepStrictEqual(Array.from(covered).sort(compareLex), ALL_89_MATH_NAMES);
+    assert.deepStrictEqual(
+      [...covered, ...V2_ADDED_SPECIAL_EXPORTS].sort(compareLex),
+      ALL_90_CORE_NAMES
+    );
   });
 });
 
@@ -1090,17 +1101,17 @@ function assertDtsExportsPresent(fileName, sourceText, requiredValues, requiredT
 }
 
 describe('M02 published dist/jstat.esm.mjs and dist/jstat.d.mts verification', () => {
-  test('dist/jstat.esm.mjs and dist/jstat.d.mts expose all 89 M02 core exports, JSTAT_V2_VERSION, and M02 types', async () => {
+  test('dist/jstat.esm.mjs and dist/jstat.d.mts expose all 90 M02+M08 core exports, JSTAT_V2_VERSION, and M02 types', async () => {
     assert.strictEqual(fs.existsSync(DIST_ESM_PATH), true, 'expected dist/jstat.esm.mjs');
     assert.strictEqual(fs.existsSync(DIST_DMTS_PATH), true, 'expected dist/jstat.d.mts');
 
     const esmMod = await import(`${pathToFileURL(DIST_ESM_PATH).href}?m02=1`);
     assert.strictEqual(esmMod.JSTAT_V2_VERSION, '2.0.0');
-    for (const name of ALL_89_MATH_NAMES) {
+    for (const name of ALL_90_CORE_NAMES) {
       assert.strictEqual(
         typeof esmMod[name],
         'function',
-        `expected dist/jstat.esm.mjs to export M02 function ${name}`
+        `expected dist/jstat.esm.mjs to export M02+M08 function ${name}`
       );
     }
 
@@ -1111,6 +1122,8 @@ describe('M02 published dist/jstat.esm.mjs and dist/jstat.d.mts verification', (
     assert.strictEqual(esmMod.sum([1, 2, 3]), 6);
     assert.deepStrictEqual(esmMod.quantiles([1, 2, 3], []), []);
     assert.strictEqual(esmMod.factorial(5), 120);
+    const q = esmMod.uppRegGamma(2, 161.1336015828745 / 2);
+    assertRelativeEqual(q, 8.352114133839945e-34, 1e-13);
     const sample = esmMod.randn(createSeededRandom('m02-esm-smoke'));
     assert.strictEqual(typeof sample === 'number' && Number.isFinite(sample), true);
 
@@ -1136,7 +1149,7 @@ describe('M02 published dist/jstat.esm.mjs and dist/jstat.d.mts verification', (
     assertDtsExportsPresent(
       'dist/jstat.d.mts',
       dmtsText,
-      [...ALL_89_MATH_NAMES, ...EXPECTED_VERSION_EXPORTS],
+      [...ALL_90_CORE_NAMES, ...EXPECTED_VERSION_EXPORTS],
       m02CoreTypes
     );
 

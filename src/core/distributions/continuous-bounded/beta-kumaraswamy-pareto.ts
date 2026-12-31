@@ -6,6 +6,8 @@ import { randg } from '../../special/samplers.ts';
 export interface BetaDistribution {
   readonly pdf: (x: number, alpha: number, beta: number) => number;
   readonly cdf: (x: number, alpha: number, beta: number) => number;
+  readonly sf: (x: number, alpha: number, beta: number) => number;
+  readonly logpdf: (x: number, alpha: number, beta: number) => number;
   readonly inv: (p: number, alpha: number, beta: number) => number;
   readonly mean: (alpha: number, beta: number) => number;
   readonly median: (alpha: number, beta: number) => number;
@@ -18,6 +20,8 @@ export interface BetaDistribution {
 export interface KumaraswamyDistribution {
   readonly pdf: (x: number, alpha: number, beta: number) => number;
   readonly cdf: (x: number, alpha: number, beta: number) => number;
+  readonly sf: (x: number, alpha: number, beta: number) => number;
+  readonly logpdf: (x: number, alpha: number, beta: number) => number;
   readonly inv: (p: number, alpha: number, beta: number) => number;
   readonly mean: (alpha: number, beta: number) => number;
   readonly median: (alpha: number, beta: number) => number;
@@ -29,6 +33,8 @@ export interface KumaraswamyDistribution {
 export interface ParetoDistribution {
   readonly pdf: (x: number, scale: number, shape: number) => number;
   readonly cdf: (x: number, scale: number, shape: number) => number;
+  readonly sf: (x: number, scale: number, shape: number) => number;
+  readonly logpdf: (x: number, scale: number, shape: number) => number;
   readonly inv: (p: number, scale: number, shape: number) => number;
   readonly mean: (scale: number, shape: number) => number | undefined;
   readonly median: (scale: number, shape: number) => number;
@@ -80,6 +86,43 @@ export function betaCdf(x: number, alpha: number, beta: number): number {
   return res === false ? NaN : res;
 }
 
+function betaSf(x: number, alpha: number, beta: number): number {
+  if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= 0) {
+    return 1;
+  }
+  if (x >= 1) {
+    return 0;
+  }
+  if (x < (alpha + 1) / (alpha + beta + 2)) {
+    const cdf = ibeta(x, alpha, beta);
+    return cdf === false ? NaN : Math.max(0, 1 - cdf);
+  }
+  const res = ibeta(1 - x, beta, alpha);
+  return res === false ? NaN : res;
+}
+
+function betaLogpdf(x: number, alpha: number, beta: number): number {
+  if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < 0 || x > 1) {
+    return -Infinity;
+  }
+  if (alpha === 1 && beta === 1) {
+    return 0;
+  }
+  if (x === 0) {
+    return alpha === 1 ? Math.log(beta) : alpha < 1 ? Infinity : -Infinity;
+  }
+  if (x === 1) {
+    return beta === 1 ? Math.log(alpha) : beta < 1 ? Infinity : -Infinity;
+  }
+  return (alpha - 1) * Math.log(x) + (beta - 1) * Math.log1p(-x) - betaln(alpha, beta);
+}
+
 function betaInv(p: number, alpha: number, beta: number): number {
   return ibetainv(p, alpha, beta);
 }
@@ -109,6 +152,8 @@ function betaVariance(alpha: number, beta: number): number {
 export const beta: BetaDistribution = {
   pdf: betaPdf,
   cdf: betaCdf,
+  sf: betaSf,
+  logpdf: betaLogpdf,
   inv: betaInv,
   mean: betaMean,
   median: betaMedian,
@@ -145,6 +190,41 @@ function kumaraswamyCdf(x: number, alpha: number, beta: number): number {
   return -Math.expm1(beta * Math.log1p(-Math.pow(x, alpha)));
 }
 
+function kumaraswamySf(x: number, alpha: number, beta: number): number {
+  if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= 0) {
+    return 1;
+  }
+  if (x >= 1) {
+    return 0;
+  }
+  const logx = x > 0.5 ? Math.log1p(x - 1) : Math.log(x);
+  const u = alpha * logx;
+  const logOneMinusXa = u > -Math.LN2 ? Math.log(-Math.expm1(u)) : Math.log1p(-Math.exp(u));
+  return Math.exp(beta * logOneMinusXa);
+}
+
+function kumaraswamyLogpdf(x: number, alpha: number, beta: number): number {
+  if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < 0 || x > 1) {
+    return -Infinity;
+  }
+  if (x === 0) {
+    return alpha === 1 ? Math.log(beta) : alpha < 1 ? Infinity : -Infinity;
+  }
+  if (x === 1) {
+    return beta === 1 ? Math.log(alpha) : beta < 1 ? Infinity : -Infinity;
+  }
+  const logx = x > 0.5 ? Math.log1p(x - 1) : Math.log(x);
+  const u = alpha * logx;
+  const logOneMinusXa = u > -Math.LN2 ? Math.log(-Math.expm1(u)) : Math.log1p(-Math.exp(u));
+  return Math.log(alpha) + Math.log(beta) + (alpha - 1) * logx + (beta - 1) * logOneMinusXa;
+}
+
 function kumaraswamyInv(p: number, alpha: number, beta: number): number {
   return Math.pow(-Math.expm1(Math.log1p(-p) / beta), 1 / alpha);
 }
@@ -178,6 +258,8 @@ function kumaraswamyVariance(alpha: number, beta: number): number {
 export const kumaraswamy: KumaraswamyDistribution = {
   pdf: kumaraswamyPdf,
   cdf: kumaraswamyCdf,
+  sf: kumaraswamySf,
+  logpdf: kumaraswamyLogpdf,
   inv: kumaraswamyInv,
   mean: kumaraswamyMean,
   median: kumaraswamyMedian,
@@ -197,6 +279,31 @@ function paretoCdf(x: number, scale: number, shape: number): number {
     return 0;
   }
   return 1 - Math.pow(scale / x, shape);
+}
+
+function paretoSf(x: number, scale: number, shape: number): number {
+  if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < scale) {
+    return 1;
+  }
+  const ratio = scale / x;
+  if (ratio >= 2.2250738585072014e-308) {
+    return Math.pow(ratio, shape);
+  }
+  return Math.exp(shape * (Math.log(scale) - Math.log(x)));
+}
+
+function paretoLogpdf(x: number, scale: number, shape: number): number {
+  if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < scale) {
+    return -Infinity;
+  }
+  const logRatio = x < 2 * scale ? Math.log1p((x - scale) / scale) : Math.log(x) - Math.log(scale);
+  return Math.log(shape) - Math.log(x) - shape * logRatio;
 }
 
 function paretoInv(p: number, scale: number, shape: number): number {
@@ -229,6 +336,8 @@ function paretoVariance(scale: number, shape: number): number | undefined {
 export const pareto: ParetoDistribution = {
   pdf: paretoPdf,
   cdf: paretoCdf,
+  sf: paretoSf,
+  logpdf: paretoLogpdf,
   inv: paretoInv,
   mean: paretoMean,
   median: paretoMedian,

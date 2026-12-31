@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -54,6 +55,60 @@ describe('jStat.exponential', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('is cancellation-free in extreme upper tails, complements cdf, and validates domain', () => {
+      assert.equal(jStat.exponential.sf(-1, 2), 1);
+      assert.equal(jStat.exponential.sf(0, 2), 1);
+      assert.equal(jStat.exponential.sf(Infinity, 2), 0);
+
+      for (const rate of [0.5, 1, 2.5]) {
+        for (const x of [0, 0.25, 1, 2, 5]) {
+          assertApproxEqual(
+            jStat.exponential.cdf(x, rate) + jStat.exponential.sf(x, rate),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(1 - jStat.exponential.cdf(500, 1), 0);
+      assertRelativeEqual(jStat.exponential.sf(500, 1), Math.exp(-500), 1e-12);
+
+      assert.ok(Number.isNaN(jStat.exponential.sf(1, 0)));
+      assert.ok(Number.isNaN(jStat.exponential.sf(1, -2)));
+      assert.ok(Number.isNaN(jStat.exponential.sf(NaN, 2)));
+      assert.ok(Number.isNaN(jStat.exponential.sf(-1, 0)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('handles extreme tails, boundaries, +Infinity, and invalid parameters', () => {
+      assert.equal(jStat.exponential.logpdf(-1, 2), -Infinity);
+      assert.equal(Object.is(jStat.exponential.logpdf(0, 1), 0), true);
+      assertApproxEqual(jStat.exponential.logpdf(0, 2.5), Math.log(2.5), 1e-12);
+      assert.equal(jStat.exponential.logpdf(Infinity, 2), -Infinity);
+      assert.equal(jStat.exponential.logpdf(Infinity, Infinity), -Infinity);
+
+      for (const rate of [0.5, 1, 2.5]) {
+        for (const x of [0, 0.25, 1, 2, 5]) {
+          assertRelativeEqual(
+            Math.exp(jStat.exponential.logpdf(x, rate)),
+            jStat.exponential.pdf(x, rate),
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(jStat.exponential.pdf(1000, 1), 0);
+      assert.equal(jStat.exponential.logpdf(1000, 1), -1000);
+
+      assert.ok(Number.isNaN(jStat.exponential.logpdf(1, 0)));
+      assert.ok(Number.isNaN(jStat.exponential.logpdf(1, -2)));
+      assert.ok(Number.isNaN(jStat.exponential.logpdf(NaN, 2)));
+      assert.ok(Number.isNaN(jStat.exponential.logpdf(Infinity, 0)));
     });
   });
 
@@ -140,9 +195,17 @@ describe('jStat.exponential', () => {
         assertApproxEqual(d1.pdf(x), jStat.exponential.pdf(x, rate), 0);
         assertApproxEqual(d2.pdf(x), jStat.exponential.pdf(x, rate), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.exponential.logpdf(x, rate), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.exponential.logpdf(x, rate), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.exponential.cdf(x, rate), 0);
         assertApproxEqual(d2.cdf(x), jStat.exponential.cdf(x, rate), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.exponential.sf(x, rate), 0);
+        assertApproxEqual(d2.sf(x), jStat.exponential.sf(x, rate), 0);
       }
 
       for (const p of [0, ...pVec]) {
@@ -157,7 +220,7 @@ describe('jStat.exponential', () => {
       }
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.exponential(rate);
       const d2 = new jStat.exponential(rate);
 
@@ -172,6 +235,21 @@ describe('jStat.exponential', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.exponential.logpdf(x, rate)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.exponential.logpdf(x, rate))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -180,6 +258,17 @@ describe('jStat.exponential', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.exponential.cdf(x, rate))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.exponential.sf(x, rate)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.exponential.sf(x, rate))),
         1e-12
       );
 
@@ -223,6 +312,32 @@ describe('jStat.exponential', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.exponential.logpdf(x, rate)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.exponential.logpdf(x, rate))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.exponential.sf(x, rate)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.exponential.sf(x, rate))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -236,8 +351,12 @@ describe('jStat.exponential', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.exponential.sf(0, rate));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), rate);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assertApproxEqual(boundVec.logpdf(0), jStat.exponential.logpdf(0, rate), 0);
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

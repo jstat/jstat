@@ -12,7 +12,7 @@ import {
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
@@ -56,6 +56,8 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
 
     const privateHelpers = [
       'normalPdf',
+      'normalSf',
+      'normalLogpdf',
       'normalMean',
       'normalMedian',
       'normalMode',
@@ -63,6 +65,8 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
       'normalVariance',
       'lognormalPdf',
       'lognormalCdf',
+      'lognormalSf',
+      'lognormalLogpdf',
       'lognormalInv',
       'lognormalMean',
       'lognormalMedian',
@@ -71,6 +75,8 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
       'lognormalVariance',
       'cauchyPdf',
       'cauchyCdf',
+      'cauchySf',
+      'cauchyLogpdf',
       'cauchyInv',
       'cauchyMedian',
       'cauchyMode',
@@ -104,6 +110,8 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
       {
         pdf: normal.pdf.length,
         cdf: normal.cdf.length,
+        sf: normal.sf.length,
+        logpdf: normal.logpdf.length,
         inv: normal.inv.length,
         mean: normal.mean.length,
         median: normal.median.length,
@@ -111,13 +119,26 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
         sample: normal.sample.length,
         variance: normal.variance.length,
       },
-      { pdf: 3, cdf: 3, inv: 3, mean: 1, median: 1, mode: 1, sample: 3, variance: 2 }
+      {
+        pdf: 3,
+        cdf: 3,
+        sf: 3,
+        logpdf: 3,
+        inv: 3,
+        mean: 1,
+        median: 1,
+        mode: 1,
+        sample: 3,
+        variance: 2,
+      }
     );
 
     assert.deepEqual(
       {
         pdf: lognormal.pdf.length,
         cdf: lognormal.cdf.length,
+        sf: lognormal.sf.length,
+        logpdf: lognormal.logpdf.length,
         inv: lognormal.inv.length,
         mean: lognormal.mean.length,
         median: lognormal.median.length,
@@ -125,19 +146,32 @@ describe('normal-lognormal-cauchy leaf module surface, arities, and direct expor
         sample: lognormal.sample.length,
         variance: lognormal.variance.length,
       },
-      { pdf: 3, cdf: 3, inv: 3, mean: 2, median: 1, mode: 2, sample: 3, variance: 2 }
+      {
+        pdf: 3,
+        cdf: 3,
+        sf: 3,
+        logpdf: 3,
+        inv: 3,
+        mean: 2,
+        median: 1,
+        mode: 2,
+        sample: 3,
+        variance: 2,
+      }
     );
 
     assert.deepEqual(
       {
         pdf: cauchy.pdf.length,
         cdf: cauchy.cdf.length,
+        sf: cauchy.sf.length,
+        logpdf: cauchy.logpdf.length,
         inv: cauchy.inv.length,
         median: cauchy.median.length,
         mode: cauchy.mode.length,
         sample: cauchy.sample.length,
       },
-      { pdf: 3, cdf: 3, inv: 3, median: 1, mode: 1, sample: 3 }
+      { pdf: 3, cdf: 3, sf: 3, logpdf: 3, inv: 3, median: 1, mode: 1, sample: 3 }
     );
   });
 
@@ -323,6 +357,40 @@ describe('normal pure core distribution', () => {
       );
     }
   });
+
+  test('sf and logpdf evaluate extreme tails without cancellation/underflow and guard invalid inputs', () => {
+    assertRelativeEqual(normal.sf(25, 0, 1), 3.056696706382561e-138, 1e-12);
+    assertRelativeEqual(normal.sf(2e200, 0, 1e200), normal.sf(2, 0, 1), 1e-12);
+    assertRelativeEqual(normal.sf(1e308, -1e308, 1e308), normal.sf(2, 0, 1), 1e-12);
+    assertApproxEqual(normal.sf(-1.5, 0, 1) + normal.cdf(-1.5, 0, 1), 1, 1e-12);
+    assert.equal(normal.sf(-Infinity, 0, 1), 1);
+    assert.equal(normal.sf(Infinity, 0, 1), 0);
+
+    assertApproxEqual(normal.logpdf(100, 0, 1), -5000.918938533205, 1e-10);
+    assertApproxEqual(
+      normal.logpdf(0, 0, 1e-200),
+      -0.5 * Math.log(2 * Math.PI) - Math.log(1e-200),
+      1e-10
+    );
+    assertApproxEqual(
+      normal.logpdf(1e308, -1e308, 1e308),
+      normal.logpdf(2, 0, 1) - Math.log(1e308),
+      1e-10
+    );
+    assert.equal(normal.logpdf(-Infinity, 0, 1), -Infinity);
+    assert.equal(normal.logpdf(Infinity, 0, 1), -Infinity);
+
+    for (const args of [
+      [0, 0, 0],
+      [0, 0, -1],
+      [0, 0, NaN],
+      [NaN, 0, 1],
+      [0, NaN, 1],
+    ]) {
+      assert.equal(Number.isNaN(normal.sf(...args)), true, `normal.sf(${args})`);
+      assert.equal(Number.isNaN(normal.logpdf(...args)), true, `normal.logpdf(${args})`);
+    }
+  });
 });
 
 describe('lognormal pure core distribution', () => {
@@ -486,6 +554,35 @@ describe('lognormal pure core distribution', () => {
       );
     }
   });
+
+  test('sf and logpdf evaluate extreme tails, support boundaries, and invalid domain guards', () => {
+    assertRelativeEqual(lognormal.sf(Math.exp(25), 0, 1), 3.056696706382561e-138, 1e-12);
+    assertApproxEqual(lognormal.sf(2.5, 0.5, 0.4) + lognormal.cdf(2.5, 0.5, 0.4), 1, 1e-12);
+    assert.equal(lognormal.sf(-1, 0, 1), 1);
+    assert.equal(lognormal.sf(0, 0, 1), 1);
+    assert.equal(lognormal.sf(Infinity, 0, 1), 0);
+
+    assertApproxEqual(lognormal.logpdf(Math.exp(100), 0, 1), -5100.918938533205, 1e-10);
+    assertRelativeEqual(
+      Math.exp(lognormal.logpdf(2.5, 0.5, 0.4)),
+      lognormal.pdf(2.5, 0.5, 0.4),
+      1e-12
+    );
+    assert.equal(lognormal.logpdf(-1, 0, 1), -Infinity);
+    assert.equal(lognormal.logpdf(0, 0, 1), -Infinity);
+    assert.equal(lognormal.logpdf(Infinity, 0, 1), -Infinity);
+
+    for (const args of [
+      [1, 0, 0],
+      [1, 0, -1],
+      [1, 0, NaN],
+      [NaN, 0, 1],
+      [1, NaN, 1],
+    ]) {
+      assert.equal(Number.isNaN(lognormal.sf(...args)), true, `lognormal.sf(${args})`);
+      assert.equal(Number.isNaN(lognormal.logpdf(...args)), true, `lognormal.logpdf(${args})`);
+    }
+  });
 });
 
 describe('cauchy pure core distribution', () => {
@@ -635,6 +732,52 @@ describe('cauchy pure core distribution', () => {
         jStat.cauchy.mode(local, scale),
         'cauchy.mode'
       );
+    }
+  });
+
+  test('sf and logpdf handle far tails, overflow-safe z > 1e8, and invalid domain guards', () => {
+    assertRelativeEqual(cauchy.sf(1e12, 0, 1), 1 / (Math.PI * 1e12), 1e-12);
+    // CR4 regression: representable subnormal upper tails when z = (x - local) / scale overflows
+    const subnormalTail = cauchy.sf(1e300, 0, 1e-10);
+    assert.ok(subnormalTail > 0, `expected positive subnormal tail, got ${subnormalTail}`);
+    assertRelativeEqual(subnormalTail, 1e-310 / Math.PI, 1e-10);
+    const overflowDiffTail = cauchy.sf(1e308, -1e308, 1e-2);
+    assert.ok(
+      overflowDiffTail > 0,
+      `expected positive overflow-diff tail, got ${overflowDiffTail}`
+    );
+    assertRelativeEqual(overflowDiffTail, 5e-311 / Math.PI, 1e-10);
+    assertApproxEqual(cauchy.sf(-5, 0, 1), 1 - Math.atan(0.2) / Math.PI, 1e-12);
+    assertApproxEqual(cauchy.sf(0.5, 0, 1), 0.5 - Math.atan(0.5) / Math.PI, 1e-12);
+    assertRelativeEqual(cauchy.sf(1e308, -1e308, 1e308), cauchy.sf(2, 0, 1), 1e-12);
+    assert.equal(cauchy.sf(-Infinity, 0, 1), 1);
+    assert.equal(cauchy.sf(Infinity, 0, 1), 0);
+
+    assertApproxEqual(cauchy.logpdf(1e200, 0, 1), -Math.log(Math.PI) - 2 * Math.log(1e200), 1e-12);
+    assertApproxEqual(
+      cauchy.logpdf(1e10, 0, 1),
+      -Math.log(Math.PI) - 2 * Math.log(1e10) - Math.log1p(1e-20),
+      1e-12
+    );
+    assertApproxEqual(
+      cauchy.logpdf(1e300, 0, 1e-100),
+      -Math.log(Math.PI) + Math.log(1e-100) - 2 * Math.log(1e300),
+      1e-10
+    );
+    assert.ok(Number.isFinite(cauchy.logpdf(1e308, -1e308, 1)));
+    assert.equal(cauchy.logpdf(-Infinity, 0, 1), -Infinity);
+    assert.equal(cauchy.logpdf(Infinity, 0, 1), -Infinity);
+
+    for (const args of [
+      [0, 0, 0],
+      [0, 0, -1],
+      [0, 0, NaN],
+      [NaN, 0, 1],
+      [0, NaN, 1],
+      [Infinity, Infinity, 1],
+    ]) {
+      assert.equal(Number.isNaN(cauchy.sf(...args)), true, `cauchy.sf(${args})`);
+      assert.equal(Number.isNaN(cauchy.logpdf(...args)), true, `cauchy.logpdf(${args})`);
     }
   });
 });

@@ -13,6 +13,8 @@ function attachGamma(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'gamma'>(jStat, {
     pdf: gamma.pdf,
     cdf: gamma.cdf,
+    sf: gamma.sf,
+    logpdf: gamma.logpdf,
     inv: gamma.inv,
     mean: gamma.mean,
     mode: gamma.mode,
@@ -27,6 +29,8 @@ function attachInvgamma(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'invgamma'>(jStat, {
     pdf: invgamma.pdf,
     cdf: invgamma.cdf,
+    sf: invgamma.sf,
+    logpdf: invgamma.logpdf,
     inv: invgamma.inv,
     mean: invgamma.mean,
     mode: invgamma.mode,
@@ -41,6 +45,8 @@ function attachChisquare(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'chisquare'>(jStat, {
     pdf: chisquare.pdf,
     cdf: chisquare.cdf,
+    sf: chisquare.sf,
+    logpdf: chisquare.logpdf,
     inv: chisquare.inv,
     mean: chisquare.mean,
     median: chisquare.median,
@@ -56,6 +62,8 @@ function attachExponential(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'exponential'>(jStat, {
     pdf: exponential.pdf,
     cdf: exponential.cdf,
+    sf: exponential.sf,
+    logpdf: exponential.logpdf,
     inv: exponential.inv,
     mean: exponential.mean,
     median: exponential.median,
@@ -71,6 +79,8 @@ function attachWeibull(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'weibull'>(jStat, {
     pdf: weibull.pdf,
     cdf: weibull.cdf,
+    sf: weibull.sf,
+    logpdf: weibull.logpdf,
     inv: weibull.inv,
     mean: weibull.mean,
     median: weibull.median,
@@ -86,6 +96,8 @@ function attachCentralF(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'centralF'>(jStat, {
     pdf: centralF.pdf,
     cdf: centralF.cdf,
+    sf: centralF.sf,
+    logpdf: centralF.logpdf,
     inv: centralF.inv,
     mean: centralF.mean,
     mode: centralF.mode,

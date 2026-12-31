@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -61,6 +62,58 @@ describe('jStat.lognormal', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('evaluates cancellation-free upper tails, support boundaries, and validates domain', () => {
+      assert.equal(jStat.lognormal.sf(-1, 0, 1), 1);
+      assert.equal(jStat.lognormal.sf(0, 0, 1), 1);
+      assert.equal(jStat.lognormal.sf(Infinity, 0, 1), 0);
+
+      for (const [mu, sigma] of [[0, 1], [0.5, 0.4]]) {
+        for (const x of [0.25, 1, 2, 5]) {
+          assertApproxEqual(
+            jStat.lognormal.cdf(x, mu, sigma) + jStat.lognormal.sf(x, mu, sigma),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(1 - jStat.lognormal.cdf(Math.exp(25), 0, 1), 0);
+      assertRelativeEqual(jStat.lognormal.sf(Math.exp(25), 0, 1), 3.056696706382561e-138, 1e-12);
+
+      assert.ok(Number.isNaN(jStat.lognormal.sf(1, 0, 0)));
+      assert.ok(Number.isNaN(jStat.lognormal.sf(1, 0, -1)));
+      assert.ok(Number.isNaN(jStat.lognormal.sf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.lognormal.sf(1, NaN, 1)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('evaluates direct log-density in extreme tails, boundaries, and invalid params', () => {
+      assert.equal(jStat.lognormal.logpdf(-1, 0, 1), -Infinity);
+      assert.equal(jStat.lognormal.logpdf(0, 0, 1), -Infinity);
+      assert.equal(jStat.lognormal.logpdf(Infinity, 0, 1), -Infinity);
+
+      for (const [mu, sigma] of [[0, 1], [0.5, 0.4]]) {
+        for (const x of [0.25, 1, 2, 5]) {
+          assertRelativeEqual(
+            Math.exp(jStat.lognormal.logpdf(x, mu, sigma)),
+            jStat.lognormal.pdf(x, mu, sigma),
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(jStat.lognormal.pdf(Math.exp(100), 0, 1), 0);
+      assertApproxEqual(jStat.lognormal.logpdf(Math.exp(100), 0, 1), -5100.918938533205, 1e-10);
+
+      assert.ok(Number.isNaN(jStat.lognormal.logpdf(1, 0, 0)));
+      assert.ok(Number.isNaN(jStat.lognormal.logpdf(1, 0, -1)));
+      assert.ok(Number.isNaN(jStat.lognormal.logpdf(NaN, 0, 1)));
+      assert.ok(Number.isNaN(jStat.lognormal.logpdf(1, NaN, 1)));
     });
   });
 
@@ -157,9 +210,17 @@ describe('jStat.lognormal', () => {
         assertApproxEqual(d1.pdf(x), jStat.lognormal.pdf(x, mu, sigma), 0);
         assertApproxEqual(d2.pdf(x), jStat.lognormal.pdf(x, mu, sigma), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.lognormal.logpdf(x, mu, sigma), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.lognormal.logpdf(x, mu, sigma), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.lognormal.cdf(x, mu, sigma), 0);
         assertApproxEqual(d2.cdf(x), jStat.lognormal.cdf(x, mu, sigma), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.lognormal.sf(x, mu, sigma), 0);
+        assertApproxEqual(d2.sf(x), jStat.lognormal.sf(x, mu, sigma), 0);
       }
 
       for (const p of pVec) {
@@ -174,7 +235,7 @@ describe('jStat.lognormal', () => {
       }
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.lognormal(mu, sigma);
       const d2 = new jStat.lognormal(mu, sigma);
 
@@ -189,6 +250,21 @@ describe('jStat.lognormal', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.lognormal.logpdf(x, mu, sigma)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.lognormal.logpdf(x, mu, sigma))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -197,6 +273,17 @@ describe('jStat.lognormal', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.lognormal.cdf(x, mu, sigma))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.lognormal.sf(x, mu, sigma)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.lognormal.sf(x, mu, sigma))),
         1e-12
       );
 
@@ -240,6 +327,32 @@ describe('jStat.lognormal', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.lognormal.logpdf(x, mu, sigma)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.lognormal.logpdf(x, mu, sigma))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.lognormal.sf(x, mu, sigma)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.lognormal.sf(x, mu, sigma))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -253,8 +366,12 @@ describe('jStat.lognormal', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.lognormal.sf(0, mu, sigma));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assert.equal(boundVec.logpdf(0), jStat.lognormal.logpdf(0, mu, sigma));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

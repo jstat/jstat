@@ -93,7 +93,7 @@ export interface JStatMatrixStatics<TInstance> {
   zeros(rows: number, cols?: number): Matrix;
 }
 
-/** Static special mathematical functions and 1.x-signature samplers attached to `jStat` (21 keys). */
+/** Static special mathematical functions and 1.x-signature samplers attached to `jStat` (22 keys). */
 export interface JStatSpecialStatics {
   betacf(x: number, a: number, b: number): number;
   betafn(x: number, y: number): number | undefined;
@@ -118,6 +118,7 @@ export interface JStatSpecialStatics {
   randg(shape: number | undefined, n: number, m?: number): Matrix;
   randn(): number;
   randn(n: number, m?: number): Matrix;
+  uppRegGamma(a: number, x: number): number;
 }
 
 /** Prototype matrix operations and factory shortcuts attached to `jStat.prototype` (15 keys). */

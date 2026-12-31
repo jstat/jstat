@@ -156,6 +156,11 @@ function assertUmdBundleInVm(bundlePath, label) {
   assert.strictEqual(browserJStat.fn, browserJStat.prototype);
   assert.strictEqual(browserJStat.mean([2, 4, 6]), 4);
   assert.strictEqual(browserJStat.normal.cdf(0, 0, 1), 0.5);
+  const browserQ = browserJStat.uppRegGamma(2, 161.1336015828745 / 2);
+  assert.ok(
+    Math.abs(browserQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13,
+    `${label} browser uppRegGamma checkpoint`
+  );
   assert.strictEqual(new browserJStat([1, 2, 3]).sum(), 6);
   assert.deepStrictEqual(
     cloneVmArray(
@@ -205,6 +210,11 @@ function assertUmdBundleInVm(bundlePath, label) {
   assert.strictEqual(amdJStat.jStat, amdJStat);
   assert.strictEqual(amdJStat([1, 2, 3]).mean(), 2);
   assert.strictEqual(new amdJStat([2, 4, 6]).sum(), 12);
+  const amdQ = amdJStat.uppRegGamma(2, 161.1336015828745 / 2);
+  assert.ok(
+    Math.abs(amdQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13,
+    `${label} AMD uppRegGamma checkpoint`
+  );
   assertExactSurface(
     amdJStat,
     EXPECTED_STATIC_KEYS,
@@ -338,7 +348,7 @@ assert.strictEqual(destructured, jStat);
 assert.strictEqual(jStat.jStat, jStat);
 assert.strictEqual(jStat.fn, jStat.prototype);
 assert.strictEqual(globalThis.jStat, undefined);
-assert.strictEqual(Object.keys(jStat).length, 181);
+assert.strictEqual(Object.keys(jStat).length, 182);
 assert.strictEqual(Object.keys(jStat.prototype).length, 104);
 
 const called = jStat([1, 2, 3]);
@@ -348,6 +358,8 @@ assert.strictEqual(called.mean(), 2);
 assert.deepStrictEqual(constructed.transpose().toArray(), [[1, 3], [2, 4]]);
 assert.strictEqual(jStat.normal(0, 1).cdf(0), 0.5);
 assert.strictEqual(jStat.gammafn(5), 24);
+const cjsQ = jStat.uppRegGamma(2, 161.1336015828745 / 2);
+assert.ok(Math.abs(cjsQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
 
 const fit = jStat.models.ols([1, 3, 5], [[1, 0], [1, 1], [1, 2]]);
 assert.ok(Math.abs(fit.coef[0] - 1) < 1e-12);
@@ -379,6 +391,7 @@ import jStat, {
   randn,
   rungekutta,
   stdev,
+  uppRegGamma,
 } from 'jstat';
 import * as ns from 'jstat';
 
@@ -391,9 +404,9 @@ assert.strictEqual(ns.jStat, jStat);
 assert.strictEqual(jStat.jStat, jStat);
 assert.strictEqual(jStat.fn, jStat.prototype);
 assert.strictEqual(globalThis.jStat, undefined);
-assert.strictEqual(Object.keys(jStat).length, 181);
+assert.strictEqual(Object.keys(jStat).length, 182);
 assert.strictEqual(Object.keys(jStat.prototype).length, 104);
-assert.strictEqual(Object.keys(ns).length, 184);
+assert.strictEqual(Object.keys(ns).length, 185);
 
 assert.strictEqual(jStat([1, 2, 3]).mean(), 2);
 assert.strictEqual(new jStat([2, 4, 6]).sum(), 12);
@@ -402,6 +415,9 @@ assert.strictEqual(JSTAT_V2_VERSION, '2.0.0');
 assert.strictEqual(mean([1, 2, 3, 4]), 2.5);
 assert.ok(Math.abs(stdev([1, 2, 3, 4], true) - Math.sqrt(5 / 3)) < 1e-12);
 assert.strictEqual(gammafn(5), 24);
+assert.strictEqual(jStat.uppRegGamma, uppRegGamma);
+const esmQ = uppRegGamma(2, 161.1336015828745 / 2);
+assert.ok(Math.abs(esmQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
 assert.strictEqual(normal.cdf(0, 0, 1), 0.5);
 
 const fit = ols([1, 3, 5], [[1, 0], [1, 1], [1, 2]]);
@@ -469,8 +485,12 @@ assert.strictEqual(typeof min, 'function');
 assert.strictEqual(minDestructured, min);
 assert.strictEqual(min.jStat, min);
 assert.strictEqual(new min([2, 4, 6]).mean(), 4);
-assert.strictEqual(Object.keys(min).length, 181);
+assert.strictEqual(Object.keys(min).length, 182);
 assert.strictEqual(Object.keys(min.prototype).length, 104);
+const umdQ = umd.uppRegGamma(2, 161.1336015828745 / 2);
+const minQ = min.uppRegGamma(2, 161.1336015828745 / 2);
+assert.ok(Math.abs(umdQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
+assert.ok(Math.abs(minQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
 `
     );
   });

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { v1Test, v2Test } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, v1Test, v2Test } = require('../helpers.js');
 const {
   EXPECTED_STATIC_KEYS,
   EXPECTED_PROTOTYPE_KEYS_V1,
@@ -24,6 +24,58 @@ const {
 const mainBundlePath = resolveTargetBundlePath();
 const minBundlePath = path.resolve(__dirname, '..', '..', 'dist', 'jstat.min.js');
 const bundleSource = fs.readFileSync(mainBundlePath, 'utf8');
+
+function assertM08BundleSmoke(bundle, label) {
+  assertRelativeEqual(
+    bundle.uppRegGamma(2, 161.1336015828745 / 2),
+    8.352114133839945e-34,
+    1e-13,
+    `${label}: uppRegGamma`
+  );
+  assertRelativeEqual(
+    bundle.chisquare.sf(161.1336015828745, 4),
+    8.352114133839941e-34,
+    1e-13,
+    `${label}: chisquare.sf`
+  );
+  assertRelativeEqual(
+    bundle.chisquare(4).sf(161.1336015828745),
+    8.352114133839941e-34,
+    1e-13,
+    `${label}: chisquare().sf`
+  );
+  assertApproxEqual(
+    bundle.normal.logpdf(100, 0, 1),
+    -5000.918938533205,
+    1e-10,
+    `${label}: normal.logpdf`
+  );
+  assertApproxEqual(
+    bundle.normal(0, 1).logpdf(100),
+    -5000.918938533205,
+    1e-10,
+    `${label}: normal().logpdf`
+  );
+  assert.equal(bundle.binomial.inv(0.016462853, 200, 0.3), 46, `${label}: binomial.inv`);
+  assert.equal(bundle.binomial(200, 0.3).inv(0.016462853), 46, `${label}: binomial().inv`);
+  assertRelativeEqual(
+    bundle.noncentralt.inv(0.5, 10, 2),
+    2.05369115111849,
+    1e-10,
+    `${label}: noncentralt.inv`
+  );
+  assertRelativeEqual(
+    bundle.noncentralt(10, 2).inv(0.5),
+    2.05369115111849,
+    1e-10,
+    `${label}: noncentralt().inv`
+  );
+  assert.throws(
+    () => bundle.tukey(3, 10).logpdf(2),
+    (err) => err && err.name === 'TypeError',
+    `${label}: tukey().logpdf throws TypeError`
+  );
+}
 
 describe('jStat UMD AMD loading', () => {
   test('registers factory via define with amd set and returns working jStat', () => {
@@ -67,6 +119,7 @@ describe('jStat UMD AMD loading', () => {
       ]
     );
     assert.equal(new amdJStat([1, 2, 3]).sum(), 6);
+    assertM08BundleSmoke(amdJStat, 'AMD');
     assert.equal(global.jStat, undefined);
   });
 });
@@ -98,6 +151,7 @@ describe('jStat UMD browser global loading', () => {
       ]
     );
     assert.equal(new browserJStat([3, 6, 9]).mean(), 6);
+    assertM08BundleSmoke(browserJStat, 'browser');
     assert.equal(global.jStat, undefined);
   });
 });
@@ -128,6 +182,7 @@ describe('dist/jstat.min.js loading and surface parity', () => {
       ]
     );
     assert.equal(minJStat.normal.cdf(0, 0, 1), 0.5);
+    assertM08BundleSmoke(minJStat, 'min');
   });
 
   test('exposes exact static surface and matches main bundle static keys', () => {

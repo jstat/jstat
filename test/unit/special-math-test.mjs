@@ -22,6 +22,7 @@ import {
   loggam,
   lowRegGamma,
   permutation,
+  uppRegGamma,
 } from '../../src/core/special.ts';
 
 const require = createRequire(import.meta.url);
@@ -50,6 +51,7 @@ const EXPECTED_EXPORTS = [
   'permutation',
   'randg',
   'randn',
+  'uppRegGamma',
 ];
 
 function computeBt(x, a, b) {
@@ -57,7 +59,7 @@ function computeBt(x, a, b) {
 }
 
 describe('src/core/special.ts module surface', () => {
-  test('exports exactly the 21 pure special functions and hides private helpers and tables', () => {
+  test('exports exactly the 22 pure special functions and hides private helpers and tables', () => {
     const exportedKeys = Object.keys(specialModule).sort();
     assert.deepEqual(exportedKeys, EXPECTED_EXPORTS);
 
@@ -260,6 +262,65 @@ describe('lowRegGamma, gammap, and gammapinv', () => {
 
     for (const p of probs) {
       assertApproxEqual(gammapinv(p, 1), -Math.log(1 - p), 1e-7, `gammapinv(${p}, 1)`);
+    }
+  });
+});
+
+describe('uppRegGamma', () => {
+  test('matches #182 extreme upper-tail checkpoint, closed forms, and lowRegGamma complementarity', () => {
+    assertRelativeEqual(
+      uppRegGamma(2, 161.1336015828745 / 2),
+      8.352114133839945e-34,
+      1e-13,
+      'Q(2, 161.1336015828745 / 2)'
+    );
+
+    for (const x of [0.5, 1, 1.99, 2, 2.01, 5, 10]) {
+      assertApproxEqual(uppRegGamma(1, x), Math.exp(-x), 1e-12, `Q(1, ${x})`);
+    }
+    for (const x of [0.5, 2, 3, 5, 10]) {
+      assertApproxEqual(uppRegGamma(2, x), (1 + x) * Math.exp(-x), 1e-12, `Q(2, ${x})`);
+    }
+    for (const x of [0.25, 1, 1.5, 2, 4]) {
+      assertApproxEqual(uppRegGamma(0.5, x), erfc(Math.sqrt(x)), 1e-10, `Q(0.5, ${x})`);
+    }
+
+    for (const a of [0.5, 1, 2, 5, 10]) {
+      for (const x of [0.25, a, a + 1, a + 5]) {
+        assertApproxEqual(
+          lowRegGamma(a, x) + uppRegGamma(a, x),
+          1,
+          1e-12,
+          `P(${a}, ${x}) + Q(${a}, ${x})`
+        );
+      }
+    }
+  });
+
+  test('enforces zero, infinity, and out-of-domain NaN boundaries', () => {
+    for (const a of [0.5, 1, 2, 172]) {
+      assert.equal(Object.is(uppRegGamma(a, 0), 1), true, `uppRegGamma(${a}, 0)`);
+      assert.equal(Object.is(uppRegGamma(a, Infinity), 0), true, `uppRegGamma(${a}, Infinity)`);
+    }
+
+    for (const [a, x] of [
+      [2, -1],
+      [172, -1],
+      [0.5, -0.01],
+      [0, 1],
+      [-1, 1],
+      [0, 0],
+      [-2, -1],
+      [NaN, 0],
+      [NaN, 1],
+      [1, NaN],
+      [Infinity, 0],
+      [Infinity, 1],
+      [Infinity, Infinity],
+      [-Infinity, 1],
+      [1, -Infinity],
+    ]) {
+      assert.equal(Number.isNaN(uppRegGamma(a, x)), true, `uppRegGamma(${a}, ${x})`);
     }
   });
 });

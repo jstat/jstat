@@ -6,7 +6,7 @@ import { centralFCdf } from '../../src/core/distributions/continuous-gamma/expon
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
 const TOL_6 = 1e-6;
@@ -96,6 +96,57 @@ describe('exponential pure core distribution', () => {
       assert.equal(Object.is(exponential.mode(rate), jStat.exponential.mode(rate)), true);
       assert.equal(Object.is(exponential.variance(rate), jStat.exponential.variance(rate)), true);
     }
+  });
+
+  test('sf and logpdf are cancellation-free, handle extreme tails, +Infinity, and invalid params', () => {
+    withPoisonedMathRandom(() => {
+      for (const rate of [0.5, 1, 2.5, 5]) {
+        for (const x of [0, 0.1, 0.5, 1, 2, 5]) {
+          assertApproxEqual(exponential.cdf(x, rate) + exponential.sf(x, rate), 1, EXACT_TOL);
+          assertRelativeEqual(
+            Math.exp(exponential.logpdf(x, rate)),
+            exponential.pdf(x, rate),
+            EXACT_TOL
+          );
+        }
+      }
+
+      // Extreme tail where 1 - cdf cancels to 0 and pdf underflows to 0
+      assert.equal(1 - exponential.cdf(500, 1), 0);
+      assertRelativeEqual(exponential.sf(500, 1), Math.exp(-500), EXACT_TOL);
+      assert.equal(exponential.pdf(1000, 1), 0);
+      assert.equal(exponential.logpdf(1000, 1), -1000);
+
+      // Support boundaries, +0 at (0, 1), infinite rate, and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(exponential.sf(-1, 2), 1);
+      assert.equal(exponential.sf(-Infinity, 2), 1);
+      assert.equal(exponential.sf(0, 2), 1);
+      assert.equal(exponential.sf(Infinity, 2), 0);
+      assert.equal(exponential.sf(1, Infinity), 0);
+
+      assert.equal(exponential.logpdf(-1, 2), -Infinity);
+      assert.equal(exponential.logpdf(-Infinity, 2), -Infinity);
+      assert.equal(Object.is(exponential.logpdf(0, 1), 0), true);
+      assertApproxEqual(exponential.logpdf(0, 2.5), Math.log(2.5), EXACT_TOL);
+      assert.equal(exponential.logpdf(Infinity, 0.5), -Infinity);
+      assert.equal(exponential.logpdf(Infinity, 2), -Infinity);
+      assert.equal(exponential.logpdf(Infinity, Infinity), -Infinity);
+
+      // Invalid params and NaN guards
+      for (const [x, rate] of [
+        [NaN, 2],
+        [1, 0],
+        [1, -2],
+        [1, NaN],
+        [-1, 0],
+        [0, -1],
+        [Infinity, 0],
+        [Infinity, -2],
+      ]) {
+        assert.equal(Number.isNaN(exponential.sf(x, rate)), true);
+        assert.equal(Number.isNaN(exponential.logpdf(x, rate)), true);
+      }
+    });
   });
 });
 
@@ -218,6 +269,88 @@ describe('weibull pure core distribution (scale-first parameter order)', () => {
         TOL_7
       );
     }
+  });
+
+  test('sf and logpdf preserve scale-first order, avoid overflow/underflow, and handle poles/+Infinity/NaN', () => {
+    withPoisonedMathRandom(() => {
+      for (const [scale, shape] of [
+        [1, 0.5],
+        [2, 1],
+        [2, 1.5],
+        [1, 2],
+      ]) {
+        for (const x of [0.1, 0.5, 1, 2, 4]) {
+          assertApproxEqual(
+            weibull.cdf(x, scale, shape) + weibull.sf(x, scale, shape),
+            1,
+            EXACT_TOL
+          );
+          assertRelativeEqual(
+            Math.exp(weibull.logpdf(x, scale, shape)),
+            weibull.pdf(x, scale, shape),
+            EXACT_TOL
+          );
+        }
+      }
+
+      // Scale-first asymmetry: (scale=2, shape=1) !== (scale=1, shape=2)
+      assert.notEqual(weibull.sf(2, 2, 1), weibull.sf(2, 1, 2));
+      assert.notEqual(weibull.logpdf(2, 2, 1), weibull.logpdf(2, 1, 2));
+
+      // Extreme upper tail where 1 - cdf cancels to 0 and pdf underflows to 0
+      assert.equal(1 - weibull.cdf(10, 1, 2), 0);
+      assertRelativeEqual(weibull.sf(10, 1, 2), Math.exp(-100), EXACT_TOL);
+      assert.equal(weibull.pdf(100, 1, 2), 0);
+      assertApproxEqual(weibull.logpdf(100, 1, 2), -9994.701682633451, 1e-9);
+
+      // Ratio overflow/underflow fallback for extreme scale/x pairs (CR3 exact numerical power terms)
+      assertRelativeEqual(weibull.sf(1e200, 1e-200, 0.001), 0.08111507678432228, EXACT_TOL);
+      assertRelativeEqual(weibull.sf(1e-200, 1e200, 0.001), 0.6715900491278007, EXACT_TOL);
+      assertApproxEqual(
+        weibull.logpdf(1e-200, 1e200, 0.001),
+        196.6 * Math.LN10 - Math.pow(10, -0.4),
+        1e-11
+      );
+      assertApproxEqual(
+        weibull.logpdf(1e200, 1e-200, 0.001),
+        -202.6 * Math.LN10 - Math.pow(10, 0.4),
+        1e-11
+      );
+
+      // Support boundaries, poles, +0 at (0, 1, 1), and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(weibull.sf(-1, 2, 1.5), 1);
+      assert.equal(weibull.sf(-Infinity, 2, 1.5), 1);
+      assert.equal(weibull.sf(0, 2, 1.5), 1);
+      assert.equal(weibull.sf(Infinity, 2, 1.5), 0);
+
+      assert.equal(weibull.logpdf(-1, 2, 1.5), -Infinity);
+      assert.equal(weibull.logpdf(-Infinity, 2, 1.5), -Infinity);
+      assert.equal(weibull.logpdf(0, 2, 0.5), Infinity);
+      assert.equal(Object.is(weibull.logpdf(0, 1, 1), 0), true);
+      assertApproxEqual(weibull.logpdf(0, 2, 1), -Math.log(2), EXACT_TOL);
+      assert.equal(weibull.logpdf(0, 2, 2), -Infinity);
+      for (const shape of [0.5, 1, 2]) {
+        assert.equal(weibull.logpdf(Infinity, 2, shape), -Infinity);
+      }
+
+      // Invalid params and NaN guards
+      for (const [x, scale, shape] of [
+        [NaN, 2, 1.5],
+        [1, 0, 1.5],
+        [1, -2, 1.5],
+        [1, NaN, 1.5],
+        [1, 2, 0],
+        [1, 2, -1],
+        [1, 2, NaN],
+        [-1, 0, 1.5],
+        [0, 2, 0],
+        [Infinity, 0, 1.5],
+        [Infinity, 2, -1],
+      ]) {
+        assert.equal(Number.isNaN(weibull.sf(x, scale, shape)), true);
+        assert.equal(Number.isNaN(weibull.logpdf(x, scale, shape)), true);
+      }
+    });
   });
 });
 
@@ -417,6 +550,101 @@ describe('centralF pure core distribution and centralFCdf leaf helper', () => {
       assert.equal(Object.is(centralF.mode(df1, df2), jStat.centralF.mode(df1, df2)), true);
       assert.equal(Object.is(centralF.variance(df1, df2), jStat.centralF.variance(df1, df2)), true);
     }
+  });
+
+  test('sf and logpdf prevent overflow/cancellation (FA-fec745c4cf89, FA-00905b37e37b) and validate domain', () => {
+    withPoisonedMathRandom(() => {
+      for (const [df1, df2] of [
+        [1, 3],
+        [2, 10],
+        [5, 12],
+        [10, 20],
+      ]) {
+        for (const x of [0.1, 0.5, 1, 2, 5]) {
+          assertApproxEqual(centralF.cdf(x, df1, df2) + centralF.sf(x, df1, df2), 1, EXACT_TOL);
+          assertRelativeEqual(
+            Math.exp(centralF.logpdf(x, df1, df2)),
+            centralF.pdf(x, df1, df2),
+            EXACT_TOL
+          );
+        }
+      }
+
+      // FA-fec745c4cf89: df1 * x overflows to Infinity, scaled ratio preserves representable 1e-308 tail
+      assertRelativeEqual(centralF.sf(1e308, 4, 2), 1e-308, EXACT_TOL);
+
+      // Small-x complement guard avoids z rounding to 1 while df2 >> df1 stays cancellation-free
+      assertRelativeEqual(
+        centralF.sf(1e-20, 0.02, 2),
+        1 - Math.pow((0.02 * 1e-20) / (0.02 * 1e-20 + 2), 0.01),
+        EXACT_TOL
+      );
+      assert.equal(1 - centralF.cdf(50, 10, 1000), 0);
+      assertRelativeEqual(centralF.sf(50, 10, 1000), 3.0003813684080655e-81, EXACT_TOL);
+
+      // Log-ratio / log-space underflow tail & infinite-df branches in centralF.sf (CR1)
+      // Closed-form F(2, d) survival: (d / (2x + d))^(d / 2) = exp((d / 2) * (ln(d) - ln(2) - ln(x)))
+      const f2dRef = Math.exp(0.5e-16 * (Math.log(1e-16) - Math.LN2 - Math.log(1e308)));
+      assert.equal(centralF.sf(1e308, 2, 1e-16) < 1, true);
+      assertApproxEqual(centralF.sf(1e308, 2, 1e-16), f2dRef, 1e-15);
+      assertRelativeEqual(
+        centralF.sf(1e308, 2, 0.5),
+        Math.exp(0.25 * (Math.log(0.5) - Math.LN2 - Math.log(1e308))),
+        EXACT_TOL
+      );
+      assertApproxEqual(centralF.sf(1e308, 1, 1e-16), 0.9999999999999627, 1e-15);
+      assert.equal(centralF.sf(1e308, 1e200, 1e-200), 1);
+      assertRelativeEqual(centralF.sf(1e308, 1e200, 2), 1e-308, EXACT_TOL);
+      assertRelativeEqual(centralF.sf(1, 1e308, 1), 0.6826894921370859, EXACT_TOL);
+      assert.equal(centralF.sf(1e308, 2, 1000), 0);
+      assert.equal(centralF.sf(1e308, 1, 1e308), 0);
+      assert.equal(centralF.sf(1e-200, 1e-200, 1e200), 1);
+      assert.equal(centralF.sf(1, Infinity, 2), 0);
+      assert.equal(centralF.sf(1, 4, Infinity), 1);
+
+      // Extreme-tail & large-df logpdf
+      assertApproxEqual(centralF.logpdf(1e308, 4, 2), -1418.3924172843322, 1e-9);
+      assert.equal(centralF.pdf(1e100, 10, 20), 0);
+      assertApproxEqual(centralF.logpdf(1e100, 10, 20), -2516.700790615542, 1e-9);
+      assertApproxEqual(
+        centralF.logpdf(1, 2000, 2000),
+        Math.log(centralF.pdf(1, 2000, 2000)),
+        EXACT_TOL
+      );
+
+      // Support boundaries, poles, +0 at (0, 2, df2), and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(centralF.sf(-1, 5, 10), 1);
+      assert.equal(centralF.sf(-Infinity, 5, 10), 1);
+      assert.equal(centralF.sf(0, 5, 10), 1);
+      assert.equal(centralF.sf(Infinity, 5, 10), 0);
+
+      assert.equal(centralF.logpdf(-1, 5, 10), -Infinity);
+      assert.equal(centralF.logpdf(-Infinity, 5, 10), -Infinity);
+      assert.equal(centralF.logpdf(0, 1, 5), Infinity);
+      assert.equal(Object.is(centralF.logpdf(0, 2, 10), 0), true);
+      assert.equal(centralF.logpdf(0, 4, 10), -Infinity);
+      for (const df1 of [1, 2, 4]) {
+        assert.equal(centralF.logpdf(Infinity, df1, 5), -Infinity);
+      }
+
+      // Invalid params and NaN guards
+      for (const [x, df1, df2] of [
+        [NaN, 4, 6],
+        [1, 0, 6],
+        [1, -2, 6],
+        [1, NaN, 6],
+        [1, 4, 0],
+        [1, 4, -2],
+        [1, 4, NaN],
+        [-1, 0, 6],
+        [0, 4, 0],
+        [Infinity, 0, 6],
+        [Infinity, 4, -1],
+      ]) {
+        assert.equal(Number.isNaN(centralF.sf(x, df1, df2)), true);
+        assert.equal(Number.isNaN(centralF.logpdf(x, df1, df2)), true);
+      }
+    });
   });
 });
 

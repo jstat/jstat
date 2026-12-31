@@ -17,6 +17,7 @@ const { jStat: legacyJStat, withOracleSeededRandom } = require('../../fixtures/o
 const {
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   createSeededRandom,
   deferred,
 } = require('../../helpers.js');
@@ -98,7 +99,7 @@ const EXPECTED_STATIC_KEYS = [
   'combination combinationln copy create cumreduce diag diagonal dimensions erf erfc',
   'erfcinv extend factorial factorialln fn gammafn gammaln gammap gammapinv ibeta',
   'ibetainv identity jStat loggam lowRegGamma map ones permutation rand randg randn',
-  'row rowa rows seq setRandom slice sliceAssign symmetric transpose utils zeros',
+  'row rowa rows seq setRandom slice sliceAssign symmetric transpose uppRegGamma utils zeros',
 ]
   .join(' ')
   .split(' ');
@@ -112,7 +113,7 @@ const EXPECTED_PROTOTYPE_KEYS = [
   .split(' ');
 
 describe('attachMatrixMethods surface, base preservation, and isolation', () => {
-  test('attaches exact 54 static keys and 29 prototype keys without overwriting base members', () => {
+  test('attaches exact 55 static keys and 29 prototype keys without overwriting base members', () => {
     const base = createBaseJStat();
     const { map, cumreduce, alter, toArray } = base.prototype;
     const { _init, extend, setRandom, utils } = base;
@@ -120,7 +121,7 @@ describe('attachMatrixMethods surface, base preservation, and isolation', () => 
     attachMatrixMethods(base);
 
     assert.deepEqual(Object.keys(base).sort(), EXPECTED_STATIC_KEYS);
-    assert.strictEqual(Object.keys(base).length, 54);
+    assert.strictEqual(Object.keys(base).length, 55);
     assert.deepEqual(Object.keys(base.prototype).sort(), EXPECTED_PROTOTYPE_KEYS);
     assert.strictEqual(Object.keys(base.prototype).length, 29);
 
@@ -782,8 +783,8 @@ describe('matrix prototype methods (15 keys)', () => {
   });
 });
 
-describe('special function statics (21 keys) and prototype wrappers (5 keys)', () => {
-  test('19 deterministic special statics match core exports, legacy oracle, and boundary contracts', () => {
+describe('special function statics (22 keys) and prototype wrappers (5 keys)', () => {
+  test('20 deterministic special statics match core exports, legacy oracle, and boundary contracts', () => {
     const jStat = createFacade();
     const oracleChecks = [
       ['gammaln', [5]],
@@ -811,6 +812,14 @@ describe('special function statics (21 keys) and prototype wrappers (5 keys)', (
       assert.strictEqual(jStat[name], coreSpecial[name], `jStat.${name} should match coreSpecial`);
       assertApproxEqual(jStat[name](...args), legacyJStat[name](...args), 1e-6, name);
     }
+
+    assert.strictEqual(
+      jStat.uppRegGamma,
+      coreSpecial.uppRegGamma,
+      'jStat.uppRegGamma should match coreSpecial'
+    );
+    assert.strictEqual(legacyJStat.uppRegGamma, undefined);
+    assertRelativeEqual(jStat.uppRegGamma(2, 161.1336015828745 / 2), 8.352114133839945e-34, 1e-13);
 
     assert.strictEqual(jStat.betafn(0, 1), undefined);
     assert.strictEqual(jStat.betafn(1, -1), undefined);

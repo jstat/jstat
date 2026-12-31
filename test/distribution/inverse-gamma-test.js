@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -63,6 +64,62 @@ describe('jStat.invgamma', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('is cancellation-free in extreme upper tails, complements cdf, and validates domain', () => {
+      assert.equal(jStat.invgamma.sf(-1, 3, 2), 1);
+      assert.equal(jStat.invgamma.sf(0, 3, 2), 1);
+      assert.equal(jStat.invgamma.sf(Infinity, 3, 2), 0);
+
+      for (const [shape, scale] of [[1, 1], [3, 2], [10, 2]]) {
+        for (const x of [0.25, 0.5, 1, 2, 5]) {
+          assertApproxEqual(
+            jStat.invgamma.cdf(x, shape, scale) + jStat.invgamma.sf(x, shape, scale),
+            1,
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(1 - jStat.invgamma.cdf(1e10, 5, 2), 0);
+      assertRelativeEqual(jStat.invgamma.sf(1e10, 5, 2), 2.666666666222214e-51, 1e-12);
+      assertRelativeEqual(jStat.invgamma.sf(1e300, 0.25, 1e-100), 1.103262651320828e-100, 1e-12);
+      assert.ok(jStat.invgamma.sf(2, 1e-15, 1) <= 1);
+      assertApproxEqual(jStat.invgamma.sf(2, 1e-15, 1), 1 - 5.59773594776161e-16, 1e-15);
+
+      assert.ok(Number.isNaN(jStat.invgamma.sf(1, 0, 2)));
+      assert.ok(Number.isNaN(jStat.invgamma.sf(1, 3, -1)));
+      assert.ok(Number.isNaN(jStat.invgamma.sf(NaN, 3, 2)));
+      assert.ok(Number.isNaN(jStat.invgamma.sf(0, 0, 2)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('handles extreme tails, boundaries, +Infinity, and invalid parameters', () => {
+      assert.equal(jStat.invgamma.logpdf(-1, 3, 2), -Infinity);
+      assert.equal(jStat.invgamma.logpdf(0, 3, 2), -Infinity);
+      assert.equal(jStat.invgamma.logpdf(Infinity, 3, 2), -Infinity);
+      assert.equal(jStat.invgamma.logpdf(Infinity, Infinity, 2), -Infinity);
+
+      for (const [shape, scale] of [[1, 1], [3, 2], [10, 2]]) {
+        for (const x of [0.25, 0.5, 1, 2, 5]) {
+          assertRelativeEqual(
+            Math.exp(jStat.invgamma.logpdf(x, shape, scale)),
+            jStat.invgamma.pdf(x, shape, scale),
+            1e-12
+          );
+        }
+      }
+
+      assert.equal(jStat.invgamma.pdf(1e300, 2, 1), 0);
+      assertApproxEqual(jStat.invgamma.logpdf(1e300, 2, 1), -2072.326583694641, 1e-9);
+
+      assert.ok(Number.isNaN(jStat.invgamma.logpdf(1, 0, 2)));
+      assert.ok(Number.isNaN(jStat.invgamma.logpdf(1, 3, -1)));
+      assert.ok(Number.isNaN(jStat.invgamma.logpdf(NaN, 3, 2)));
+      assert.ok(Number.isNaN(jStat.invgamma.logpdf(Infinity, 0, 2)));
     });
   });
 
@@ -165,9 +222,17 @@ describe('jStat.invgamma', () => {
         assertApproxEqual(d1.pdf(x), jStat.invgamma.pdf(x, shape, scale), 0);
         assertApproxEqual(d2.pdf(x), jStat.invgamma.pdf(x, shape, scale), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.invgamma.logpdf(x, shape, scale), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.invgamma.logpdf(x, shape, scale), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.invgamma.cdf(x, shape, scale), 0);
         assertApproxEqual(d2.cdf(x), jStat.invgamma.cdf(x, shape, scale), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.invgamma.sf(x, shape, scale), 0);
+        assertApproxEqual(d2.sf(x), jStat.invgamma.sf(x, shape, scale), 0);
       }
 
       for (const p of pVec) {
@@ -186,7 +251,7 @@ describe('jStat.invgamma', () => {
       assert.equal(jStat.invgamma(2, 4).variance(), undefined);
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.invgamma(shape, scale);
       const d2 = new jStat.invgamma(shape, scale);
 
@@ -201,6 +266,21 @@ describe('jStat.invgamma', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.invgamma.logpdf(x, shape, scale)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.invgamma.logpdf(x, shape, scale))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -209,6 +289,17 @@ describe('jStat.invgamma', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.invgamma.cdf(x, shape, scale))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.invgamma.sf(x, shape, scale)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.invgamma.sf(x, shape, scale))),
         1e-12
       );
 
@@ -252,6 +343,32 @@ describe('jStat.invgamma', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.invgamma.logpdf(x, shape, scale)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.invgamma.logpdf(x, shape, scale))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.invgamma.sf(x, shape, scale)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.invgamma.sf(x, shape, scale))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -265,8 +382,12 @@ describe('jStat.invgamma', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.invgamma.sf(0, shape, scale));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assert.equal(boundVec.logpdf(0), jStat.invgamma.logpdf(0, shape, scale));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

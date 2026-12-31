@@ -5,6 +5,8 @@ import { invokeRng } from '../../internal/invoke.ts';
 export interface UniformDistribution {
   readonly pdf: (x: number, a: number, b: number) => number;
   readonly cdf: (x: number, a: number, b: number) => number;
+  readonly sf: (x: number, a: number, b: number) => number;
+  readonly logpdf: (x: number, a: number, b: number) => number;
   readonly inv: (p: number, a: number, b: number) => number;
   readonly mean: (a: number, b: number) => number;
   readonly median: (a: number, b: number) => number;
@@ -17,6 +19,8 @@ export interface UniformDistribution {
 export interface TriangularDistribution {
   readonly pdf: (x: number, a: number, b: number, c: number) => number;
   readonly cdf: (x: number, a: number, b: number, c: number) => number;
+  readonly sf: (x: number, a: number, b: number, c: number) => number;
+  readonly logpdf: (x: number, a: number, b: number, c: number) => number;
   readonly inv: (p: number, a: number, b: number, c: number) => number;
   readonly mean: (a: number, b: number, c: number) => number;
   readonly median: (a: number, b: number, c: number) => number;
@@ -29,6 +33,8 @@ export interface TriangularDistribution {
 export interface ArcsineDistribution {
   readonly pdf: (x: number, a: number, b: number) => number;
   readonly cdf: (x: number, a: number, b: number) => number;
+  readonly sf: (x: number, a: number, b: number) => number;
+  readonly logpdf: (x: number, a: number, b: number) => number;
   readonly inv: (p: number, a: number, b: number) => number;
   readonly mean: (a: number, b: number) => number;
   readonly median: (a: number, b: number) => number;
@@ -49,6 +55,29 @@ function uniformCdf(x: number, a: number, b: number): number {
     return (x - a) / (b - a);
   }
   return 1;
+}
+
+function uniformSf(x: number, a: number, b: number): number {
+  if (!(b > a) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= a) {
+    return 1;
+  }
+  if (x >= b) {
+    return 0;
+  }
+  return (b - x) / (b - a);
+}
+
+function uniformLogpdf(x: number, a: number, b: number): number {
+  if (!(b > a) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < a || x > b) {
+    return -Infinity;
+  }
+  return 0 - Math.log(b - a);
 }
 
 function uniformInv(p: number, a: number, b: number): number {
@@ -79,6 +108,8 @@ function uniformVariance(a: number, b: number): number {
 export const uniform: UniformDistribution = {
   pdf: uniformPdf,
   cdf: uniformCdf,
+  sf: uniformSf,
+  logpdf: uniformLogpdf,
   inv: uniformInv,
   mean: uniformMean,
   median: uniformMedian,
@@ -117,6 +148,38 @@ function triangularCdf(x: number, a: number, b: number, c: number): number {
     return Math.pow(x - a, 2) / ((b - a) * (c - a));
   }
   return 1 - Math.pow(b - x, 2) / ((b - a) * (b - c));
+}
+
+function triangularSf(x: number, a: number, b: number, c: number): number {
+  if (!(b > a && c >= a && c <= b) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= a) {
+    return 1;
+  }
+  if (x >= b) {
+    return 0;
+  }
+  if (x >= c) {
+    return ((b - x) / (b - a)) * ((b - x) / (b - c));
+  }
+  return Math.min(1, (b - x) / (b - a) + ((x - a) / (b - a)) * ((c - x) / (c - a)));
+}
+
+function triangularLogpdf(x: number, a: number, b: number, c: number): number {
+  if (!(b > a && c >= a && c <= b) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x < a || x > b) {
+    return -Infinity;
+  }
+  if (x === c) {
+    return Math.log(2) - Math.log(b - a);
+  }
+  if (x < c) {
+    return x === a ? -Infinity : Math.log(2) + Math.log(x - a) - Math.log(b - a) - Math.log(c - a);
+  }
+  return x === b ? -Infinity : Math.log(2) + Math.log(b - x) - Math.log(b - a) - Math.log(b - c);
 }
 
 function triangularInv(p: number, a: number, b: number, c: number): number {
@@ -167,6 +230,8 @@ function triangularVariance(a: number, b: number, c: number): number {
 export const triangular: TriangularDistribution = {
   pdf: triangularPdf,
   cdf: triangularCdf,
+  sf: triangularSf,
+  logpdf: triangularLogpdf,
   inv: triangularInv,
   mean: triangularMean,
   median: triangularMedian,
@@ -193,6 +258,33 @@ function arcsineCdf(x: number, a: number, b: number): number {
     return (2 / Math.PI) * Math.asin(Math.sqrt((x - a) / (b - a)));
   }
   return 1;
+}
+
+function arcsineSf(x: number, a: number, b: number): number {
+  if (!(b > a) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= a) {
+    return 1;
+  }
+  if (x >= b) {
+    return 0;
+  }
+  const span = b - a;
+  const root = Number.isFinite(span)
+    ? Math.sqrt(b - x) / Math.sqrt(span)
+    : Math.sqrt(b * 0.5 - x * 0.5) / Math.sqrt(b * 0.5 - a * 0.5);
+  return (2 / Math.PI) * Math.asin(Math.min(1, root));
+}
+
+function arcsineLogpdf(x: number, a: number, b: number): number {
+  if (!(b > a) || Number.isNaN(x)) {
+    return NaN;
+  }
+  if (x <= a || x >= b) {
+    return -Infinity;
+  }
+  return -Math.log(Math.PI) - 0.5 * (Math.log(x - a) + Math.log(b - x));
 }
 
 function arcsineInv(p: number, a: number, b: number): number {
@@ -233,6 +325,8 @@ function arcsineVariance(a: number, b: number): number {
 export const arcsine: ArcsineDistribution = {
   pdf: arcsinePdf,
   cdf: arcsineCdf,
+  sf: arcsineSf,
+  logpdf: arcsineLogpdf,
   inv: arcsineInv,
   mean: arcsineMean,
   median: arcsineMedian,

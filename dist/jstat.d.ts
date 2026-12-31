@@ -242,7 +242,7 @@ interface JStatMatrixStatics<TInstance> {
     transpose(arr: ReadonlyNumericData | TInstance): NumericData;
     zeros(rows: number, cols?: number): Matrix;
 }
-/** Static special mathematical functions and 1.x-signature samplers attached to `jStat` (21 keys). */
+/** Static special mathematical functions and 1.x-signature samplers attached to `jStat` (22 keys). */
 interface JStatSpecialStatics {
     betacf(x: number, a: number, b: number): number;
     betafn(x: number, y: number): number | undefined;
@@ -267,6 +267,7 @@ interface JStatSpecialStatics {
     randg(shape: number | undefined, n: number, m?: number): Matrix;
     randn(): number;
     randn(n: number, m?: number): Matrix;
+    uppRegGamma(a: number, x: number): number;
 }
 /** Prototype matrix operations and factory shortcuts attached to `jStat.prototype` (15 keys). */
 interface JStatMatrixPrototype<TInstance> {
@@ -454,8 +455,8 @@ interface JStatVectorPrototype<TInstance> {
 }
 
 /**
- * Parameterized distribution instance contract matching all 8 prototype methods
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`) plus stored parameters.
+ * Parameterized distribution instance contract matching all 10 prototype methods
+ * (`pdf`, `logpdf`, `cdf`, `sf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`) plus stored parameters.
  */
 interface DistributionInstance<TInstance, TPdfReturn = number, TMeanReturn = number | undefined, TModeReturn = number | undefined, TVarianceReturn = number | undefined> {
     _a: number | undefined;
@@ -464,8 +465,12 @@ interface DistributionInstance<TInstance, TPdfReturn = number, TMeanReturn = num
     data?: TInstance;
     pdf(x: number): TPdfReturn;
     pdf(x?: ReadonlyNumericData | TInstance): TInstance;
+    logpdf(x: number): number;
+    logpdf(x?: ReadonlyNumericData | TInstance): TInstance;
     cdf(x: number): number;
     cdf(x?: ReadonlyNumericData | TInstance): TInstance;
+    sf(x: number): number;
+    sf(x?: ReadonlyNumericData | TInstance): TInstance;
     inv(p: number): number;
     inv(p?: ReadonlyNumericData | TInstance): TInstance;
     mean(): TMeanReturn;
@@ -499,13 +504,15 @@ type TriangularDistributionInstance<TInstance> = DistributionInstance<TInstance,
 type TukeyDistributionInstance<TInstance> = DistributionInstance<TInstance>;
 type UniformDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type WeibullDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
-/** `jStat.arcsine` constructor and 8 static methods (`mode` returns `undefined` per `ADR-011`). */
+/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined` per `ADR-011`). */
 interface ArcsineDistributionConstructor<TInstance> {
     (a: number, b: number): ArcsineDistributionInstance<TInstance>;
     new (a: number, b: number): ArcsineDistributionInstance<TInstance>;
     readonly prototype: ArcsineDistributionInstance<TInstance>;
     pdf(x: number, a: number, b: number): number;
     cdf(x: number, a: number, b: number): number;
+    sf(x: number, a: number, b: number): number;
+    logpdf(x: number, a: number, b: number): number;
     inv(p: number, a: number, b: number): number;
     mean(a: number, b: number): number;
     median(a: number, b: number): number;
@@ -513,13 +520,15 @@ interface ArcsineDistributionConstructor<TInstance> {
     sample(a: number, b: number): number;
     variance(a: number, b: number): number;
 }
-/** `jStat.beta` constructor and 8 static methods. */
+/** `jStat.beta` constructor and 10 static methods. */
 interface BetaDistributionConstructor<TInstance> {
     (alpha: number, beta: number): BetaDistributionInstance<TInstance>;
     new (alpha: number, beta: number): BetaDistributionInstance<TInstance>;
     readonly prototype: BetaDistributionInstance<TInstance>;
     pdf(x: number, alpha: number, beta: number): number;
     cdf(x: number, alpha: number, beta: number): number;
+    sf(x: number, alpha: number, beta: number): number;
+    logpdf(x: number, alpha: number, beta: number): number;
     inv(p: number, alpha: number, beta: number): number;
     mean(alpha: number, beta: number): number;
     median(alpha: number, beta: number): number;
@@ -527,46 +536,55 @@ interface BetaDistributionConstructor<TInstance> {
     sample(alpha: number, beta: number): number;
     variance(alpha: number, beta: number): number;
 }
-/** `jStat.binomial` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.binomial` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 interface BinomialDistributionConstructor<TInstance> {
     (n: number, p: number): BinomialDistributionInstance<TInstance>;
     new (n: number, p: number): BinomialDistributionInstance<TInstance>;
     readonly prototype: BinomialDistributionInstance<TInstance>;
     pdf(k: number, n: number, p: number): number;
     cdf(x: number, n: number, p: number): number;
+    sf(x: number, n: number, p: number): number;
+    logpdf(k: number, n: number, p: number): number;
+    inv(p: number, n: number, prob: number): number;
 }
-/** `jStat.cauchy` constructor and 6 static methods. */
+/** `jStat.cauchy` constructor and 8 static methods. */
 interface CauchyDistributionConstructor<TInstance> {
     (local: number, scale: number): CauchyDistributionInstance<TInstance>;
     new (local: number, scale: number): CauchyDistributionInstance<TInstance>;
     readonly prototype: CauchyDistributionInstance<TInstance>;
     pdf(x: number, local: number, scale: number): number;
     cdf(x: number, local: number, scale: number): number;
+    sf(x: number, local: number, scale: number): number;
+    logpdf(x: number, local: number, scale: number): number;
     inv(p: number, local: number, scale: number): number;
     median(local: number, scale?: number): number;
     mode(local: number, scale?: number): number;
     sample(local: number, scale: number): number;
 }
-/** `jStat.centralF` constructor and 7 static methods. */
+/** `jStat.centralF` constructor and 9 static methods. */
 interface CentralFDistributionConstructor<TInstance> {
     (df1: number, df2: number): CentralFDistributionInstance<TInstance>;
     new (df1: number, df2: number): CentralFDistributionInstance<TInstance>;
     readonly prototype: CentralFDistributionInstance<TInstance>;
     pdf(x: number, df1: number, df2: number): number;
     cdf(x: number, df1: number, df2: number): number;
+    sf(x: number, df1: number, df2: number): number;
+    logpdf(x: number, df1: number, df2: number): number;
     inv(p: number, df1: number, df2: number): number;
     mean(df1: number, df2: number): number | undefined;
     mode(df1: number, df2: number): number | undefined;
     sample(df1: number, df2: number): number;
     variance(df1: number, df2: number): number | undefined;
 }
-/** `jStat.chisquare` constructor and 8 static methods. */
+/** `jStat.chisquare` constructor and 10 static methods. */
 interface ChisquareDistributionConstructor<TInstance> {
     (dof: number): ChisquareDistributionInstance<TInstance>;
     new (dof: number): ChisquareDistributionInstance<TInstance>;
     readonly prototype: ChisquareDistributionInstance<TInstance>;
     pdf(x: number, dof: number): number;
     cdf(x: number, dof: number): number;
+    sf(x: number, dof: number): number;
+    logpdf(x: number, dof: number): number;
     inv(p: number, dof: number): number;
     mean(dof: number): number;
     median(dof: number): number;
@@ -574,13 +592,15 @@ interface ChisquareDistributionConstructor<TInstance> {
     sample(dof: number): number;
     variance(dof: number): number;
 }
-/** `jStat.exponential` constructor and 8 static methods. */
+/** `jStat.exponential` constructor and 10 static methods. */
 interface ExponentialDistributionConstructor<TInstance> {
     (rate: number): ExponentialDistributionInstance<TInstance>;
     new (rate: number): ExponentialDistributionInstance<TInstance>;
     readonly prototype: ExponentialDistributionInstance<TInstance>;
     pdf(x: number, rate: number): number;
     cdf(x: number, rate: number): number;
+    sf(x: number, rate: number): number;
+    logpdf(x: number, rate: number): number;
     inv(p: number, rate: number): number;
     mean(rate: number): number;
     median(rate: number): number;
@@ -588,73 +608,85 @@ interface ExponentialDistributionConstructor<TInstance> {
     sample(rate: number): number;
     variance(rate: number): number;
 }
-/** `jStat.gamma` constructor and 7 static methods. */
+/** `jStat.gamma` constructor and 9 static methods. */
 interface GammaDistributionConstructor<TInstance> {
     (shape: number, scale: number): GammaDistributionInstance<TInstance>;
     new (shape: number, scale: number): GammaDistributionInstance<TInstance>;
     readonly prototype: GammaDistributionInstance<TInstance>;
     pdf(x: number, shape: number, scale: number): number;
     cdf(x: number, shape: number, scale: number): number;
+    sf(x: number, shape: number, scale: number): number;
+    logpdf(x: number, shape: number, scale: number): number;
     inv(p: number, shape: number, scale: number): number;
     mean(shape: number, scale: number): number;
     mode(shape: number, scale: number): number | undefined;
     sample(shape: number, scale: number): number;
     variance(shape: number, scale: number): number;
 }
-/** `jStat.hypgeom` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.hypgeom` constructor and 4 static methods (`pdf`, `cdf`, `sf`, `logpdf`). */
 interface HypgeomDistributionConstructor<TInstance> {
     (N: number, m: number, n: number): HypgeomDistributionInstance<TInstance>;
     new (N: number, m: number, n: number): HypgeomDistributionInstance<TInstance>;
     readonly prototype: HypgeomDistributionInstance<TInstance>;
     pdf(k: number, N: number, m: number, n: number): number | false;
     cdf(x: number, N: number, m: number, n: number): number;
+    sf(x: number, N: number, m: number, n: number): number;
+    logpdf(k: number, N: number, m: number, n: number): number;
 }
-/** `jStat.invgamma` constructor and 7 static methods. */
+/** `jStat.invgamma` constructor and 9 static methods. */
 interface InvgammaDistributionConstructor<TInstance> {
     (shape: number, scale: number): InvgammaDistributionInstance<TInstance>;
     new (shape: number, scale: number): InvgammaDistributionInstance<TInstance>;
     readonly prototype: InvgammaDistributionInstance<TInstance>;
     pdf(x: number, shape: number, scale: number): number;
     cdf(x: number, shape: number, scale: number): number;
+    sf(x: number, shape: number, scale: number): number;
+    logpdf(x: number, shape: number, scale: number): number;
     inv(p: number, shape: number, scale: number): number;
     mean(shape: number, scale: number): number | undefined;
     mode(shape: number, scale: number): number;
     sample(shape: number, scale: number): number;
     variance(shape: number, scale: number): number | undefined;
 }
-/** `jStat.kumaraswamy` constructor and 7 static methods (omits `sample`; implements `variance` per `ADR-001`). */
+/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance` per `ADR-001`). */
 interface KumaraswamyDistributionConstructor<TInstance> {
     (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
     new (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
     readonly prototype: KumaraswamyDistributionInstance<TInstance>;
     pdf(x: number, alpha: number, beta: number): number;
     cdf(x: number, alpha: number, beta: number): number;
+    sf(x: number, alpha: number, beta: number): number;
+    logpdf(x: number, alpha: number, beta: number): number;
     inv(p: number, alpha: number, beta: number): number;
     mean(alpha: number, beta: number): number;
     median(alpha: number, beta: number): number;
     mode(alpha: number, beta: number): number | undefined;
     variance(alpha: number, beta: number): number;
 }
-/** `jStat.laplace` constructor and 7 static methods. */
+/** `jStat.laplace` constructor and 9 static methods. */
 interface LaplaceDistributionConstructor<TInstance> {
     (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
     new (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
     readonly prototype: LaplaceDistributionInstance<TInstance>;
     pdf(x: number, mu: number, b: number): number;
     cdf(x: number, mu: number, b: number): number;
+    sf(x: number, mu: number, b: number): number;
+    logpdf(x: number, mu: number, b: number): number;
     mean(mu: number, b?: number): number;
     median(mu: number, b?: number): number;
     mode(mu: number, b?: number): number;
     sample(mu: number, b: number): number;
     variance(mu: number, b: number): number;
 }
-/** `jStat.lognormal` constructor and 8 static methods. */
+/** `jStat.lognormal` constructor and 10 static methods. */
 interface LognormalDistributionConstructor<TInstance> {
     (mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
     new (mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
     readonly prototype: LognormalDistributionInstance<TInstance>;
     pdf(x: number, mu: number, sigma: number): number;
     cdf(x: number, mu: number, sigma: number): number;
+    sf(x: number, mu: number, sigma: number): number;
+    logpdf(x: number, mu: number, sigma: number): number;
     inv(p: number, mu: number, sigma: number): number;
     mean(mu: number, sigma: number): number;
     median(mu: number, sigma?: number): number;
@@ -662,29 +694,36 @@ interface LognormalDistributionConstructor<TInstance> {
     sample(mu: number, sigma: number): number;
     variance(mu: number, sigma: number): number;
 }
-/** `jStat.negbin` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.negbin` constructor and 4 static methods (`pdf`, `cdf`, `sf`, `logpdf`). */
 interface NegbinDistributionConstructor<TInstance> {
     (r: number, p: number): NegbinDistributionInstance<TInstance>;
     new (r: number, p: number): NegbinDistributionInstance<TInstance>;
     readonly prototype: NegbinDistributionInstance<TInstance>;
     pdf(k: number, r: number, p: number): number | false;
     cdf(x: number, r: number, p: number): number;
+    sf(x: number, r: number, p: number): number;
+    logpdf(k: number, r: number, p: number): number;
 }
-/** `jStat.noncentralt` constructor and 2 static methods (`pdf`, `cdf`). */
+/** `jStat.noncentralt` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 interface NoncentraltDistributionConstructor<TInstance> {
     (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
     new (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
     readonly prototype: NoncentraltDistributionInstance<TInstance>;
     pdf(x: number, dof: number, ncp: number): number;
     cdf(x: number, dof: number, ncp: number): number;
+    sf(x: number, dof: number, ncp: number): number;
+    logpdf(x: number, dof: number, ncp: number): number;
+    inv(p: number, dof: number, ncp: number): number;
 }
-/** `jStat.normal` constructor and 8 static methods. */
+/** `jStat.normal` constructor and 10 static methods. */
 interface NormalDistributionConstructor<TInstance> {
     (mean: number, std: number): NormalDistributionInstance<TInstance>;
     new (mean: number, std: number): NormalDistributionInstance<TInstance>;
     readonly prototype: NormalDistributionInstance<TInstance>;
     pdf(x: number, mean: number, std: number): number;
     cdf(x: number, mean: number, std: number): number;
+    sf(x: number, mean: number, std: number): number;
+    logpdf(x: number, mean: number, std: number): number;
     inv(p: number, mean: number, std: number): number;
     mean(mean: number, std?: number): number;
     median(mean: number, std?: number): number;
@@ -692,39 +731,45 @@ interface NormalDistributionConstructor<TInstance> {
     sample(mean: number, std: number): number;
     variance(mean: number, std: number): number;
 }
-/** `jStat.pareto` constructor and 7 static methods (omits `sample`). */
+/** `jStat.pareto` constructor and 9 static methods (omits `sample`). */
 interface ParetoDistributionConstructor<TInstance> {
     (scale: number, shape: number): ParetoDistributionInstance<TInstance>;
     new (scale: number, shape: number): ParetoDistributionInstance<TInstance>;
     readonly prototype: ParetoDistributionInstance<TInstance>;
     pdf(x: number, scale: number, shape: number): number;
     cdf(x: number, scale: number, shape: number): number;
+    sf(x: number, scale: number, shape: number): number;
+    logpdf(x: number, scale: number, shape: number): number;
     inv(p: number, scale: number, shape: number): number;
     mean(scale: number, shape: number): number | undefined;
     median(scale: number, shape: number): number;
     mode(scale: number, shape?: number): number;
     variance(scale: number, shape: number): number | undefined;
 }
-/** `jStat.poisson` constructor and 7 static methods (`pdf`, `cdf`, `mean`, `variance`, `sample`, `sampleSmall`, `sampleLarge`). */
+/** `jStat.poisson` constructor and 9 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `variance`, `sample`, `sampleSmall`, `sampleLarge`). */
 interface PoissonDistributionConstructor<TInstance> {
     (l: number): PoissonDistributionInstance<TInstance>;
     new (l: number): PoissonDistributionInstance<TInstance>;
     readonly prototype: PoissonDistributionInstance<TInstance>;
     pdf(k: number, l: number): number;
     cdf(x: number, l: number): number;
+    sf(x: number, l: number): number;
+    logpdf(k: number, l: number): number;
     mean(l: number): number;
     sample(l: number): number;
     sampleLarge(l: number): number;
     sampleSmall(l: number): number;
     variance(l: number): number;
 }
-/** `jStat.studentt` constructor and 8 static methods. */
+/** `jStat.studentt` constructor and 10 static methods. */
 interface StudenttDistributionConstructor<TInstance> {
     (dof: number): StudenttDistributionInstance<TInstance>;
     new (dof: number): StudenttDistributionInstance<TInstance>;
     readonly prototype: StudenttDistributionInstance<TInstance>;
     pdf(x: number, dof: number): number;
     cdf(x: number, dof: number): number;
+    sf(x: number, dof: number): number;
+    logpdf(x: number, dof: number): number;
     inv(p: number, dof: number): number;
     mean(dof: number): number | undefined;
     median(dof?: number): number;
@@ -732,13 +777,15 @@ interface StudenttDistributionConstructor<TInstance> {
     sample(dof: number): number;
     variance(dof: number): number | undefined;
 }
-/** `jStat.triangular` constructor and 8 static methods. */
+/** `jStat.triangular` constructor and 10 static methods. */
 interface TriangularDistributionConstructor<TInstance> {
     (a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
     new (a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
     readonly prototype: TriangularDistributionInstance<TInstance>;
     pdf(x: number, a: number, b: number, c: number): number;
     cdf(x: number, a: number, b: number, c: number): number;
+    sf(x: number, a: number, b: number, c: number): number;
+    logpdf(x: number, a: number, b: number, c: number): number;
     inv(p: number, a: number, b: number, c: number): number;
     mean(a: number, b: number, c: number): number;
     median(a: number, b: number, c: number): number;
@@ -746,21 +793,24 @@ interface TriangularDistributionConstructor<TInstance> {
     sample(a: number, b: number, c: number): number;
     variance(a: number, b: number, c: number): number;
 }
-/** `jStat.tukey` constructor and 2 static methods (`cdf`, `inv`). */
+/** `jStat.tukey` constructor and 3 static methods (`cdf`, `sf`, `inv`). */
 interface TukeyDistributionConstructor<TInstance> {
     (nmeans: number, df: number): TukeyDistributionInstance<TInstance>;
     new (nmeans: number, df: number): TukeyDistributionInstance<TInstance>;
     readonly prototype: TukeyDistributionInstance<TInstance>;
     cdf(q: number, nmeans: number, df: number): number;
+    sf(q: number, nmeans: number, df: number): number;
     inv(p: number, nmeans: number, df: number): number;
 }
-/** `jStat.uniform` constructor and 8 static methods. */
+/** `jStat.uniform` constructor and 10 static methods. */
 interface UniformDistributionConstructor<TInstance> {
     (a: number, b: number): UniformDistributionInstance<TInstance>;
     new (a: number, b: number): UniformDistributionInstance<TInstance>;
     readonly prototype: UniformDistributionInstance<TInstance>;
     pdf(x: number, a: number, b: number): number;
     cdf(x: number, a: number, b: number): number;
+    sf(x: number, a: number, b: number): number;
+    logpdf(x: number, a: number, b: number): number;
     inv(p: number, a: number, b: number): number;
     mean(a: number, b: number): number;
     median(a: number, b: number): number;
@@ -768,13 +818,15 @@ interface UniformDistributionConstructor<TInstance> {
     sample(a: number, b: number): number;
     variance(a: number, b: number): number;
 }
-/** `jStat.weibull` constructor and 8 static methods (scale-first parameter order). */
+/** `jStat.weibull` constructor and 10 static methods (scale-first parameter order). */
 interface WeibullDistributionConstructor<TInstance> {
     (scale: number, shape: number): WeibullDistributionInstance<TInstance>;
     new (scale: number, shape: number): WeibullDistributionInstance<TInstance>;
     readonly prototype: WeibullDistributionInstance<TInstance>;
     pdf(x: number, scale: number, shape: number): number;
     cdf(x: number, scale: number, shape: number): number;
+    sf(x: number, scale: number, shape: number): number;
+    logpdf(x: number, scale: number, shape: number): number;
     inv(p: number, scale: number, shape: number): number;
     mean(scale: number, shape: number): number;
     median(scale: number, shape: number): number;
@@ -1552,6 +1604,11 @@ declare function gammafn(x: number): number;
  */
 declare function lowRegGamma(a: number, x: number): number;
 /**
+ * Internal helper evaluating the upper regularized incomplete gamma function `Q(a, x) = 1 - P(a, x)`
+ * directly via continued fraction when `x >= a + 1` to avoid upper-tail cancellation.
+ */
+declare function uppRegGamma(a: number, x: number): number;
+/**
  * Evaluates the unregularized lower incomplete gamma function `gamma(a, x) = P(a, x) * Gamma(a)`.
  * Evaluates the unregularized series or log-domain form directly when `Gamma(a)` overflows.
  */
@@ -1641,6 +1698,8 @@ declare function randg<TArgs extends readonly [rng: Rng] | readonly [shape: numb
 interface NormalDistribution {
     readonly pdf: (x: number, mean: number, std: number) => number;
     readonly cdf: (x: number, mean: number, std: number) => number;
+    readonly sf: (x: number, mean: number, std: number) => number;
+    readonly logpdf: (x: number, mean: number, std: number) => number;
     readonly inv: (p: number, mean: number, std: number) => number;
     readonly mean: (mean: number, std?: number) => number;
     readonly median: (mean: number, std?: number) => number;
@@ -1652,6 +1711,8 @@ interface NormalDistribution {
 interface LognormalDistribution {
     readonly pdf: (x: number, mu: number, sigma: number) => number;
     readonly cdf: (x: number, mu: number, sigma: number) => number;
+    readonly sf: (x: number, mu: number, sigma: number) => number;
+    readonly logpdf: (x: number, mu: number, sigma: number) => number;
     readonly inv: (p: number, mu: number, sigma: number) => number;
     readonly mean: (mu: number, sigma: number) => number;
     readonly median: (mu: number, sigma?: number) => number;
@@ -1663,6 +1724,8 @@ interface LognormalDistribution {
 interface CauchyDistribution {
     readonly pdf: (x: number, local: number, scale: number) => number;
     readonly cdf: (x: number, local: number, scale: number) => number;
+    readonly sf: (x: number, local: number, scale: number) => number;
+    readonly logpdf: (x: number, local: number, scale: number) => number;
     readonly inv: (p: number, local: number, scale: number) => number;
     readonly median: (local: number, scale?: number) => number;
     readonly mode: (local: number, scale?: number) => number;
@@ -1670,17 +1733,17 @@ interface CauchyDistribution {
 }
 /**
  * Pure normal continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const normal: NormalDistribution;
 /**
  * Pure lognormal continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const lognormal: LognormalDistribution;
 /**
  * Pure Cauchy continuous distribution
- * (`pdf`, `cdf`, `inv`, `median`, `mode`, `sample`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `median`, `mode`, `sample`).
  */
 declare const cauchy: CauchyDistribution;
 
@@ -1688,6 +1751,8 @@ declare const cauchy: CauchyDistribution;
 interface LaplaceDistribution {
     readonly pdf: (x: number, mu: number, b: number) => number;
     readonly cdf: (x: number, mu: number, b: number) => number;
+    readonly sf: (x: number, mu: number, b: number) => number;
+    readonly logpdf: (x: number, mu: number, b: number) => number;
     readonly mean: (mu: number, b?: number) => number;
     readonly median: (mu: number, b?: number) => number;
     readonly mode: (mu: number, b?: number) => number;
@@ -1698,6 +1763,8 @@ interface LaplaceDistribution {
 interface StudenttDistribution {
     readonly pdf: (x: number, dof: number) => number;
     readonly cdf: (x: number, dof: number) => number;
+    readonly sf: (x: number, dof: number) => number;
+    readonly logpdf: (x: number, dof: number) => number;
     readonly inv: (p: number, dof: number) => number;
     readonly mean: (dof: number) => number | undefined;
     readonly median: (dof?: number) => number;
@@ -1709,19 +1776,22 @@ interface StudenttDistribution {
 interface NoncentraltDistribution {
     readonly pdf: (x: number, dof: number, ncp: number) => number;
     readonly cdf: (x: number, dof: number, ncp: number) => number;
+    readonly sf: (x: number, dof: number, ncp: number) => number;
+    readonly logpdf: (x: number, dof: number, ncp: number) => number;
+    readonly inv: (p: number, dof: number, ncp: number) => number;
 }
 /**
  * Pure Laplace continuous distribution
- * (`pdf`, `cdf`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const laplace: LaplaceDistribution;
 /**
  * Pure Student's t continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const studentt: StudenttDistribution;
 /**
- * Pure noncentral t continuous distribution (`pdf`, `cdf`).
+ * Pure noncentral t continuous distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`).
  */
 declare const noncentralt: NoncentraltDistribution;
 
@@ -1729,6 +1799,8 @@ declare const noncentralt: NoncentraltDistribution;
 interface GammaDistribution {
     readonly pdf: (x: number, shape: number, scale: number) => number;
     readonly cdf: (x: number, shape: number, scale: number) => number;
+    readonly sf: (x: number, shape: number, scale: number) => number;
+    readonly logpdf: (x: number, shape: number, scale: number) => number;
     readonly inv: (p: number, shape: number, scale: number) => number;
     readonly mean: (shape: number, scale: number) => number;
     readonly mode: (shape: number, scale: number) => number | undefined;
@@ -1739,6 +1811,8 @@ interface GammaDistribution {
 interface InvgammaDistribution {
     readonly pdf: (x: number, shape: number, scale: number) => number;
     readonly cdf: (x: number, shape: number, scale: number) => number;
+    readonly sf: (x: number, shape: number, scale: number) => number;
+    readonly logpdf: (x: number, shape: number, scale: number) => number;
     readonly inv: (p: number, shape: number, scale: number) => number;
     readonly mean: (shape: number, scale: number) => number | undefined;
     readonly mode: (shape: number, scale: number) => number;
@@ -1749,6 +1823,8 @@ interface InvgammaDistribution {
 interface ChisquareDistribution {
     readonly pdf: (x: number, dof: number) => number;
     readonly cdf: (x: number, dof: number) => number;
+    readonly sf: (x: number, dof: number) => number;
+    readonly logpdf: (x: number, dof: number) => number;
     readonly inv: (p: number, dof: number) => number;
     readonly mean: (dof: number) => number;
     readonly median: (dof: number) => number;
@@ -1756,16 +1832,16 @@ interface ChisquareDistribution {
     readonly sample: (dof: number, rng: Rng) => number;
     readonly variance: (dof: number) => number;
 }
-/** Pure gamma continuous distribution (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`). */
+/** Pure gamma continuous distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`). */
 declare const gamma: GammaDistribution;
 /**
  * Pure inverse-gamma continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
  */
 declare const invgamma: InvgammaDistribution;
 /**
  * Pure chi-square continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const chisquare: ChisquareDistribution;
 
@@ -1773,6 +1849,8 @@ declare const chisquare: ChisquareDistribution;
 interface ExponentialDistribution {
     readonly pdf: (x: number, rate: number) => number;
     readonly cdf: (x: number, rate: number) => number;
+    readonly sf: (x: number, rate: number) => number;
+    readonly logpdf: (x: number, rate: number) => number;
     readonly inv: (p: number, rate: number) => number;
     readonly mean: (rate: number) => number;
     readonly median: (rate: number) => number;
@@ -1784,6 +1862,8 @@ interface ExponentialDistribution {
 interface WeibullDistribution {
     readonly pdf: (x: number, scale: number, shape: number) => number;
     readonly cdf: (x: number, scale: number, shape: number) => number;
+    readonly sf: (x: number, scale: number, shape: number) => number;
+    readonly logpdf: (x: number, scale: number, shape: number) => number;
     readonly inv: (p: number, scale: number, shape: number) => number;
     readonly mean: (scale: number, shape: number) => number;
     readonly median: (scale: number, shape: number) => number;
@@ -1795,6 +1875,8 @@ interface WeibullDistribution {
 interface CentralFDistribution {
     readonly pdf: (x: number, df1: number, df2: number) => number;
     readonly cdf: (x: number, df1: number, df2: number) => number;
+    readonly sf: (x: number, df1: number, df2: number) => number;
+    readonly logpdf: (x: number, df1: number, df2: number) => number;
     readonly inv: (p: number, df1: number, df2: number) => number;
     readonly mean: (df1: number, df2: number) => number | undefined;
     readonly mode: (df1: number, df2: number) => number | undefined;
@@ -1803,17 +1885,17 @@ interface CentralFDistribution {
 }
 /**
  * Pure exponential continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const exponential: ExponentialDistribution;
 /**
  * Pure Weibull continuous distribution (scale-first `(scale, shape)`)
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 declare const weibull: WeibullDistribution;
 /**
  * Pure central F continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
  */
 declare const centralF: CentralFDistribution;
 
@@ -1821,6 +1903,8 @@ declare const centralF: CentralFDistribution;
 interface BetaDistribution {
     readonly pdf: (x: number, alpha: number, beta: number) => number;
     readonly cdf: (x: number, alpha: number, beta: number) => number;
+    readonly sf: (x: number, alpha: number, beta: number) => number;
+    readonly logpdf: (x: number, alpha: number, beta: number) => number;
     readonly inv: (p: number, alpha: number, beta: number) => number;
     readonly mean: (alpha: number, beta: number) => number;
     readonly median: (alpha: number, beta: number) => number;
@@ -1832,6 +1916,8 @@ interface BetaDistribution {
 interface KumaraswamyDistribution {
     readonly pdf: (x: number, alpha: number, beta: number) => number;
     readonly cdf: (x: number, alpha: number, beta: number) => number;
+    readonly sf: (x: number, alpha: number, beta: number) => number;
+    readonly logpdf: (x: number, alpha: number, beta: number) => number;
     readonly inv: (p: number, alpha: number, beta: number) => number;
     readonly mean: (alpha: number, beta: number) => number;
     readonly median: (alpha: number, beta: number) => number;
@@ -1842,6 +1928,8 @@ interface KumaraswamyDistribution {
 interface ParetoDistribution {
     readonly pdf: (x: number, scale: number, shape: number) => number;
     readonly cdf: (x: number, scale: number, shape: number) => number;
+    readonly sf: (x: number, scale: number, shape: number) => number;
+    readonly logpdf: (x: number, scale: number, shape: number) => number;
     readonly inv: (p: number, scale: number, shape: number) => number;
     readonly mean: (scale: number, shape: number) => number | undefined;
     readonly median: (scale: number, shape: number) => number;
@@ -1859,6 +1947,8 @@ declare const pareto: ParetoDistribution;
 interface UniformDistribution {
     readonly pdf: (x: number, a: number, b: number) => number;
     readonly cdf: (x: number, a: number, b: number) => number;
+    readonly sf: (x: number, a: number, b: number) => number;
+    readonly logpdf: (x: number, a: number, b: number) => number;
     readonly inv: (p: number, a: number, b: number) => number;
     readonly mean: (a: number, b: number) => number;
     readonly median: (a: number, b: number) => number;
@@ -1870,6 +1960,8 @@ interface UniformDistribution {
 interface TriangularDistribution {
     readonly pdf: (x: number, a: number, b: number, c: number) => number;
     readonly cdf: (x: number, a: number, b: number, c: number) => number;
+    readonly sf: (x: number, a: number, b: number, c: number) => number;
+    readonly logpdf: (x: number, a: number, b: number, c: number) => number;
     readonly inv: (p: number, a: number, b: number, c: number) => number;
     readonly mean: (a: number, b: number, c: number) => number;
     readonly median: (a: number, b: number, c: number) => number;
@@ -1881,6 +1973,8 @@ interface TriangularDistribution {
 interface ArcsineDistribution {
     readonly pdf: (x: number, a: number, b: number) => number;
     readonly cdf: (x: number, a: number, b: number) => number;
+    readonly sf: (x: number, a: number, b: number) => number;
+    readonly logpdf: (x: number, a: number, b: number) => number;
     readonly inv: (p: number, a: number, b: number) => number;
     readonly mean: (a: number, b: number) => number;
     readonly median: (a: number, b: number) => number;
@@ -1898,6 +1992,7 @@ declare const arcsine: ArcsineDistribution;
 /** Pure-core static namespace interface for the Tukey studentized range distribution. */
 interface TukeyDistribution {
     readonly cdf: (q: number, nmeans: number, df: number) => number;
+    readonly sf: (q: number, nmeans: number, df: number) => number;
     readonly inv: (p: number, nmeans: number, df: number) => number;
 }
 /** Pure-core Tukey studentized range distribution namespace. */
@@ -1907,28 +2002,37 @@ declare const tukey: TukeyDistribution;
 interface BinomialDistribution {
     readonly pdf: (k: number, n: number, p: number) => number;
     readonly cdf: (x: number, n: number, p: number) => number;
+    readonly sf: (x: number, n: number, p: number) => number;
+    readonly logpdf: (k: number, n: number, p: number) => number;
+    readonly inv: (p: number, n: number, prob: number) => number;
 }
 /** Pure discrete negative binomial distribution namespace contract. */
 interface NegbinDistribution {
     readonly pdf: (k: number, r: number, p: number) => number | false;
     readonly cdf: (x: number, r: number, p: number) => number;
+    readonly sf: (x: number, r: number, p: number) => number;
+    readonly logpdf: (k: number, r: number, p: number) => number;
 }
 /** Pure discrete hypergeometric distribution namespace contract. */
 interface HypgeomDistribution {
     readonly pdf: (k: number, N: number, m: number, n: number) => number | false;
     readonly cdf: (x: number, N: number, m: number, n: number) => number;
+    readonly sf: (x: number, N: number, m: number, n: number) => number;
+    readonly logpdf: (k: number, N: number, m: number, n: number) => number;
 }
-/** Pure binomial discrete distribution (`pdf`, `cdf`). */
+/** Pure binomial discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 declare const binomial: BinomialDistribution;
-/** Pure negative binomial discrete distribution (`pdf`, `cdf`). */
+/** Pure negative binomial discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`). */
 declare const negbin: NegbinDistribution;
-/** Pure hypergeometric discrete distribution (`pdf`, `cdf`). */
+/** Pure hypergeometric discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`). */
 declare const hypgeom: HypgeomDistribution;
 
 /** Pure discrete Poisson distribution namespace contract. */
 interface PoissonDistribution {
     readonly pdf: (k: number, l: number) => number;
     readonly cdf: (x: number, l: number) => number;
+    readonly sf: (x: number, l: number) => number;
+    readonly logpdf: (k: number, l: number) => number;
     readonly mean: (l: number) => number;
     readonly variance: (l: number) => number;
     readonly sampleSmall: (l: number, rng: Rng) => number;
@@ -1937,7 +2041,7 @@ interface PoissonDistribution {
 }
 /**
  * Pure Poisson discrete distribution
- * (`pdf`, `cdf`, `mean`, `variance`, `sampleSmall`, `sampleLarge`, `sample`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `variance`, `sampleSmall`, `sampleLarge`, `sample`).
  */
 declare const poisson: PoissonDistribution;
 
@@ -2181,5 +2285,5 @@ declare function sst(Y: ReadonlyMatrix | ReadonlyVector, yAverage: number | Read
  */
 declare function regresst(X: ReadonlyMatrix, Y: ReadonlyMatrix, sides?: number): RegressTResult<Matrix>;
 
-export { JSTAT_V2_VERSION, PCA, QR, SOR, abs, add, alter, angle, anovafscore, anovaftest, antidiag, arange, arcsine, aug, beta, betacf, betafn, betaln, binomial, builddxmatrix, buildjxmatrix, buildjymatrix, buildxmatrix, buildymatrix, calcRdx, cauchy, centralF, chisquare, cholesky, clear, coeffvar, col, cola, cols, combination, combinationln, copy, corrcoeff, covariance, create, cubic_spline, cumprod, cumreduce, cumsum, jStat as default, det, deviation, diag, diagonal, diff, dimensions, divide, dot, erf, erfc, erfcinv, exp, exponential, factorial, factorialln, ftest, gamma, gammafn, gammaln, gammap, gammapinv, gauss_elimination, gauss_jacobi, gauss_jordan, gauss_quadrature, gauss_seidel, geomean, hermite, histogram, householder, hypgeom, ibeta, ibetainv, identity, inv, invgamma, isArray, isFunction, isNumber, jMatYBar, jStat, jacobi, kumaraswamy, kurtosis, lagrange, laplace, log, loggam, lognormal, lowRegGamma, lstsq, lu, map, matrixmult, matrixsubtract, max, mean, meandev, meansqerr, meddev, median, min, mode, multiply, negbin, noncentralt, norm, normal, normalci, ols, oneSidedDifferenceOfProportions, ones, outer, pareto, percentile, percentileOfScore, permutation, poisson, pooledstdev, pooledvariance, pow, product, qscore, qtest, quantiles, quartiles, rand, randg, randn, range, rank, regress, regresst, residuals, richardson, romberg, row, rowa, rows, rungekutta, seq, significant, simpson, skewness, slice, sliceAssign, spearmancoeff, sse, ssr, sst, stanMoment, stdev, studentt, subtract, sum, sumrow, sumsqerr, sumsqrd, symmetric, tci, toVector, transpose, triaLowSolve, triaUpSolve, triangular, tscore, ttest, tukey, tukeyhsd, twoSidedDifferenceOfProportions, uniform, unique, variance, weibull, xtranspx, xtranspxinv, zeros, zscore, ztest };
+export { JSTAT_V2_VERSION, PCA, QR, SOR, abs, add, alter, angle, anovafscore, anovaftest, antidiag, arange, arcsine, aug, beta, betacf, betafn, betaln, binomial, builddxmatrix, buildjxmatrix, buildjymatrix, buildxmatrix, buildymatrix, calcRdx, cauchy, centralF, chisquare, cholesky, clear, coeffvar, col, cola, cols, combination, combinationln, copy, corrcoeff, covariance, create, cubic_spline, cumprod, cumreduce, cumsum, jStat as default, det, deviation, diag, diagonal, diff, dimensions, divide, dot, erf, erfc, erfcinv, exp, exponential, factorial, factorialln, ftest, gamma, gammafn, gammaln, gammap, gammapinv, gauss_elimination, gauss_jacobi, gauss_jordan, gauss_quadrature, gauss_seidel, geomean, hermite, histogram, householder, hypgeom, ibeta, ibetainv, identity, inv, invgamma, isArray, isFunction, isNumber, jMatYBar, jStat, jacobi, kumaraswamy, kurtosis, lagrange, laplace, log, loggam, lognormal, lowRegGamma, lstsq, lu, map, matrixmult, matrixsubtract, max, mean, meandev, meansqerr, meddev, median, min, mode, multiply, negbin, noncentralt, norm, normal, normalci, ols, oneSidedDifferenceOfProportions, ones, outer, pareto, percentile, percentileOfScore, permutation, poisson, pooledstdev, pooledvariance, pow, product, qscore, qtest, quantiles, quartiles, rand, randg, randn, range, rank, regress, regresst, residuals, richardson, romberg, row, rowa, rows, rungekutta, seq, significant, simpson, skewness, slice, sliceAssign, spearmancoeff, sse, ssr, sst, stanMoment, stdev, studentt, subtract, sum, sumrow, sumsqerr, sumsqrd, symmetric, tci, toVector, transpose, triaLowSolve, triaUpSolve, triangular, tscore, ttest, tukey, tukeyhsd, twoSidedDifferenceOfProportions, uniform, unique, uppRegGamma, variance, weibull, xtranspx, xtranspxinv, zeros, zscore, ztest };
 export type { ArcsineDistribution, ArcsineDistributionConstructor, ArcsineDistributionInstance, BaseJStatCallback, BetaDistribution, BetaDistributionConstructor, BetaDistributionInstance, BinomialDistribution, BinomialDistributionConstructor, BinomialDistributionInstance, CauchyDistribution, CauchyDistributionConstructor, CauchyDistributionInstance, CentralFDistribution, CentralFDistributionConstructor, CentralFDistributionInstance, ChisquareDistribution, ChisquareDistributionConstructor, ChisquareDistributionInstance, CreateCallback, CumreduceCallback, CumulativeVectorProtoMethod, Dimensions, DistributionInstance, ExponentialDistribution, ExponentialDistributionConstructor, ExponentialDistributionInstance, FlaggedScalarVectorProtoMethod, GammaDistribution, GammaDistributionConstructor, GammaDistributionInstance, HypgeomDistribution, HypgeomDistributionConstructor, HypgeomDistributionInstance, InvgammaDistribution, InvgammaDistributionConstructor, InvgammaDistributionInstance, JStatArcsineConstructor, JStatArcsineInstance, JStatBetaConstructor, JStatBetaInstance, JStatBinomialConstructor, JStatBinomialInstance, JStatCallback, JStatCauchyConstructor, JStatCauchyInstance, JStatCentralFConstructor, JStatCentralFInstance, JStatChisquareConstructor, JStatChisquareInstance, JStatConstructorSignature, JStatCorePrototype, JStatCoreStatics, JStatDistributionInstance, JStatDistributionPrototype, JStatDistributionStatics, JStatExponentialConstructor, JStatExponentialInstance, JStatExtendMethod, JStatGammaConstructor, JStatGammaInstance, JStatHypgeomConstructor, JStatHypgeomInstance, JStatHypothesisPrototype, JStatHypothesisStatics, JStatInitConstructor, JStatInstance, JStatInvgammaConstructor, JStatInvgammaInstance, JStatKumaraswamyConstructor, JStatKumaraswamyInstance, JStatLaplaceConstructor, JStatLaplaceInstance, JStatLinalgPrototype, JStatLinalgStatics, JStatLognormalConstructor, JStatLognormalInstance, JStatMatrixInput, JStatMatrixPrototype, JStatMatrixStatics, JStatModeValue, JStatModels, JStatNegbinConstructor, JStatNegbinInstance, JStatNoncentraltConstructor, JStatNoncentraltInstance, JStatNormalConstructor, JStatNormalInstance, JStatNumericInput, JStatParetoConstructor, JStatParetoInstance, JStatPoissonConstructor, JStatPoissonInstance, JStatRandomHost, JStatRegressionStatics, JStatSpecialPrototype, JStatSpecialStatics, JStatStatic, JStatStudenttConstructor, JStatStudenttInstance, JStatTriangularConstructor, JStatTriangularInstance, JStatTukeyConstructor, JStatTukeyInstance, JStatUniformConstructor, JStatUniformInstance, JStatUtils, JStatVectorPrototype, JStatVectorStatics, JStatWeibullConstructor, JStatWeibullInstance, KumaraswamyDistribution, KumaraswamyDistributionConstructor, KumaraswamyDistributionInstance, LaplaceDistribution, LaplaceDistributionConstructor, LaplaceDistributionInstance, LognormalDistribution, LognormalDistributionConstructor, LognormalDistributionInstance, MapCallback, Matrix, MatrixSliceSpec, NegbinDistribution, NegbinDistributionConstructor, NegbinDistributionInstance, NoncentraltDistribution, NoncentraltDistributionConstructor, NoncentraltDistributionInstance, NormalDistribution, NormalDistributionConstructor, NormalDistributionInstance, NumericData, OdeDerivative, OlsFTestResult, OlsResult, OlsTTestResult, OptionalScalarVectorProtoMethod, Overwrite, ParetoDistribution, ParetoDistributionConstructor, ParetoDistributionInstance, PercentileOfScoreKind, PoissonDistribution, PoissonDistributionConstructor, PoissonDistributionInstance, QuartilesTuple, ReadonlyMatrix, ReadonlyNumericData, ReadonlyVector, RegressTResult, RegressionAnovaResult, Rng, RungeKuttaOptions, ScalarIntegrand, ScalarVectorProtoMethod, SeqCallback, SliceBounds, StudenttDistribution, StudenttDistributionConstructor, StudenttDistributionInstance, TriangularDistribution, TriangularDistributionConstructor, TriangularDistributionInstance, TukeyDistribution, TukeyDistributionConstructor, TukeyDistributionInstance, TukeyHsdPairResult, UniformDistribution, UniformDistributionConstructor, UniformDistributionInstance, Vector, VectorOutputProtoMethod, WeibullDistribution, WeibullDistributionConstructor, WeibullDistributionInstance };

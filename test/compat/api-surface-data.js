@@ -16,11 +16,11 @@ function freezeMethodMap(entries) {
   return Object.freeze(map);
 }
 
-const EXPECTED_STATIC_COUNT = 181;
+const EXPECTED_STATIC_COUNT = 182;
 const EXPECTED_PROTOTYPE_COUNT_V1 = 103;
 const EXPECTED_PROTOTYPE_COUNT_V2 = 104;
 const EXPECTED_DISTRIBUTION_COUNT = 23;
-const EXPECTED_DISTRIBUTION_PROTO_METHOD_COUNT = 8;
+const EXPECTED_DISTRIBUTION_PROTO_METHOD_COUNT = 10;
 
 const EXPECTED_STATIC_TYPE_OVERRIDES = freezeNullMap({
   fn: 'object',
@@ -206,6 +206,7 @@ const EXPECTED_STATIC_KEYS = Object.freeze([
   'tukeyhsd',
   'uniform',
   'unique',
+  'uppRegGamma',
   'utils',
   'variance',
   'weibull',
@@ -365,38 +366,51 @@ const EXPECTED_DISTRIBUTION_NAMES = Object.freeze([
 const EXPECTED_DISTRIBUTION_PROTO_METHODS = Object.freeze([
   'cdf',
   'inv',
+  'logpdf',
   'mean',
   'median',
   'mode',
   'pdf',
   'sample',
+  'sf',
   'variance',
 ]);
 
 const EXPECTED_DISTRIBUTION_STATIC_METHODS = freezeMethodMap({
-  arcsine: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  beta: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  binomial: ['cdf', 'pdf'],
-  cauchy: ['cdf', 'inv', 'median', 'mode', 'pdf', 'sample'],
-  centralF: ['cdf', 'inv', 'mean', 'mode', 'pdf', 'sample', 'variance'],
-  chisquare: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  exponential: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  gamma: ['cdf', 'inv', 'mean', 'mode', 'pdf', 'sample', 'variance'],
-  hypgeom: ['cdf', 'pdf'],
-  invgamma: ['cdf', 'inv', 'mean', 'mode', 'pdf', 'sample', 'variance'],
-  kumaraswamy: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'variance'],
-  laplace: ['cdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  lognormal: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  negbin: ['cdf', 'pdf'],
-  noncentralt: ['cdf', 'pdf'],
-  normal: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  pareto: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'variance'],
-  poisson: ['cdf', 'mean', 'pdf', 'sample', 'sampleLarge', 'sampleSmall', 'variance'],
-  studentt: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  triangular: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  tukey: ['cdf', 'inv'],
-  uniform: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
-  weibull: ['cdf', 'inv', 'mean', 'median', 'mode', 'pdf', 'sample', 'variance'],
+  arcsine: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  beta: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  binomial: ['cdf', 'inv', 'logpdf', 'pdf', 'sf'],
+  cauchy: ['cdf', 'inv', 'logpdf', 'median', 'mode', 'pdf', 'sample', 'sf'],
+  centralF: ['cdf', 'inv', 'logpdf', 'mean', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  chisquare: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  exponential: [
+    'cdf',
+    'inv',
+    'logpdf',
+    'mean',
+    'median',
+    'mode',
+    'pdf',
+    'sample',
+    'sf',
+    'variance',
+  ],
+  gamma: ['cdf', 'inv', 'logpdf', 'mean', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  hypgeom: ['cdf', 'logpdf', 'pdf', 'sf'],
+  invgamma: ['cdf', 'inv', 'logpdf', 'mean', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  kumaraswamy: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sf', 'variance'],
+  laplace: ['cdf', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  lognormal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  negbin: ['cdf', 'logpdf', 'pdf', 'sf'],
+  noncentralt: ['cdf', 'inv', 'logpdf', 'pdf', 'sf'],
+  normal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  pareto: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sf', 'variance'],
+  poisson: ['cdf', 'logpdf', 'mean', 'pdf', 'sample', 'sampleLarge', 'sampleSmall', 'sf', 'variance'],
+  studentt: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  triangular: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  tukey: ['cdf', 'inv', 'sf'],
+  uniform: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  weibull: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
 });
 
 module.exports = {

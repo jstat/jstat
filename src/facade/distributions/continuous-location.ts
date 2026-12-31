@@ -13,6 +13,8 @@ function attachNormal(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'normal'>(jStat, {
     pdf: normal.pdf,
     cdf: normal.cdf,
+    sf: normal.sf,
+    logpdf: normal.logpdf,
     inv: normal.inv,
     mean: normal.mean,
     median: normal.median,
@@ -28,6 +30,8 @@ function attachLognormal(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'lognormal'>(jStat, {
     pdf: lognormal.pdf,
     cdf: lognormal.cdf,
+    sf: lognormal.sf,
+    logpdf: lognormal.logpdf,
     inv: lognormal.inv,
     mean: lognormal.mean,
     median: lognormal.median,
@@ -43,6 +47,8 @@ function attachCauchy(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'cauchy'>(jStat, {
     pdf: cauchy.pdf,
     cdf: cauchy.cdf,
+    sf: cauchy.sf,
+    logpdf: cauchy.logpdf,
     inv: cauchy.inv,
     median: cauchy.median,
     mode: cauchy.mode,
@@ -56,6 +62,8 @@ function attachLaplace(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'laplace'>(jStat, {
     pdf: laplace.pdf,
     cdf: laplace.cdf,
+    sf: laplace.sf,
+    logpdf: laplace.logpdf,
     mean: laplace.mean,
     median: laplace.median,
     mode: laplace.mode,
@@ -70,6 +78,8 @@ function attachStudentt(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'studentt'>(jStat, {
     pdf: studentt.pdf,
     cdf: studentt.cdf,
+    sf: studentt.sf,
+    logpdf: studentt.logpdf,
     inv: studentt.inv,
     mean: studentt.mean,
     median: studentt.median,
@@ -85,6 +95,9 @@ function attachNoncentralt(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'noncentralt'>(jStat, {
     pdf: noncentralt.pdf,
     cdf: noncentralt.cdf,
+    sf: noncentralt.sf,
+    logpdf: noncentralt.logpdf,
+    inv: noncentralt.inv,
   });
   jStat.noncentralt = ctor;
   jStat.fn.noncentralt = boundFactory;

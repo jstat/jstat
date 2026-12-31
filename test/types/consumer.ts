@@ -1,10 +1,15 @@
 import jStat, {
   JSTAT_V2_VERSION,
   arcsine,
+  binomial,
+  chisquare,
   gammafn,
+  hypgeom,
   jStat as namedJStat,
   kumaraswamy,
   mean,
+  negbin,
+  noncentralt,
   normal,
   ols,
   rand,
@@ -13,7 +18,9 @@ import jStat, {
   regresst,
   rungekutta,
   stdev,
+  tukey,
   tukeyhsd,
+  uppRegGamma,
   type Dimensions,
   type JStatCallback,
   type JStatInstance,
@@ -143,6 +150,7 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   const facadeRandgScalar = jStat.randg();
   const facadeRandgMat = jStat.randg(2, 2, 3);
   const facadeNormalSample = jStat.normal.sample(0, 1);
+  const facadeUppRegGamma = jStat.uppRegGamma(2, 1);
 
   expectType<Exact<typeof facadeRk, number>>(true, facadeRk);
   expectType<Exact<typeof facadeRand, Matrix>>(true, facadeRand);
@@ -151,29 +159,64 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   expectType<Exact<typeof facadeRandgScalar, number>>(true, facadeRandgScalar);
   expectType<Exact<typeof facadeRandgMat, Matrix>>(true, facadeRandgMat);
   expectType<Exact<typeof facadeNormalSample, number>>(true, facadeNormalSample);
+  expectType<Exact<typeof facadeUppRegGamma, number>>(true, facadeUppRegGamma);
 
-  // Distribution constructors & instances (including ADR-001 and ADR-011).
+  // Distribution constructors & instances (including ADR-001, ADR-011, and M08 sf/logpdf/inv).
   const normalCtor: JStatNormalConstructor = jStat.normal;
   const normalDist: JStatNormalInstance = normalCtor(0, 1);
   const cdfScalar = normalDist.cdf(0);
   const cdfVector = normalDist.cdf([0, 1]);
+  const sfScalar = normalDist.sf(25);
+  const sfVector = normalDist.sf([0, 1]);
   const pdfScalar = normalDist.pdf(0);
+  const logpdfScalar = normalDist.logpdf(100);
+  const logpdfVector = normalDist.logpdf([0, 1]);
   const invScalar = normalDist.inv(0.5);
   const sampleScalar = normalDist.sample();
   const meanVal = normalDist.mean();
   const varianceVal = normalDist.variance();
   const arcsineMode = jStat.arcsine(0, 1).mode();
   const kumaraswamyVar = jStat.kumaraswamy(2, 3).variance();
+  const facadeChisqSf = jStat.chisquare.sf(161.1336015828745, 4);
+  const facadeChisqInstSf = jStat.chisquare(4).sf(161.1336015828745);
+  const facadeNormalLogpdf = jStat.normal.logpdf(100, 0, 1);
+  const facadeBinomInv = jStat.binomial.inv(0.016462853, 200, 0.3);
+  const facadeBinomInstInv = jStat.binomial(200, 0.3).inv(0.016462853);
+  const facadeNctInv = jStat.noncentralt.inv(0.5, 10, 2);
+  const facadeNctInstInv = jStat.noncentralt(10, 2).inv(0.5);
+  const facadeTukeySf = jStat.tukey.sf(3, 2, 100);
+  const facadeTukeyInstSf = jStat.tukey(2, 100).sf(3);
+  const facadeHypgeomInstLogpdf = jStat.hypgeom(20, 8, 5).logpdf(2);
+  const facadeNegbinInstLogpdf = jStat.negbin(5, 0.4).logpdf(3);
+  const boundSf = jStat([0, 1]).normal(0, 1).sf();
+  const boundLogpdf = jStat([0, 1]).normal(0, 1).logpdf();
 
   expectType<Exact<typeof cdfScalar, number>>(true, cdfScalar);
   expectType<Exact<typeof cdfVector, JStatInstance>>(true, cdfVector);
+  expectType<Exact<typeof sfScalar, number>>(true, sfScalar);
+  expectType<Exact<typeof sfVector, JStatInstance>>(true, sfVector);
   expectType<Exact<typeof pdfScalar, number>>(true, pdfScalar);
+  expectType<Exact<typeof logpdfScalar, number>>(true, logpdfScalar);
+  expectType<Exact<typeof logpdfVector, JStatInstance>>(true, logpdfVector);
   expectType<Exact<typeof invScalar, number>>(true, invScalar);
   expectType<Exact<typeof sampleScalar, number>>(true, sampleScalar);
   expectType<Exact<typeof meanVal, number>>(true, meanVal);
   expectType<Exact<typeof varianceVal, number>>(true, varianceVal);
   expectType<Exact<typeof arcsineMode, undefined>>(true, arcsineMode);
   expectType<Exact<typeof kumaraswamyVar, number>>(true, kumaraswamyVar);
+  expectType<Exact<typeof facadeChisqSf, number>>(true, facadeChisqSf);
+  expectType<Exact<typeof facadeChisqInstSf, number>>(true, facadeChisqInstSf);
+  expectType<Exact<typeof facadeNormalLogpdf, number>>(true, facadeNormalLogpdf);
+  expectType<Exact<typeof facadeBinomInv, number>>(true, facadeBinomInv);
+  expectType<Exact<typeof facadeBinomInstInv, number>>(true, facadeBinomInstInv);
+  expectType<Exact<typeof facadeNctInv, number>>(true, facadeNctInv);
+  expectType<Exact<typeof facadeNctInstInv, number>>(true, facadeNctInstInv);
+  expectType<Exact<typeof facadeTukeySf, number>>(true, facadeTukeySf);
+  expectType<Exact<typeof facadeTukeyInstSf, number>>(true, facadeTukeyInstSf);
+  expectType<Exact<typeof facadeHypgeomInstLogpdf, number>>(true, facadeHypgeomInstLogpdf);
+  expectType<Exact<typeof facadeNegbinInstLogpdf, number>>(true, facadeNegbinInstLogpdf);
+  expectType<Exact<typeof boundSf, JStatInstance>>(true, boundSf);
+  expectType<Exact<typeof boundLogpdf, JStatInstance>>(true, boundLogpdf);
 
   // Instance stats, hypothesis methods, and deferred callback chaining.
   const vecInst = jStat([1, 2, 3]);
@@ -238,10 +281,26 @@ export function verifyNamedCoreExportsAndTypes(): void {
   const coreStdevPop = stdev(roVec);
   const coreStdevSample = stdev(roVec, true);
   const coreGamma = gammafn(5);
+  const coreUppRegGamma = uppRegGamma(2, 1);
   const coreNormal: NormalDistribution = normal;
   const coreNormalPdf = normal.pdf(0, 0, 1);
+  const coreNormalLogpdf = normal.logpdf(100, 0, 1);
   const coreNormalCdf = normal.cdf(0, 0, 1);
+  const coreNormalSf = normal.sf(25, 0, 1);
   const coreNormalInv = normal.inv(0.5, 0, 1);
+  const coreChisqSf = chisquare.sf(161.1336015828745, 4);
+  const coreChisqLogpdf = chisquare.logpdf(10, 4);
+  const coreBinomSf = binomial.sf(50, 100, 0.5);
+  const coreBinomLogpdf = binomial.logpdf(50, 100, 0.5);
+  const coreBinomInv = binomial.inv(0.5, 100, 0.5);
+  const coreNctSf = noncentralt.sf(1, 10, 2);
+  const coreNctLogpdf = noncentralt.logpdf(1, 10, 2);
+  const coreNctInv = noncentralt.inv(0.5, 10, 2);
+  const coreHypgeomSf = hypgeom.sf(2, 20, 8, 5);
+  const coreHypgeomLogpdf = hypgeom.logpdf(2, 20, 8, 5);
+  const coreNegbinSf = negbin.sf(3, 5, 0.4);
+  const coreNegbinLogpdf = negbin.logpdf(3, 5, 0.4);
+  const coreTukeySf = tukey.sf(3, 2, 100);
   const coreNormalMean = coreNormal.mean(0, 1);
   const coreNormalMedian = coreNormal.median(0, 1);
   const coreNormalMode = coreNormal.mode(0, 1);
@@ -261,9 +320,25 @@ export function verifyNamedCoreExportsAndTypes(): void {
   expectType<Exact<typeof coreStdevPop, number>>(true, coreStdevPop);
   expectType<Exact<typeof coreStdevSample, number>>(true, coreStdevSample);
   expectType<Exact<typeof coreGamma, number>>(true, coreGamma);
+  expectType<Exact<typeof coreUppRegGamma, number>>(true, coreUppRegGamma);
   expectType<Exact<typeof coreNormalPdf, number>>(true, coreNormalPdf);
+  expectType<Exact<typeof coreNormalLogpdf, number>>(true, coreNormalLogpdf);
   expectType<Exact<typeof coreNormalCdf, number>>(true, coreNormalCdf);
+  expectType<Exact<typeof coreNormalSf, number>>(true, coreNormalSf);
   expectType<Exact<typeof coreNormalInv, number>>(true, coreNormalInv);
+  expectType<Exact<typeof coreChisqSf, number>>(true, coreChisqSf);
+  expectType<Exact<typeof coreChisqLogpdf, number>>(true, coreChisqLogpdf);
+  expectType<Exact<typeof coreBinomSf, number>>(true, coreBinomSf);
+  expectType<Exact<typeof coreBinomLogpdf, number>>(true, coreBinomLogpdf);
+  expectType<Exact<typeof coreBinomInv, number>>(true, coreBinomInv);
+  expectType<Exact<typeof coreNctSf, number>>(true, coreNctSf);
+  expectType<Exact<typeof coreNctLogpdf, number>>(true, coreNctLogpdf);
+  expectType<Exact<typeof coreNctInv, number>>(true, coreNctInv);
+  expectType<Exact<typeof coreHypgeomSf, number>>(true, coreHypgeomSf);
+  expectType<Exact<typeof coreHypgeomLogpdf, number>>(true, coreHypgeomLogpdf);
+  expectType<Exact<typeof coreNegbinSf, number>>(true, coreNegbinSf);
+  expectType<Exact<typeof coreNegbinLogpdf, number>>(true, coreNegbinLogpdf);
+  expectType<Exact<typeof coreTukeySf, number>>(true, coreTukeySf);
   expectType<Exact<typeof coreNormalMean, number>>(true, coreNormalMean);
   expectType<Exact<typeof coreNormalMedian, number>>(true, coreNormalMedian);
   expectType<Exact<typeof coreNormalMode, number>>(true, coreNormalMode);
@@ -361,6 +436,48 @@ export function verifyNegativeTypeErrors(): void {
 
   // @ts-expect-error jStat.mean rejects non-numeric array elements
   jStat.mean(['a', 'b']);
+
+  // @ts-expect-error pure-core uppRegGamma requires both (a, x) arguments
+  uppRegGamma(2);
+
+  // @ts-expect-error pure-core uppRegGamma requires numeric arguments
+  uppRegGamma('2', 1);
+
+  // @ts-expect-error facade jStat.uppRegGamma requires both (a, x) arguments
+  jStat.uppRegGamma(2);
+
+  // @ts-expect-error facade jStat.uppRegGamma requires numeric arguments
+  jStat.uppRegGamma(2, '1');
+
+  // @ts-expect-error pure-core tukey intentionally omits logpdf
+  void tukey.logpdf;
+
+  // @ts-expect-error facade jStat.tukey intentionally omits static logpdf
+  void jStat.tukey.logpdf;
+
+  // @ts-expect-error pure-core normal.sf requires all 3 arguments (x, mean, std)
+  normal.sf(0, 0);
+
+  // @ts-expect-error pure-core normal.logpdf requires all 3 arguments (x, mean, std)
+  normal.logpdf(0, 0);
+
+  // @ts-expect-error pure-core binomial.inv requires all 3 arguments (p, n, prob)
+  binomial.inv(0.5, 10);
+
+  // @ts-expect-error pure-core noncentralt.inv requires all 3 arguments (p, dof, ncp)
+  noncentralt.inv(0.5, 10);
+
+  // @ts-expect-error facade jStat.binomial.inv requires numeric arguments
+  jStat.binomial.inv('0.5', 10, 0.5);
+
+  // @ts-expect-error facade jStat.noncentralt.inv requires numeric arguments
+  jStat.noncentralt.inv(0.5, 10, '2');
+
+  // @ts-expect-error facade instance sf rejects non-numeric scalar arguments
+  jStat.normal(0, 1).sf('0');
+
+  // @ts-expect-error facade instance logpdf rejects non-numeric scalar arguments
+  jStat.normal(0, 1).logpdf('0');
 
   jStat([
     [1, 2],

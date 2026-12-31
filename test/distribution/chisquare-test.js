@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -59,6 +60,65 @@ describe('jStat.chisquare', () => {
           prev = val;
         }
       }
+    });
+  });
+
+  describe('static sf', () => {
+    test('passes Issue #182 extreme tail, complements cdf, and validates domain', () => {
+      assert.equal(jStat.chisquare.sf(-1, 4), 1);
+      assert.equal(jStat.chisquare.sf(0, 4), 1);
+      assert.equal(jStat.chisquare.sf(Infinity, 4), 0);
+
+      for (const dof of [1, 2, 4, 10]) {
+        for (const x of [0.25, 1, 2.5, 8, 20]) {
+          assertApproxEqual(jStat.chisquare.cdf(x, dof) + jStat.chisquare.sf(x, dof), 1, 1e-12);
+        }
+      }
+
+      // Issue #182 checkpoint where 1 - cdf cancels to 0
+      assert.equal(1 - jStat.chisquare.cdf(161.1336015828745, 4), 0);
+      assertRelativeEqual(jStat.chisquare.sf(161.1336015828745, 4), 8.352114133839941e-34, 1e-13);
+      assert.ok(jStat.chisquare.sf(1, 2e-15) > 0);
+      assertRelativeEqual(jStat.chisquare.sf(1, 2e-15), 5.59773594776161e-16, 1e-12);
+
+      assert.ok(Number.isNaN(jStat.chisquare.sf(1, 0)));
+      assert.ok(Number.isNaN(jStat.chisquare.sf(1, -2)));
+      assert.ok(Number.isNaN(jStat.chisquare.sf(NaN, 4)));
+      assert.ok(Number.isNaN(jStat.chisquare.sf(-1, 0)));
+    });
+  });
+
+  describe('static logpdf', () => {
+    test('handles extreme tails, poles, boundaries, +Infinity, and invalid parameters', () => {
+      assert.equal(jStat.chisquare.logpdf(-1, 4), -Infinity);
+      assert.equal(jStat.chisquare.logpdf(0, 1), Infinity);
+      assertApproxEqual(jStat.chisquare.logpdf(0, 2), -Math.LN2, 1e-12);
+      assert.equal(jStat.chisquare.logpdf(0, 4), -Infinity);
+      assert.equal(jStat.chisquare.logpdf(Infinity, 4), -Infinity);
+
+      for (const dof of [1, 2, 4, 10]) {
+        for (const x of [0.25, 1, 2.5, 8, 20]) {
+          assertRelativeEqual(
+            Math.exp(jStat.chisquare.logpdf(x, dof)),
+            jStat.chisquare.pdf(x, dof),
+            1e-12
+          );
+        }
+      }
+
+      assertApproxEqual(jStat.chisquare.logpdf(1000, 4), -494.4785390821378, 1e-9);
+      assertRelativeEqual(
+        Math.exp(jStat.chisquare.logpdf(1000, 4)),
+        jStat.chisquare.pdf(1000, 4),
+        1e-12
+      );
+      assert.equal(jStat.chisquare.pdf(2000, 4), 0);
+      assertApproxEqual(jStat.chisquare.logpdf(2000, 4), -993.7853919015778, 1e-9);
+
+      assert.ok(Number.isNaN(jStat.chisquare.logpdf(1, 0)));
+      assert.ok(Number.isNaN(jStat.chisquare.logpdf(1, -2)));
+      assert.ok(Number.isNaN(jStat.chisquare.logpdf(NaN, 4)));
+      assert.ok(Number.isNaN(jStat.chisquare.logpdf(Infinity, 0)));
     });
   });
 
@@ -157,9 +217,17 @@ describe('jStat.chisquare', () => {
         assertApproxEqual(d1.pdf(x), jStat.chisquare.pdf(x, dof), 0);
         assertApproxEqual(d2.pdf(x), jStat.chisquare.pdf(x, dof), 0);
 
+        assert.equal(typeof d1.logpdf(x), 'number');
+        assertApproxEqual(d1.logpdf(x), jStat.chisquare.logpdf(x, dof), 0);
+        assertApproxEqual(d2.logpdf(x), jStat.chisquare.logpdf(x, dof), 0);
+
         assert.equal(typeof d1.cdf(x), 'number');
         assertApproxEqual(d1.cdf(x), jStat.chisquare.cdf(x, dof), 0);
         assertApproxEqual(d2.cdf(x), jStat.chisquare.cdf(x, dof), 0);
+
+        assert.equal(typeof d1.sf(x), 'number');
+        assertApproxEqual(d1.sf(x), jStat.chisquare.sf(x, dof), 0);
+        assertApproxEqual(d2.sf(x), jStat.chisquare.sf(x, dof), 0);
       }
 
       for (const p of pVec) {
@@ -174,7 +242,7 @@ describe('jStat.chisquare', () => {
       }
     });
 
-    test('maps pdf, cdf, and inv over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.chisquare(dof);
       const d2 = new jStat.chisquare(dof);
 
@@ -189,6 +257,21 @@ describe('jStat.chisquare', () => {
         1e-12
       );
 
+      const logpdfVecRes = d1.logpdf(vec);
+      const logpdfMatRes = d2.logpdf(mat);
+      assert.ok(logpdfVecRes instanceof jStat);
+      assert.ok(logpdfMatRes instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVecRes.toArray(),
+        vec.map((x) => jStat.chisquare.logpdf(x, dof)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.chisquare.logpdf(x, dof))),
+        1e-12
+      );
+
       const cdfVecRes = d1.cdf(vec);
       const cdfMatRes = d2.cdf(mat);
       assert.ok(cdfVecRes instanceof jStat);
@@ -197,6 +280,17 @@ describe('jStat.chisquare', () => {
       assertApproxDeepEqual(
         cdfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.chisquare.cdf(x, dof))),
+        1e-12
+      );
+
+      const sfVecRes = d1.sf(vec);
+      const sfMatRes = d2.sf(mat);
+      assert.ok(sfVecRes instanceof jStat);
+      assert.ok(sfMatRes instanceof jStat);
+      assertApproxDeepEqual(sfVecRes.toArray(), vec.map((x) => jStat.chisquare.sf(x, dof)), 1e-12);
+      assertApproxDeepEqual(
+        sfMatRes.toArray(),
+        mat.map((row) => row.map((x) => jStat.chisquare.sf(x, dof))),
         1e-12
       );
 
@@ -240,6 +334,32 @@ describe('jStat.chisquare', () => {
         1e-12
       );
 
+      const logpdfVec = boundVec.logpdf();
+      const logpdfMat = boundMat.logpdf();
+      assert.ok(logpdfVec instanceof jStat);
+      assert.ok(logpdfMat instanceof jStat);
+      assertApproxDeepEqual(
+        logpdfVec.toArray(),
+        vec.map((x) => jStat.chisquare.logpdf(x, dof)),
+        1e-12
+      );
+      assertApproxDeepEqual(
+        logpdfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.chisquare.logpdf(x, dof))),
+        1e-12
+      );
+
+      const sfVec = boundVec.sf();
+      const sfMat = boundMat.sf();
+      assert.ok(sfVec instanceof jStat);
+      assert.ok(sfMat instanceof jStat);
+      assertApproxDeepEqual(sfVec.toArray(), vec.map((x) => jStat.chisquare.sf(x, dof)), 1e-12);
+      assertApproxDeepEqual(
+        sfMat.toArray(),
+        mat.map((row) => row.map((x) => jStat.chisquare.sf(x, dof))),
+        1e-12
+      );
+
       const invVec = boundProbVec.inv();
       const invMat = boundProbMat.inv();
       assert.ok(invVec instanceof jStat);
@@ -253,8 +373,12 @@ describe('jStat.chisquare', () => {
 
       assert.equal(typeof boundVec.cdf(0), 'number');
       assert.equal(boundVec.cdf(0), 0);
+      assert.equal(typeof boundVec.sf(0), 'number');
+      assert.equal(boundVec.sf(0), jStat.chisquare.sf(0, dof));
       assert.equal(typeof boundVec.pdf(0), 'number');
       assert.equal(boundVec.pdf(0), 0);
+      assert.equal(typeof boundVec.logpdf(0), 'number');
+      assert.equal(boundVec.logpdf(0), jStat.chisquare.logpdf(0, dof));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

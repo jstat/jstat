@@ -22,6 +22,7 @@ import {
   permutation,
   randg as coreRandg,
   randn as coreRandn,
+  uppRegGamma,
 } from '../../core/special.ts';
 import type { JStatBuilderTarget, JStatInstance } from '../types.ts';
 import { getActiveRandomFn, toPlainNumericData } from '../helpers.ts';
@@ -36,7 +37,7 @@ function createSpecialMapper(
 }
 
 /**
- * Attaches all 21 special function statics (including dynamic-RNG `randn` and `randg`)
+ * Attaches all 22 special function statics (including dynamic-RNG `randn` and `randg`)
  * and all 5 special function prototype wrappers onto `jStat` and `jStat.prototype`.
  */
 export function attachSpecialMethods(jStat: JStatBuilderTarget): void {
@@ -45,6 +46,7 @@ export function attachSpecialMethods(jStat: JStatBuilderTarget): void {
   jStat.gammafn = gammafn;
   jStat.gammap = gammap;
   jStat.lowRegGamma = lowRegGamma;
+  jStat.uppRegGamma = uppRegGamma;
   jStat.gammapinv = gammapinv;
   jStat.factorial = factorial;
   jStat.factorialln = factorialln;

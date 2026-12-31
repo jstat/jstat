@@ -38,6 +38,7 @@ const EXPECTED_DISTRIBUTION_FILES = [
   'continuous-gamma/gamma-invgamma-chisquare.ts',
   'continuous-location.ts',
   'continuous-location/laplace-studentt-noncentralt.ts',
+  'continuous-location/noncentralt-helpers.ts',
   'continuous-location/normal-lognormal-cauchy.ts',
   'discrete.ts',
   'discrete/binomial-negbin-hypgeom.ts',

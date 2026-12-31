@@ -59,6 +59,7 @@ describe('literal API surface data integrity', () => {
     }
 
     const protoV1Set = new Set(EXPECTED_PROTOTYPE_KEYS_V1);
+    const protoV2Set = new Set(EXPECTED_PROTOTYPE_KEYS_V2);
     for (const key of Object.keys(EXPECTED_PROTOTYPE_TYPE_OVERRIDES)) {
       assert.ok(protoV1Set.has(key), `unexpected prototype type override key: ${key}`);
     }
@@ -69,7 +70,7 @@ describe('literal API surface data integrity', () => {
     );
     for (const name of EXPECTED_DISTRIBUTION_NAMES) {
       assert.ok(staticSet.has(name), `distribution missing from static list: ${name}`);
-      assert.ok(protoV1Set.has(name), `distribution missing from prototype list: ${name}`);
+      assert.ok(protoV2Set.has(name), `distribution missing from prototype list: ${name}`);
       const methods = EXPECTED_DISTRIBUTION_STATIC_METHODS[name];
       assertSortedUniqueLiteralList(
         methods,
@@ -158,7 +159,7 @@ describe('jStat core identities and static/prototype surface', () => {
     assert.equal(global.jStat, undefined);
   });
 
-  test('jStat exposes exact 181 enumerable own static keys and expected types', () => {
+  test('jStat exposes exact 182 enumerable own static keys and expected types', () => {
     assertExactSurface(jStat, EXPECTED_STATIC_KEYS, 'jStat', EXPECTED_STATIC_TYPE_OVERRIDES);
   });
 
@@ -196,7 +197,7 @@ describe('jStat core identities and static/prototype surface', () => {
 
 describe('jStat distributions surface (23 distributions)', () => {
   for (const name of EXPECTED_DISTRIBUTION_NAMES) {
-    test(`jStat.${name} exposes exact static and 8 prototype methods`, () => {
+    test(`jStat.${name} exposes exact static and 10 prototype methods`, () => {
       assert.equal(typeof jStat[name], 'function', `jStat.${name} must be a function`);
       assert.equal(
         typeof jStat.prototype[name],

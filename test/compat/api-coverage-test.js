@@ -670,12 +670,12 @@ describe('public API coverage audit', () => {
     assert.deepEqual(Object.keys(DISTRIBUTION_TEST_FILES).sort(compareLex), EXPECTED_DISTRIBUTION_NAMES);
   });
 
-  test('all 178 callable static functions are covered in the behavioral suite', () => {
-    assert.equal(CALLABLE_STATIC_KEYS.length, 178);
+  test('all 179 callable static functions are covered in the behavioral suite', () => {
+    assert.equal(CALLABLE_STATIC_KEYS.length, 179);
     const result = auditStaticFunctions(SUITE_FILES);
     assert.deepEqual(result.invalidAliases, [], `Invalid static aliases: ${result.invalidAliases.join(', ')}`);
     assert.deepEqual(result.uncovered, [], `Uncovered static functions: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 178);
+    assert.equal(result.covered.size, 179);
   });
 
   test('all 5 utils functions and 1 models function are covered in the behavioral suite', () => {
@@ -693,13 +693,13 @@ describe('public API coverage audit', () => {
     assert.equal(result.covered.size, 103);
   });
 
-  test('all 145 distribution static methods are covered in the behavioral suite', () => {
+  test('all 192 distribution static methods are covered in the behavioral suite', () => {
     const result = auditDistributionStaticMethods(SUITE_FILES);
     assert.deepEqual(result.uncovered, [], `Uncovered distribution statics: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 145);
+    assert.equal(result.covered.size, 192);
   });
 
-  test('all 184 distribution prototype methods (23 x 8) are covered in the behavioral suite', () => {
+  test('all 230 distribution prototype methods (23 x 10) are covered in the behavioral suite', () => {
     const result = auditDistributionProtoMethods(SUITE_FILES);
     assert.deepEqual(
       result.invalidAliases,
@@ -707,7 +707,7 @@ describe('public API coverage audit', () => {
       `Invalid distribution prototype table entries: ${result.invalidAliases.join(', ')}`
     );
     assert.deepEqual(result.uncovered, [], `Uncovered distribution prototype methods: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 184);
+    assert.equal(result.covered.size, 230);
   });
 });
 
@@ -877,12 +877,19 @@ describe('API coverage guard negative contracts', () => {
   });
 
   test('isolates distribution prototype receivers per block, strips table comments, and rejects static loops', () => {
-    const withoutBinomialInv = cloneWithReplacedFile(
+    const withoutNegbinInv = cloneWithReplacedFile(
       SUITE_FILES,
       'test/compat/api-gaps-test.js',
-      SUITE_FILES.get('test/compat/api-gaps-test.js').raw.replace('jStat.binomial(5, 0.5).inv(0.5)', 'null')
+      SUITE_FILES.get('test/compat/api-gaps-test.js').raw.replace('jStat.negbin(5, 0.25).inv(0.5)', 'null')
     );
-    assert.deepEqual(auditDistributionProtoMethods(withoutBinomialInv).uncovered, ['binomial.prototype.inv']);
+    assert.deepEqual(auditDistributionProtoMethods(withoutNegbinInv).uncovered, ['negbin.prototype.inv']);
+
+    const withoutTukeyLogpdf = cloneWithReplacedFile(
+      SUITE_FILES,
+      'test/compat/api-gaps-test.js',
+      SUITE_FILES.get('test/compat/api-gaps-test.js').raw.replace('jStat.tukey(3, 10).logpdf(2)', 'null')
+    );
+    assert.deepEqual(auditDistributionProtoMethods(withoutTukeyLogpdf).uncovered, ['tukey.prototype.logpdf']);
 
     const commentedAndScopedNormal = cloneWithReplacedFile(
       SUITE_FILES,

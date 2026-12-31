@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
   v1Test,
 } = require('../helpers.js');
@@ -44,6 +45,72 @@ describe('jStat.arcsine', () => {
     assertApproxEqual(jStat.arcsine.cdf(6, 5, 9), 0.33333333333333337, TOL);
     assertApproxEqual(jStat.arcsine.cdf(5.1, 5, 9), 0.10108262410425969, TOL);
     assertApproxEqual(jStat.arcsine.cdf(5.01, 5, 9), 0.031844266473320351, TOL);
+  });
+
+  test('sf is cancellation-free in upper tails, complements cdf, and validates parameters', () => {
+    assert.equal(jStat.arcsine.sf(-1, 0, 1), 1);
+    assert.equal(jStat.arcsine.sf(0, 0, 1), 1);
+    assert.equal(jStat.arcsine.sf(1, 0, 1), 0);
+    assert.equal(jStat.arcsine.sf(2, 0, 1), 0);
+    assertApproxEqual(jStat.arcsine.sf(1, 0, 2), 0.5, 1e-12);
+
+    for (const [a, b] of [
+      [0, 1],
+      [2, 6],
+      [5, 9],
+    ]) {
+      for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+        const x = a + frac * (b - a);
+        assertApproxEqual(jStat.arcsine.cdf(x, a, b) + jStat.arcsine.sf(x, a, b), 1, 1e-12);
+      }
+    }
+
+    assertRelativeEqual(
+      jStat.arcsine.sf(1 - Math.pow(2, -52), 0, 1),
+      (2 / Math.PI) * Math.asin(Math.pow(2, -26)),
+      1e-12
+    );
+    assertRelativeEqual(jStat.arcsine.sf(-1e-200, -1e200, 0), (2 / Math.PI) * 1e-200, 1e-12);
+
+    assert.ok(Number.isNaN(jStat.arcsine.sf(0.5, 2, 2)));
+    assert.ok(Number.isNaN(jStat.arcsine.sf(0.5, 5, 2)));
+    assert.ok(Number.isNaN(jStat.arcsine.sf(NaN, 0, 1)));
+    assert.ok(Number.isNaN(jStat.arcsine.sf(0.5, NaN, 1)));
+    assert.ok(Number.isNaN(jStat.arcsine.sf(0.5, 0, NaN)));
+  });
+
+  test('logpdf matches log(pdf), returns -Infinity outside open support, and validates parameters', () => {
+    assert.equal(jStat.arcsine.logpdf(-1, 0, 1), -Infinity);
+    assert.equal(jStat.arcsine.logpdf(0, 0, 1), -Infinity);
+    assert.equal(jStat.arcsine.logpdf(1, 0, 1), -Infinity);
+    assert.equal(jStat.arcsine.logpdf(2, 0, 1), -Infinity);
+
+    for (const [a, b] of [
+      [0, 1],
+      [2, 6],
+      [-2, 0],
+    ]) {
+      for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+        const x = a + frac * (b - a);
+        assertRelativeEqual(
+          Math.exp(jStat.arcsine.logpdf(x, a, b)),
+          jStat.arcsine.pdf(x, a, b),
+          1e-12
+        );
+      }
+    }
+
+    assertRelativeEqual(
+      jStat.arcsine.logpdf(5e200, 0, 1e201),
+      -Math.log(Math.PI) - Math.log(5e200),
+      1e-12
+    );
+
+    assert.ok(Number.isNaN(jStat.arcsine.logpdf(0.5, 2, 2)));
+    assert.ok(Number.isNaN(jStat.arcsine.logpdf(0.5, 5, 2)));
+    assert.ok(Number.isNaN(jStat.arcsine.logpdf(NaN, 0, 1)));
+    assert.ok(Number.isNaN(jStat.arcsine.logpdf(0.5, NaN, 1)));
+    assert.ok(Number.isNaN(jStat.arcsine.logpdf(0.5, 0, NaN)));
   });
 
   test('inv matches SciPy references and cdf(inv(p)) round-trip', () => {
@@ -122,7 +189,9 @@ describe('jStat.arcsine', () => {
       assert.ok(instNew instanceof jStat.arcsine);
 
       assertApproxEqual(inst.pdf(3), jStat.arcsine.pdf(3, 2, 6), TOL);
+      assertApproxEqual(inst.logpdf(3), jStat.arcsine.logpdf(3, 2, 6), TOL);
       assertApproxEqual(instNew.cdf(4), jStat.arcsine.cdf(4, 2, 6), TOL);
+      assertApproxEqual(instNew.sf(4), jStat.arcsine.sf(4, 2, 6), TOL);
       assertApproxEqual(inst.inv(0.5), jStat.arcsine.inv(0.5, 2, 6), TOL);
 
       const vec = [3, 4, 5];
@@ -141,8 +210,12 @@ describe('jStat.arcsine', () => {
 
       const expectedVecPdf = vec.map((x) => jStat.arcsine.pdf(x, 2, 6));
       const expectedMatPdf = mat.map((row) => row.map((x) => jStat.arcsine.pdf(x, 2, 6)));
+      const expectedVecLogpdf = vec.map((x) => jStat.arcsine.logpdf(x, 2, 6));
+      const expectedMatLogpdf = mat.map((row) => row.map((x) => jStat.arcsine.logpdf(x, 2, 6)));
       const expectedVecCdf = vec.map((x) => jStat.arcsine.cdf(x, 2, 6));
       const expectedMatCdf = mat.map((row) => row.map((x) => jStat.arcsine.cdf(x, 2, 6)));
+      const expectedVecSf = vec.map((x) => jStat.arcsine.sf(x, 2, 6));
+      const expectedMatSf = mat.map((row) => row.map((x) => jStat.arcsine.sf(x, 2, 6)));
       const expectedVecInv = probs.map((p) => jStat.arcsine.inv(p, 2, 6));
       const expectedMatInv = probMat.map((row) => row.map((p) => jStat.arcsine.inv(p, 2, 6)));
 
@@ -154,6 +227,14 @@ describe('jStat.arcsine', () => {
       assert.ok(matPdf instanceof jStat);
       assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
 
+      const vecLogpdf = inst.logpdf(vec);
+      assert.ok(vecLogpdf instanceof jStat);
+      assertApproxDeepEqual(vecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const matLogpdf = inst.logpdf(mat);
+      assert.ok(matLogpdf instanceof jStat);
+      assertApproxDeepEqual(matLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const vecCdf = inst.cdf(vec);
       assert.ok(vecCdf instanceof jStat);
       assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
@@ -161,6 +242,14 @@ describe('jStat.arcsine', () => {
       const matCdf = inst.cdf(mat);
       assert.ok(matCdf instanceof jStat);
       assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecSf = inst.sf(vec);
+      assert.ok(vecSf instanceof jStat);
+      assertApproxDeepEqual(vecSf.toArray(), expectedVecSf, TOL);
+
+      const matSf = inst.sf(mat);
+      assert.ok(matSf instanceof jStat);
+      assertApproxDeepEqual(matSf.toArray(), expectedMatSf, TOL);
 
       const vecInv = inst.inv(probs);
       assert.ok(vecInv instanceof jStat);
@@ -178,6 +267,14 @@ describe('jStat.arcsine', () => {
       assert.ok(boundMatPdf instanceof jStat);
       assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
 
+      const boundVecLogpdf = boundVec.logpdf();
+      assert.ok(boundVecLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundVecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const boundMatLogpdf = boundMat.logpdf();
+      assert.ok(boundMatLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundMatLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const boundVecCdf = boundVec.cdf();
       assert.ok(boundVecCdf instanceof jStat);
       assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
@@ -185,6 +282,14 @@ describe('jStat.arcsine', () => {
       const boundMatCdf = boundMat.cdf();
       assert.ok(boundMatCdf instanceof jStat);
       assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecSf = boundVec.sf();
+      assert.ok(boundVecSf instanceof jStat);
+      assertApproxDeepEqual(boundVecSf.toArray(), expectedVecSf, TOL);
+
+      const boundMatSf = boundMat.sf();
+      assert.ok(boundMatSf instanceof jStat);
+      assertApproxDeepEqual(boundMatSf.toArray(), expectedMatSf, TOL);
 
       const boundVecInv = boundProbs.inv();
       assert.ok(boundVecInv instanceof jStat);
@@ -197,7 +302,9 @@ describe('jStat.arcsine', () => {
       // Explicit 0 evaluates at scalar 0 rather than mapping bound data
       const boundZero = jStat([0.5, 1.5]).arcsine(0, 2);
       assert.equal(boundZero.pdf(0), jStat.arcsine.pdf(0, 0, 2));
+      assert.equal(boundZero.logpdf(0), jStat.arcsine.logpdf(0, 0, 2));
       assert.equal(boundZero.cdf(0), jStat.arcsine.cdf(0, 0, 2));
+      assert.equal(boundZero.sf(0), jStat.arcsine.sf(0, 0, 2));
       assert.equal(boundZero.inv(0), jStat.arcsine.inv(0, 0, 2));
 
       assertApproxEqual(inst.mean(), jStat.arcsine.mean(2, 6), TOL);

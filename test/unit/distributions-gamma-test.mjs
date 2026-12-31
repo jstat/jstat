@@ -9,7 +9,7 @@ import * as gicShard from '../../src/core/distributions/continuous-gamma/gamma-i
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
 
 const ROUND_TRIP_PROBS = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
@@ -51,13 +51,26 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
 
     for (const hiddenName of [
       'centralFCdf',
-      'gammaPdf',
-      'invgammaPdf',
-      'chisquarePdf',
-      'exponentialPdf',
-      'weibullPdf',
-      'weibullMean',
+      'centralFLogpdf',
       'centralFPdf',
+      'centralFSf',
+      'chisquareLogpdf',
+      'chisquarePdf',
+      'chisquareSf',
+      'exponentialLogpdf',
+      'exponentialPdf',
+      'exponentialSf',
+      'gammaLogpdf',
+      'gammaPdf',
+      'gammaSf',
+      'invgammaLogpdf',
+      'invgammaPdf',
+      'invgammaSf',
+      'uppRegGammaTail',
+      'weibullLogpdf',
+      'weibullMean',
+      'weibullPdf',
+      'weibullSf',
     ]) {
       assert.equal(Object.hasOwn(continuousGammaModule, hiddenName), false);
     }
@@ -79,7 +92,7 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
       }
       totalMethods += methodKeys.length;
     }
-    assert.equal(totalMethods, 45);
+    assert.equal(totalMethods, 57);
   });
 
   test('re-exports shards with exact referential identity and exposes centralFCdf leaf helper', () => {
@@ -209,6 +222,77 @@ describe('gamma pure core distribution', () => {
       );
     }
   });
+
+  test('sf and logpdf are cancellation-free, handle extreme tails, poles, +Infinity, and invalid params', () => {
+    withPoisonedMathRandom(() => {
+      // Interior complement and exp(logpdf) parity
+      for (const [shape, scale] of [
+        [0.5, 2],
+        [1, 1],
+        [2, 2],
+        [5, 1],
+        [10, 2],
+      ]) {
+        for (const x of [0.1, 0.5, 1, 2, 5, 15]) {
+          assertApproxEqual(gamma.cdf(x, shape, scale) + gamma.sf(x, shape, scale), 1, EXACT_TOL);
+          assertRelativeEqual(
+            Math.exp(gamma.logpdf(x, shape, scale)),
+            gamma.pdf(x, shape, scale),
+            EXACT_TOL
+          );
+        }
+      }
+
+      // Extreme upper tail where 1 - cdf cancels to 0: sf(100, 2, 1) = 101 * exp(-100)
+      assert.equal(1 - gamma.cdf(100, 2, 1), 0);
+      assertRelativeEqual(gamma.sf(100, 2, 1), 101 * Math.exp(-100), EXACT_TOL);
+
+      // Small-shape upper tail regression (CR2): Q(a, x) -> a * E1(x) must stay positive and accurate
+      assert.equal(gamma.sf(0.5, 1e-15, 1) > 0, true);
+      assertRelativeEqual(gamma.sf(0.5, 1e-15, 1), 5.59773594776161e-16, EXACT_TOL);
+      assertRelativeEqual(gamma.sf(1, 1e-15, 1), 1e-15 * 0.21938393439552026, EXACT_TOL);
+      assertRelativeEqual(gamma.sf(0.5, 1e-100, 1), 1e-100 * 0.5597735947761608, EXACT_TOL);
+
+      // Extreme log-density where pdf underflows to 0
+      assert.equal(gamma.pdf(1000, 5, 1), 0);
+      assertApproxEqual(gamma.logpdf(1000, 5, 1), -975.5470327144194, 1e-9);
+
+      // Support boundaries, poles, +0 at (0, 1, 1), and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(gamma.sf(-1, 2, 1), 1);
+      assert.equal(gamma.sf(-Infinity, 2, 1), 1);
+      assert.equal(gamma.sf(0, 2, 1), 1);
+      assert.equal(gamma.sf(Infinity, 2, 1), 0);
+      assert.equal(gamma.sf(1, 2, Infinity), 1);
+
+      assert.equal(gamma.logpdf(-1, 2, 1), -Infinity);
+      assert.equal(gamma.logpdf(-Infinity, 2, 1), -Infinity);
+      assert.equal(gamma.logpdf(0, 0.5, 1), Infinity);
+      assert.equal(Object.is(gamma.logpdf(0, 1, 1), 0), true);
+      assertApproxEqual(gamma.logpdf(0, 1, 2), -Math.log(2), EXACT_TOL);
+      assert.equal(gamma.logpdf(0, 2, 1), -Infinity);
+      for (const shape of [0.5, 1, 2, 5]) {
+        assert.equal(gamma.logpdf(Infinity, shape, 1), -Infinity);
+      }
+
+      // Invalid params and NaN guards (including at x = -1, 0, Infinity)
+      for (const [x, shape, scale] of [
+        [NaN, 2, 1],
+        [1, 0, 1],
+        [1, -2, 1],
+        [1, NaN, 1],
+        [1, 2, 0],
+        [1, 2, -1],
+        [1, 2, NaN],
+        [-1, 0, 1],
+        [0, 0, 1],
+        [Infinity, 0, 1],
+        [Infinity, 2, -1],
+      ]) {
+        assert.equal(Number.isNaN(gamma.sf(x, shape, scale)), true);
+        assert.equal(Number.isNaN(gamma.logpdf(x, shape, scale)), true);
+      }
+    });
+  });
 });
 
 describe('invgamma pure core distribution (REQ-029 / ADR-001 / AC-04)', () => {
@@ -319,6 +403,76 @@ describe('invgamma pure core distribution (REQ-029 / ADR-001 / AC-04)', () => {
       );
     }
   });
+
+  test('sf and logpdf are cancellation-free, handle subnormal ratios, +Infinity, and invalid params', () => {
+    withPoisonedMathRandom(() => {
+      for (const [shape, scale] of [
+        [0.5, 2],
+        [1, 1],
+        [3, 2],
+        [10, 2],
+      ]) {
+        for (const x of [0.1, 0.25, 0.5, 1, 2, 10]) {
+          assertApproxEqual(
+            invgamma.cdf(x, shape, scale) + invgamma.sf(x, shape, scale),
+            1,
+            EXACT_TOL
+          );
+          assertRelativeEqual(
+            Math.exp(invgamma.logpdf(x, shape, scale)),
+            invgamma.pdf(x, shape, scale),
+            EXACT_TOL
+          );
+        }
+      }
+
+      // Extreme upper tail where 1 - cdf cancels to 0
+      assert.equal(1 - invgamma.cdf(1e10, 5, 2), 0);
+      assertRelativeEqual(invgamma.sf(1e10, 5, 2), 2.666666666222214e-51, EXACT_TOL);
+
+      // Subnormal/underflowing z = scale / x with shape < 1 preserves representable upper tail
+      assertRelativeEqual(invgamma.sf(1e300, 0.25, 1e-100), 1.103262651320828e-100, EXACT_TOL);
+
+      // Small-shape survival probability must stay in [0, 1] without overshooting 1
+      assert.equal(invgamma.sf(2, 1e-15, 1) <= 1, true);
+      assertApproxEqual(invgamma.sf(2, 1e-15, 1), 1 - 5.59773594776161e-16, 1e-15);
+
+      // Extreme log-density where pdf underflows to 0
+      assert.equal(invgamma.pdf(1e300, 2, 1), 0);
+      assertApproxEqual(invgamma.logpdf(1e300, 2, 1), -2072.326583694641, 1e-9);
+
+      // Support boundaries and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(invgamma.sf(-1, 3, 2), 1);
+      assert.equal(invgamma.sf(-Infinity, 3, 2), 1);
+      assert.equal(invgamma.sf(0, 3, 2), 1);
+      assert.equal(invgamma.sf(Infinity, 3, 2), 0);
+
+      assert.equal(invgamma.logpdf(-1, 3, 2), -Infinity);
+      assert.equal(invgamma.logpdf(-Infinity, 3, 2), -Infinity);
+      assert.equal(invgamma.logpdf(0, 3, 2), -Infinity);
+      for (const shape of [0.5, 1, 2, 5, Infinity]) {
+        assert.equal(invgamma.logpdf(Infinity, shape, 2), -Infinity);
+      }
+
+      // Invalid params and NaN guards
+      for (const [x, shape, scale] of [
+        [NaN, 3, 2],
+        [1, 0, 2],
+        [1, -1, 2],
+        [1, NaN, 2],
+        [1, 3, 0],
+        [1, 3, -2],
+        [1, 3, NaN],
+        [-1, 0, 2],
+        [0, 3, 0],
+        [Infinity, 0, 2],
+        [Infinity, 3, -1],
+      ]) {
+        assert.equal(Number.isNaN(invgamma.sf(x, shape, scale)), true);
+        assert.equal(Number.isNaN(invgamma.logpdf(x, shape, scale)), true);
+      }
+    });
+  });
 });
 
 describe('chisquare pure core distribution', () => {
@@ -407,6 +561,62 @@ describe('chisquare pure core distribution', () => {
       const expectedMedian = dof * Math.pow(1 - 2 / (9 * dof), 3);
       assertApproxEqual(chisquare.median(dof), expectedMedian, EXACT_TOL);
     }
+  });
+
+  test('sf and logpdf hit Issue #182 checkpoint, handle extreme tails, poles, +Infinity, and invalid params', () => {
+    withPoisonedMathRandom(() => {
+      for (const dof of [1, 2, 4, 8, 20]) {
+        for (const x of [0.1, 0.5, 1, 2.5, 8, 20]) {
+          assertApproxEqual(chisquare.cdf(x, dof) + chisquare.sf(x, dof), 1, EXACT_TOL);
+          assertRelativeEqual(Math.exp(chisquare.logpdf(x, dof)), chisquare.pdf(x, dof), EXACT_TOL);
+        }
+      }
+
+      // Issue #182 extreme-tail checkpoint where 1 - cdf cancels to 0
+      assert.equal(1 - chisquare.cdf(161.1336015828745, 4), 0);
+      assertRelativeEqual(chisquare.sf(161.1336015828745, 4), 8.352114133839941e-34, 1e-13);
+
+      // Small-dof upper tail regression (CR2): Q(dof / 2, x / 2) stays positive and matches a * E1(x / 2)
+      assert.equal(chisquare.sf(1, 2e-15) > 0, true);
+      assertRelativeEqual(chisquare.sf(1, 2e-15), 5.59773594776161e-16, EXACT_TOL);
+      assertRelativeEqual(chisquare.sf(2, 2e-15), 1e-15 * 0.21938393439552026, EXACT_TOL);
+
+      // Direct logpdf precision on deep tails (both representable and underflowing pdf)
+      assertApproxEqual(chisquare.logpdf(1000, 4), -494.4785390821378, 1e-9);
+      assertRelativeEqual(Math.exp(chisquare.logpdf(1000, 4)), chisquare.pdf(1000, 4), EXACT_TOL);
+      assert.equal(chisquare.pdf(2000, 4), 0);
+      assertApproxEqual(chisquare.logpdf(2000, 4), -993.7853919015778, 1e-9);
+
+      // Support boundaries, poles, and explicit +Infinity -> -Infinity (FA-00905b37e37b)
+      assert.equal(chisquare.sf(-1, 4), 1);
+      assert.equal(chisquare.sf(-Infinity, 4), 1);
+      assert.equal(chisquare.sf(0, 4), 1);
+      assert.equal(chisquare.sf(Infinity, 4), 0);
+
+      assert.equal(chisquare.logpdf(-1, 4), -Infinity);
+      assert.equal(chisquare.logpdf(-Infinity, 4), -Infinity);
+      assert.equal(chisquare.logpdf(0, 1), Infinity);
+      assertApproxEqual(chisquare.logpdf(0, 2), -Math.LN2, EXACT_TOL);
+      assert.equal(chisquare.logpdf(0, 4), -Infinity);
+      for (const dof of [1, 2, 4, 10]) {
+        assert.equal(chisquare.logpdf(Infinity, dof), -Infinity);
+      }
+
+      // Invalid params and NaN guards
+      for (const [x, dof] of [
+        [NaN, 4],
+        [1, 0],
+        [1, -2],
+        [1, NaN],
+        [-1, 0],
+        [0, -1],
+        [Infinity, 0],
+        [Infinity, -2],
+      ]) {
+        assert.equal(Number.isNaN(chisquare.sf(x, dof)), true);
+        assert.equal(Number.isNaN(chisquare.logpdf(x, dof)), true);
+      }
+    });
   });
 });
 

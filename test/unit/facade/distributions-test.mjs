@@ -112,7 +112,7 @@ const SAMPLER_SPECS = [
 ];
 
 describe('exact 23-distribution API surface, arities, and factory isolation', () => {
-  test('attaches 23 static constructors, 145 static methods, and 8 prototype methods each', () => {
+  test('attaches 23 static constructors, 192 static methods, and 10 prototype methods each', () => {
     const jStat = createDistJStat();
 
     const staticKeys = Object.keys(jStat).sort(compareLex);
@@ -139,7 +139,7 @@ describe('exact 23-distribution API surface, arities, and factory isolation', ()
       assert.strictEqual(ctorDesc?.enumerable, false);
       totalStaticMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
     }
-    assert.strictEqual(totalStaticMethods, 145);
+    assert.strictEqual(totalStaticMethods, 192);
 
     const distinctSamplers = new Set();
     for (const { dist, method, arity } of SAMPLER_SPECS) {
@@ -204,7 +204,7 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
       assert.strictEqual(boundVec.data, vecHost);
       assert.strictEqual(boundMat.data, matHost);
 
-      for (const pointMethod of ['pdf', 'cdf']) {
+      for (const pointMethod of ['pdf', 'logpdf', 'cdf', 'sf']) {
         if (!methods.has(pointMethod)) {
           continue;
         }
@@ -246,6 +246,22 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
           true,
           `${name}.${pointMethod}(-0)`
         );
+
+        // For M08 methods (sf, logpdf), explicit numeric NaN evaluates as scalar NaN
+        // on both unbound and data-bound instances without falling back to this.data.
+        if (pointMethod === 'logpdf' || pointMethod === 'sf') {
+          const nanExpected = jStat[name][pointMethod](NaN, ...params);
+          assert.strictEqual(
+            Object.is(dCall[pointMethod](NaN), nanExpected),
+            true,
+            `${name}.${pointMethod}(NaN) unbound`
+          );
+          assert.strictEqual(
+            Object.is(boundVec[pointMethod](NaN), nanExpected),
+            true,
+            `${name}.${pointMethod}(NaN) bound`
+          );
+        }
       }
 
       if (methods.has('inv')) {
@@ -322,8 +338,30 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
     assertApproxEqual(jStat.pareto(2, 1).median(), 4, 1e-12);
     assert.strictEqual(jStat.centralF(4, 2).mean(), undefined);
 
-    // Unbound pdf/cdf/inv throws TypeError when no data is bound.
+    // Unbound pdf/logpdf/cdf/sf/inv throws TypeError when no data is bound.
     assert.throws(() => jStat.normal(0, 1).pdf(), TypeError);
+    assert.throws(() => jStat.normal(0, 1).logpdf(), TypeError);
+    assert.throws(() => jStat.normal(0, 1).sf(), TypeError);
+
+    // Explicit scalar NaN on sf and logpdf evaluates to scalar NaN on bound and unbound instances,
+    // while retaining omitted/null data binding and legacy method behavior.
+    const unboundNormal = jStat.normal(0, 1);
+    const boundNormal = jStat([0, 1]).normal(0, 1);
+    for (const val of [
+      unboundNormal.sf(NaN),
+      unboundNormal.logpdf(NaN),
+      boundNormal.sf(NaN),
+      boundNormal.logpdf(NaN),
+    ]) {
+      assert.strictEqual(typeof val, 'number');
+      assert.strictEqual(Number.isNaN(val), true);
+    }
+    assert.ok(boundNormal.sf() instanceof jStat);
+    assert.ok(boundNormal.sf(null) instanceof jStat);
+    assert.ok(boundNormal.logpdf() instanceof jStat);
+    assert.ok(boundNormal.logpdf(null) instanceof jStat);
+    // Legacy cdf preserves 1.x falsy-fallback behavior on bound NaN.
+    assert.ok(boundNormal.cdf(NaN) instanceof jStat);
 
     // Unimplemented prototype methods requiring evaluation throw guard TypeError with exact message.
     const expectMissingStatic = (method) => (err) => {
@@ -331,12 +369,20 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
       assert.strictEqual(err.message, `Distribution static method '${method}' is not a function`);
       return true;
     };
-    assert.throws(() => jStat.binomial(10, 0.5).inv(0.5), expectMissingStatic('inv'));
-    assert.throws(() => jStat.binomial(10, 0.5).inv([0.5]), expectMissingStatic('inv'));
+    assert.throws(() => jStat.negbin(5, 0.4).inv(0.5), expectMissingStatic('inv'));
+    assert.throws(() => jStat.negbin(5, 0.4).inv([0.5]), expectMissingStatic('inv'));
     assert.throws(() => jStat.binomial(10, 0.5).mean(), expectMissingStatic('mean'));
     assert.throws(() => jStat.binomial(10, 0.5).sample(), expectMissingStatic('sample'));
     assert.throws(() => jStat.binomial(10, 0.5).sample([0, 0]), expectMissingStatic('sample'));
     assert.throws(() => jStat.tukey(2, 100).pdf(1), expectMissingStatic('pdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf(1), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf(NaN), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf([1]), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf([]), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf([[]]), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat.tukey(2, 100).logpdf([[], []]), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat([]).tukey(2, 100).logpdf(), expectMissingStatic('logpdf'));
+    assert.throws(() => jStat([[]]).tukey(2, 100).logpdf(), expectMissingStatic('logpdf'));
     assert.throws(() => jStat.laplace(0, 1).inv(0.5), expectMissingStatic('inv'));
     assert.throws(() => jStat.kumaraswamy(2, 3).sample(), expectMissingStatic('sample'));
 
@@ -377,6 +423,39 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
 
     // Extension must not leak into an isolated factory.
     assert.throws(() => otherJStat.binomial(10, 0.5).mean(), TypeError);
+
+    jStat.extend(jStat.tukey, {
+      logpdf(x, nmeans, df) {
+        assert.strictEqual(this, jStat.tukey);
+        return Math.log(this.sf(x, nmeans, df));
+      },
+    });
+
+    const t = jStat.tukey(2, 100);
+    assert.strictEqual(t.logpdf(3), Math.log(jStat.tukey.sf(3, 2, 100)));
+    assert.deepStrictEqual(t.logpdf([3]).toArray(), [Math.log(jStat.tukey.sf(3, 2, 100))]);
+    const emptyVecRes = t.logpdf([]);
+    const emptyMatRes = t.logpdf([[]]);
+    const emptyMultiRowRes = t.logpdf([[], []]);
+    const emptyBoundRes = jStat([]).tukey(2, 100).logpdf();
+    assert.ok(emptyVecRes instanceof jStat);
+    assert.ok(emptyMatRes instanceof jStat);
+    assert.ok(emptyMultiRowRes instanceof jStat);
+    assert.ok(emptyBoundRes instanceof jStat);
+    assert.deepStrictEqual(emptyVecRes.toArray(), []);
+    assert.deepStrictEqual(emptyMatRes.toArray(), []);
+    assert.deepStrictEqual(emptyMultiRowRes.toArray(), [[], []]);
+    assert.deepStrictEqual(emptyBoundRes.toArray(), []);
+
+    const expectMissingLogpdf = (err) => {
+      assert.ok(err instanceof TypeError);
+      assert.strictEqual(err.message, "Distribution static method 'logpdf' is not a function");
+      return true;
+    };
+    assert.throws(() => otherJStat.tukey(2, 100).logpdf(3), expectMissingLogpdf);
+    assert.throws(() => otherJStat.tukey(2, 100).logpdf([]), expectMissingLogpdf);
+    assert.throws(() => otherJStat.tukey(2, 100).logpdf([[]]), expectMissingLogpdf);
+    assert.throws(() => otherJStat([]).tukey(2, 100).logpdf(), expectMissingLogpdf);
   });
 });
 

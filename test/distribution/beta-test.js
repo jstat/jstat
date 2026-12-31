@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -67,6 +68,74 @@ describe('jStat.beta', () => {
     assertApproxEqual(jStat.beta.cdf(0.5, 2, 1), 0.25, TOL);
     assertApproxEqual(jStat.beta.cdf(0.5, 1, 3), 0.875, TOL);
     assertApproxEqual(jStat.beta.cdf(0.5, 2, 3), 0.6875, TOL);
+  });
+
+  test('sf is cancellation-free in extreme upper tails, complements cdf, and validates domain', () => {
+    assert.equal(jStat.beta.sf(-0.1, 2, 3), 1);
+    assert.equal(jStat.beta.sf(0, 2, 3), 1);
+    assert.equal(jStat.beta.sf(1, 2, 3), 0);
+    assert.equal(jStat.beta.sf(1.1, 2, 3), 0);
+
+    for (const [a, b] of [
+      [0.5, 0.5],
+      [1, 1],
+      [2, 5],
+      [5, 2],
+      [10, 20],
+    ]) {
+      for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        assertApproxEqual(jStat.beta.cdf(x, a, b) + jStat.beta.sf(x, a, b), 1, 1e-12);
+      }
+    }
+
+    assertRelativeEqual(
+      jStat.beta.sf(0.99, 2, 10),
+      Math.pow(1 - 0.99, 10) * (1 + 10 * 0.99),
+      1e-12
+    );
+
+    const smallXSf = jStat.beta.sf(1e-20, 0.01, 1);
+    assertRelativeEqual(smallXSf, -Math.expm1(0.01 * Math.log(1e-20)), 1e-12);
+    assertApproxEqual(jStat.beta.cdf(1e-20, 0.01, 1) + smallXSf, 1, 1e-12);
+
+    assert.ok(Number.isNaN(jStat.beta.sf(0.5, 0, 2)));
+    assert.ok(Number.isNaN(jStat.beta.sf(0.5, 2, -1)));
+    assert.ok(Number.isNaN(jStat.beta.sf(NaN, 2, 3)));
+    assert.ok(Number.isNaN(jStat.beta.sf(-1, 0, 2)));
+  });
+
+  test('logpdf handles poles, extreme parameters, boundaries, and invalid parameters', () => {
+    assert.equal(jStat.beta.logpdf(-0.1, 2, 3), -Infinity);
+    assert.equal(jStat.beta.logpdf(1.1, 2, 3), -Infinity);
+    assert.equal(jStat.beta.logpdf(0, 0.5, 2), Infinity);
+    assert.equal(jStat.beta.logpdf(1, 2, 0.5), Infinity);
+    assertApproxEqual(jStat.beta.logpdf(0, 1, 4), Math.log(4), 1e-12);
+    assertApproxEqual(jStat.beta.logpdf(1, 4, 1), Math.log(4), 1e-12);
+    assert.equal(jStat.beta.logpdf(0, 2, 3), -Infinity);
+    assert.equal(jStat.beta.logpdf(1, 2, 3), -Infinity);
+    assert.equal(jStat.beta.logpdf(0.5, 1, 1), 0);
+
+    for (const [a, b] of [
+      [0.5, 0.5],
+      [2, 5],
+      [10, 50],
+    ]) {
+      for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        assertRelativeEqual(
+          Math.exp(jStat.beta.logpdf(x, a, b)),
+          jStat.beta.pdf(x, a, b),
+          1e-12
+        );
+      }
+    }
+
+    assert.equal(jStat.beta.pdf(0.5, 1000, 5000), 0);
+    assertApproxEqual(jStat.beta.logpdf(0.5, 1000, 5000), -1451.6858435839486, 1e-9);
+
+    assert.ok(Number.isNaN(jStat.beta.logpdf(0.5, 0, 2)));
+    assert.ok(Number.isNaN(jStat.beta.logpdf(0.5, 2, -1)));
+    assert.ok(Number.isNaN(jStat.beta.logpdf(NaN, 2, 3)));
+    assert.ok(Number.isNaN(jStat.beta.logpdf(-1, 0, 2)));
   });
 
   test('inv matches endpoints, references, and cdf(inv(p)) round-trip', () => {
@@ -144,7 +213,9 @@ describe('jStat.beta', () => {
       assert.ok(instNew instanceof jStat.beta);
 
       assertApproxEqual(inst.pdf(0.4), jStat.beta.pdf(0.4, 2, 3), TOL);
+      assertApproxEqual(inst.logpdf(0.4), jStat.beta.logpdf(0.4, 2, 3), TOL);
       assertApproxEqual(instNew.cdf(0.4), jStat.beta.cdf(0.4, 2, 3), TOL);
+      assertApproxEqual(instNew.sf(0.4), jStat.beta.sf(0.4, 2, 3), TOL);
       assertApproxEqual(inst.inv(0.5), jStat.beta.inv(0.5, 2, 3), TOL);
 
       const vec = [0.2, 0.5, 0.8];
@@ -156,8 +227,12 @@ describe('jStat.beta', () => {
 
       const expectedVecPdf = vec.map((x) => jStat.beta.pdf(x, 2, 3));
       const expectedMatPdf = mat.map((row) => row.map((x) => jStat.beta.pdf(x, 2, 3)));
+      const expectedVecLogpdf = vec.map((x) => jStat.beta.logpdf(x, 2, 3));
+      const expectedMatLogpdf = mat.map((row) => row.map((x) => jStat.beta.logpdf(x, 2, 3)));
       const expectedVecCdf = vec.map((x) => jStat.beta.cdf(x, 2, 3));
       const expectedMatCdf = mat.map((row) => row.map((x) => jStat.beta.cdf(x, 2, 3)));
+      const expectedVecSf = vec.map((x) => jStat.beta.sf(x, 2, 3));
+      const expectedMatSf = mat.map((row) => row.map((x) => jStat.beta.sf(x, 2, 3)));
       const expectedVecInv = vec.map((p) => jStat.beta.inv(p, 2, 3));
       const expectedMatInv = mat.map((row) => row.map((p) => jStat.beta.inv(p, 2, 3)));
 
@@ -169,6 +244,14 @@ describe('jStat.beta', () => {
       assert.ok(matPdf instanceof jStat);
       assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
 
+      const vecLogpdf = inst.logpdf(vec);
+      assert.ok(vecLogpdf instanceof jStat);
+      assertApproxDeepEqual(vecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const matLogpdf = inst.logpdf(mat);
+      assert.ok(matLogpdf instanceof jStat);
+      assertApproxDeepEqual(matLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const vecCdf = inst.cdf(vec);
       assert.ok(vecCdf instanceof jStat);
       assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
@@ -176,6 +259,14 @@ describe('jStat.beta', () => {
       const matCdf = inst.cdf(mat);
       assert.ok(matCdf instanceof jStat);
       assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecSf = inst.sf(vec);
+      assert.ok(vecSf instanceof jStat);
+      assertApproxDeepEqual(vecSf.toArray(), expectedVecSf, TOL);
+
+      const matSf = inst.sf(mat);
+      assert.ok(matSf instanceof jStat);
+      assertApproxDeepEqual(matSf.toArray(), expectedMatSf, TOL);
 
       const vecInv = inst.inv(vec);
       assert.ok(vecInv instanceof jStat);
@@ -193,6 +284,14 @@ describe('jStat.beta', () => {
       assert.ok(boundMatPdf instanceof jStat);
       assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
 
+      const boundVecLogpdf = boundVec.logpdf();
+      assert.ok(boundVecLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundVecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const boundMatLogpdf = boundMat.logpdf();
+      assert.ok(boundMatLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundMatLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const boundVecCdf = boundVec.cdf();
       assert.ok(boundVecCdf instanceof jStat);
       assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
@@ -200,6 +299,14 @@ describe('jStat.beta', () => {
       const boundMatCdf = boundMat.cdf();
       assert.ok(boundMatCdf instanceof jStat);
       assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecSf = boundVec.sf();
+      assert.ok(boundVecSf instanceof jStat);
+      assertApproxDeepEqual(boundVecSf.toArray(), expectedVecSf, TOL);
+
+      const boundMatSf = boundMat.sf();
+      assert.ok(boundMatSf instanceof jStat);
+      assertApproxDeepEqual(boundMatSf.toArray(), expectedMatSf, TOL);
 
       const boundVecInv = boundVec.inv();
       assert.ok(boundVecInv instanceof jStat);
@@ -211,7 +318,9 @@ describe('jStat.beta', () => {
 
       // Explicit 0 evaluates at scalar 0 rather than mapping bound data
       assert.equal(boundVec.pdf(0), jStat.beta.pdf(0, 2, 3));
+      assert.equal(boundVec.logpdf(0), jStat.beta.logpdf(0, 2, 3));
       assert.equal(boundVec.cdf(0), jStat.beta.cdf(0, 2, 3));
+      assert.equal(boundVec.sf(0), jStat.beta.sf(0, 2, 3));
       assert.equal(boundVec.inv(0), jStat.beta.inv(0, 2, 3));
 
       assertApproxEqual(inst.mean(), jStat.beta.mean(2, 3), TOL);

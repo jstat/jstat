@@ -56,7 +56,7 @@ function nonLogBetaPdf(x, alpha, betaParam) {
 }
 
 describe('bounded-family leaf shard: beta-kumaraswamy-pareto exports & inventory', () => {
-  test('matches exact 1.x static method inventories and wires betaCdf directly', () => {
+  test('matches exact static method inventories (including sf and logpdf) and wires betaCdf directly', () => {
     assert.deepStrictEqual(
       Object.keys(beta).sort(compareLex),
       EXPECTED_DISTRIBUTION_STATIC_METHODS.beta
@@ -193,6 +193,128 @@ describe('pure-core beta distribution', () => {
     assertApproxEqual(beta.variance(2, 3), 0.04, TOL);
     assertApproxEqual(beta.variance(1, 1), 1 / 12, TIGHT_TOL);
     assertApproxEqual(beta.variance(5, 10), 50 / (225 * 16), TIGHT_TOL);
+  });
+
+  test('sf is cancellation-free in upper tails, complements cdf, and validates domain', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(beta.sf(-0.1, 2, 3), 1);
+      assert.strictEqual(beta.sf(-Infinity, 2, 3), 1);
+      assert.strictEqual(beta.sf(0, 2, 3), 1);
+      assert.strictEqual(beta.sf(1, 2, 3), 0);
+      assert.strictEqual(beta.sf(1.1, 2, 3), 0);
+      assert.strictEqual(beta.sf(Infinity, 2, 3), 0);
+
+      assertApproxEqual(beta.sf(0.5, 1, 1), 0.5, TIGHT_TOL);
+      assertApproxEqual(beta.sf(0.5, 2, 1), 0.75, TIGHT_TOL);
+      assertApproxEqual(beta.sf(0.5, 1, 3), 0.125, TIGHT_TOL);
+      assertApproxEqual(beta.sf(0.5, 2, 3), 0.3125, TIGHT_TOL);
+
+      for (const [a, b] of [
+        [0.5, 0.5],
+        [1, 3],
+        [2, 5],
+        [5, 2],
+        [10, 20],
+      ]) {
+        for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          assertApproxEqual(
+            beta.cdf(x, a, b) + beta.sf(x, a, b),
+            1,
+            TIGHT_TOL,
+            `beta cdf+sf(${x}, ${a}, ${b})`
+          );
+        }
+      }
+
+      // Cancellation-free extreme upper tail where 1 - beta.cdf(0.99, 2, 10) cancels to 0.
+      const exactTail = Math.pow(1 - 0.99, 10) * (1 + 10 * 0.99);
+      assert.strictEqual(1 - beta.cdf(0.99, 2, 10), 0);
+      assertRelativeEqual(beta.sf(0.99, 2, 10), exactTail, TIGHT_TOL);
+
+      // CR1 regression: small positive x on lower side preserves x instead of rounding 1 - x to 1.
+      const smallXExactSf = -Math.expm1(0.01 * Math.log(1e-20));
+      const smallXSf = beta.sf(1e-20, 0.01, 1);
+      assertRelativeEqual(smallXSf, smallXExactSf, TIGHT_TOL);
+      assertApproxEqual(beta.cdf(1e-20, 0.01, 1) + smallXSf, 1, TIGHT_TOL);
+      const smallXBeta2Sf = beta.sf(1e-20, 0.01, 2);
+      assert.ok(smallXBeta2Sf > 0 && smallXBeta2Sf < 1);
+      assertApproxEqual(beta.cdf(1e-20, 0.01, 2) + smallXBeta2Sf, 1, TIGHT_TOL);
+
+      for (const args of [
+        [0.5, 0, 2],
+        [0.5, -1, 2],
+        [0.5, 2, 0],
+        [0.5, 2, -3],
+        [0.5, NaN, 2],
+        [0.5, 2, NaN],
+        [NaN, 2, 3],
+        [-1, 0, 2],
+        [2, 2, -1],
+      ]) {
+        assert.ok(Number.isNaN(beta.sf(...args)), `beta.sf(${args.join(', ')}) must be NaN`);
+      }
+    });
+  });
+
+  test('logpdf handles direct log-space extreme params, poles, boundaries, and invalid inputs', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(beta.logpdf(-0.1, 2, 3), -Infinity);
+      assert.strictEqual(beta.logpdf(-Infinity, 2, 3), -Infinity);
+      assert.strictEqual(beta.logpdf(1.1, 2, 3), -Infinity);
+      assert.strictEqual(beta.logpdf(Infinity, 2, 3), -Infinity);
+
+      assert.strictEqual(Object.is(beta.logpdf(0, 1, 1), 0), true);
+      assert.strictEqual(Object.is(beta.logpdf(0.5, 1, 1), 0), true);
+      assert.strictEqual(Object.is(beta.logpdf(1, 1, 1), 0), true);
+
+      assert.strictEqual(beta.logpdf(0, 0.5, 2), Infinity);
+      assert.strictEqual(beta.logpdf(1, 2, 0.5), Infinity);
+      assert.strictEqual(beta.logpdf(0, 0.5, 0.5), Infinity);
+      assert.strictEqual(beta.logpdf(1, 0.5, 0.5), Infinity);
+      assertApproxEqual(beta.logpdf(0, 1, 4), Math.log(4), TIGHT_TOL);
+      assertApproxEqual(beta.logpdf(1, 4, 1), Math.log(4), TIGHT_TOL);
+      assert.strictEqual(beta.logpdf(0, 2, 3), -Infinity);
+      assert.strictEqual(beta.logpdf(1, 2, 3), -Infinity);
+
+      for (const [a, b] of [
+        [0.5, 0.5],
+        [1, 3],
+        [2, 5],
+        [10, 50],
+      ]) {
+        for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          assertRelativeEqual(
+            Math.exp(beta.logpdf(x, a, b)),
+            beta.pdf(x, a, b),
+            TIGHT_TOL,
+            `exp(beta.logpdf(${x}, ${a}, ${b}))`
+          );
+        }
+      }
+
+      // Extreme shape where beta.pdf underflows to 0 but beta.logpdf remains finite.
+      assert.strictEqual(beta.pdf(0.5, 1000, 5000), 0);
+      const extremeLogpdf = beta.logpdf(0.5, 1000, 5000);
+      assert.ok(Number.isFinite(extremeLogpdf));
+      assertApproxEqual(extremeLogpdf, -1451.6858435839486, 1e-9);
+
+      for (const args of [
+        [0.5, 0, 2],
+        [0.5, -1, 2],
+        [0.5, 2, 0],
+        [0.5, 2, -3],
+        [0.5, NaN, 2],
+        [0.5, 2, NaN],
+        [NaN, 2, 3],
+        [-1, 0, 2],
+        [2, 2, -1],
+      ]) {
+        assert.ok(
+          Number.isNaN(beta.logpdf(...args)),
+          `beta.logpdf(${args.join(', ')}) must be NaN`
+        );
+      }
+    });
   });
 });
 
@@ -359,6 +481,86 @@ describe('pure-core kumaraswamy distribution', () => {
       assert.ok(Number.isNaN(kumaraswamy.variance(a, b)), `variance(${a}, ${b}) must be NaN`);
     }
   });
+
+  test('sf and logpdf use Maechler log1mexp (FA-f64b26e68270), handle tails, poles, and invalid inputs', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(kumaraswamy.sf(-0.5, 2, 3), 1);
+      assert.strictEqual(kumaraswamy.sf(-Infinity, 2, 3), 1);
+      assert.strictEqual(kumaraswamy.sf(0, 2, 3), 1);
+      assert.strictEqual(kumaraswamy.sf(1, 2, 3), 0);
+      assert.strictEqual(kumaraswamy.sf(1.5, 2, 3), 0);
+      assert.strictEqual(kumaraswamy.sf(Infinity, 2, 3), 0);
+
+      for (const [a, b] of [
+        [0.5, 0.5],
+        [1, 1],
+        [1.5, 2.5],
+        [2, 3],
+        [7, 25],
+      ]) {
+        for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          assertApproxEqual(
+            kumaraswamy.cdf(x, a, b) + kumaraswamy.sf(x, a, b),
+            1,
+            TIGHT_TOL,
+            `kumaraswamy cdf+sf(${x}, ${a}, ${b})`
+          );
+          assertRelativeEqual(
+            Math.exp(kumaraswamy.logpdf(x, a, b)),
+            kumaraswamy.pdf(x, a, b),
+            TIGHT_TOL,
+            `exp(kumaraswamy.logpdf(${x}, ${a}, ${b}))`
+          );
+        }
+      }
+
+      // Cancellation-free upper tail where 1 - cdf cancels to 0.
+      const exactTail = Math.pow(1 - 0.99 * 0.99, 20);
+      assert.strictEqual(1 - kumaraswamy.cdf(0.99, 2, 20), 0);
+      assertRelativeEqual(kumaraswamy.sf(0.99, 2, 20), exactTail, TIGHT_TOL);
+
+      // Binding regression FA-f64b26e68270: near-one log1mexp avoids spurious sf=0 / logpdf=Infinity.
+      const nearOne = 1 - Number.EPSILON / 2;
+      const sfNearOne = kumaraswamy.sf(nearOne, 0.25, 0.5);
+      assert.ok(Number.isFinite(sfNearOne) && sfNearOne > 0);
+      assertRelativeEqual(sfNearOne, 5.268356063861746e-9, TIGHT_TOL);
+
+      const logpdfNearOne = kumaraswamy.logpdf(nearOne, 0.25, 0.5);
+      assert.ok(Number.isFinite(logpdfNearOne));
+      assertRelativeEqual(logpdfNearOne, 16.982105923718663, TIGHT_TOL);
+
+      // Poles, endpoints, and out-of-support -Infinity.
+      assert.strictEqual(kumaraswamy.logpdf(-0.1, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(-Infinity, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(1.1, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(Infinity, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(0, 0.5, 2), Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(1, 2, 0.5), Infinity);
+      assertApproxEqual(kumaraswamy.logpdf(0, 1, 3), Math.log(3), TIGHT_TOL);
+      assertApproxEqual(kumaraswamy.logpdf(1, 3, 1), Math.log(3), TIGHT_TOL);
+      assert.strictEqual(kumaraswamy.logpdf(0, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(1, 2, 3), -Infinity);
+      assert.strictEqual(kumaraswamy.logpdf(0.5, 1, 1), 0);
+
+      for (const args of [
+        [0.5, 0, 2],
+        [0.5, -1, 2],
+        [0.5, 2, 0],
+        [0.5, 2, -3],
+        [0.5, NaN, 2],
+        [0.5, 2, NaN],
+        [NaN, 2, 3],
+        [-1, 0, 2],
+        [2, 2, -1],
+      ]) {
+        assert.ok(Number.isNaN(kumaraswamy.sf(...args)), `kumaraswamy.sf(${args.join(', ')})`);
+        assert.ok(
+          Number.isNaN(kumaraswamy.logpdf(...args)),
+          `kumaraswamy.logpdf(${args.join(', ')})`
+        );
+      }
+    });
+  });
 });
 
 describe('pure-core pareto distribution', () => {
@@ -458,6 +660,80 @@ describe('pure-core pareto distribution', () => {
     assertApproxEqual(pareto.variance(1, 3), 0.75, TIGHT_TOL);
     assertApproxEqual(pareto.variance(2, 3), 3, TIGHT_TOL);
     assertApproxEqual(pareto.variance(3, 4), 2, TIGHT_TOL);
+  });
+
+  test('sf and logpdf are cancellation-free in far tails, overflow-safe, and validate domain', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(pareto.sf(0, 1, 2), 1);
+      assert.strictEqual(pareto.sf(-Infinity, 2, 3), 1);
+      assert.strictEqual(pareto.sf(2, 2, 3), 1);
+      assert.strictEqual(pareto.sf(Infinity, 2, 3), 0);
+
+      for (const [scale, shape] of [
+        [1, 1],
+        [1, 2],
+        [2, 3],
+        [3.5, 4.5],
+      ]) {
+        for (const mult of [1, 1.25, 2, 5, 20]) {
+          const x = scale * mult;
+          assertApproxEqual(
+            pareto.cdf(x, scale, shape) + pareto.sf(x, scale, shape),
+            1,
+            TIGHT_TOL,
+            `pareto cdf+sf(${x}, ${scale}, ${shape})`
+          );
+          assertRelativeEqual(
+            Math.exp(pareto.logpdf(x, scale, shape)),
+            pareto.pdf(x, scale, shape),
+            TIGHT_TOL,
+            `exp(pareto.logpdf(${x}, ${scale}, ${shape}))`
+          );
+        }
+      }
+
+      // Far upper tail where 1 - pareto.cdf(1e10, 1, 2) cancels to 0.
+      assert.strictEqual(1 - pareto.cdf(1e10, 1, 2), 0);
+      assertRelativeEqual(pareto.sf(1e10, 1, 2), 1e-20, TIGHT_TOL);
+
+      // CR3 regression: underflowing/subnormal scale/x ratios recover positive tail via log-diff.
+      const underflowRatioSf = pareto.sf(1e200, 1e-200, 0.5);
+      assert.ok(Number.isFinite(underflowRatioSf) && underflowRatioSf > 0);
+      assertRelativeEqual(underflowRatioSf, 1e-200, TIGHT_TOL);
+      assertRelativeEqual(pareto.sf(1e160, 1e-160, 0.1), 1e-32, TIGHT_TOL);
+
+      // Out-of-support and extreme scale/shape logpdf stability.
+      assert.strictEqual(pareto.logpdf(0.5, 1, 2), -Infinity);
+      assert.strictEqual(pareto.logpdf(-Infinity, 1, 2), -Infinity);
+      assert.strictEqual(pareto.logpdf(Infinity, 1, 2), -Infinity);
+      assertApproxEqual(
+        pareto.logpdf(100000, 100000, 65),
+        Math.log(65) - Math.log(100000),
+        TIGHT_TOL
+      );
+      const hugeRatioLogpdf = pareto.logpdf(1e200, 1e-200, 2);
+      assert.ok(Number.isFinite(hugeRatioLogpdf));
+      assertRelativeEqual(
+        hugeRatioLogpdf,
+        Math.log(2) - Math.log(1e200) - 2 * (Math.log(1e200) - Math.log(1e-200)),
+        TIGHT_TOL
+      );
+
+      for (const args of [
+        [2, 0, 2],
+        [2, -1, 2],
+        [2, 2, 0],
+        [2, 2, -3],
+        [2, NaN, 2],
+        [2, 2, NaN],
+        [NaN, 2, 3],
+        [0, 0, 2],
+        [0, 2, -1],
+      ]) {
+        assert.ok(Number.isNaN(pareto.sf(...args)), `pareto.sf(${args.join(', ')})`);
+        assert.ok(Number.isNaN(pareto.logpdf(...args)), `pareto.logpdf(${args.join(', ')})`);
+      }
+    });
   });
 });
 

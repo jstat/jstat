@@ -1153,7 +1153,7 @@ const LANCZOS_P = [
     -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
     1.5056327351493116e-7,
 ];
-const SQRT_2PI = Math.sqrt(2 * Math.PI);
+const SQRT_2PI$2 = Math.sqrt(2 * Math.PI);
 const EXACT_FACTORIALS = [
     1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880, 3628800, 39916800, 479001600, 6227020800,
     87178291200, 1307674368000, 20922789888000, 355687428096000, 6402373705728000, 121645100408832000,
@@ -1171,7 +1171,7 @@ function gammalnLanczos(x) {
         ser += LANCZOS_P[i] / (z + i);
     }
     const t = z + LANCZOS_G + 0.5;
-    return Math.log(SQRT_2PI * ser) + (z + 0.5) * Math.log(t) - t;
+    return Math.log(SQRT_2PI$2 * ser) + (z + 0.5) * Math.log(t) - t;
 }
 /**
  * Evaluates the natural logarithm of the gamma function `ln(Gamma(x))` via the 9-term Lanczos (`g = 7`) approximation.
@@ -1228,9 +1228,9 @@ function gammafnPositive(x) {
     const t = z + LANCZOS_G + 0.5;
     if (x > 140) {
         const halfPow = Math.pow(t, 0.5 * (z + 0.5));
-        return halfPow * Math.exp(-t) * (SQRT_2PI * ser) * halfPow;
+        return halfPow * Math.exp(-t) * (SQRT_2PI$2 * ser) * halfPow;
     }
-    return SQRT_2PI * ser * Math.pow(t, z + 0.5) * Math.exp(-t);
+    return SQRT_2PI$2 * ser * Math.pow(t, z + 0.5) * Math.exp(-t);
 }
 /**
  * Evaluates the gamma function `Gamma(x)` using exact factorials on `1..23`, 9-term Lanczos (`g = 7`),
@@ -1916,7 +1916,7 @@ function createSpecialMapper(jStat, fn) {
     };
 }
 /**
- * Attaches all 21 special function statics (including dynamic-RNG `randn` and `randg`)
+ * Attaches all 22 special function statics (including dynamic-RNG `randn` and `randg`)
  * and all 5 special function prototype wrappers onto `jStat` and `jStat.prototype`.
  */
 function attachSpecialMethods(jStat) {
@@ -1925,6 +1925,7 @@ function attachSpecialMethods(jStat) {
     jStat.gammafn = gammafn;
     jStat.gammap = gammap;
     jStat.lowRegGamma = lowRegGamma;
+    jStat.uppRegGamma = uppRegGamma;
     jStat.gammapinv = gammapinv;
     jStat.factorial = factorial;
     jStat.factorialln = factorialln;
@@ -2823,6 +2824,7 @@ function attachVectorMethods(jStat) {
     return jStat;
 }
 
+const HALF_LN_2PI$4 = 0.5 * Math.log(2 * Math.PI);
 function normalPdf(x, mean, std) {
     return Math.exp(-0.5 * Math.log(2 * Math.PI) - Math.log(std) - Math.pow(x - mean, 2) / (2 * std * std));
 }
@@ -2832,6 +2834,26 @@ function normalPdf(x, mean, std) {
  */
 function normalCdf(x, mean, std) {
     return 0.5 * erfc(-(x - mean) / Math.sqrt(2 * std * std));
+}
+function normalSf(x, mean, std) {
+    if (!(std > 0) || Number.isNaN(x) || Number.isNaN(mean)) {
+        return NaN;
+    }
+    const diff = x - mean;
+    const z = Number.isFinite(x) && Number.isFinite(mean) && !Number.isFinite(diff)
+        ? x / std - mean / std
+        : diff / std;
+    return 0.5 * erfc(z / Math.SQRT2);
+}
+function normalLogpdf(x, mean, std) {
+    if (!(std > 0) || Number.isNaN(x) || Number.isNaN(mean)) {
+        return NaN;
+    }
+    const diff = x - mean;
+    const z = Number.isFinite(x) && Number.isFinite(mean) && !Number.isFinite(diff)
+        ? x / std - mean / std
+        : diff / std;
+    return -HALF_LN_2PI$4 - Math.log(std) - 0.5 * z * z;
 }
 /**
  * Evaluates the normal quantile function `mean + std * Phi^-1(p)`.
@@ -2870,6 +2892,30 @@ function lognormalCdf(x, mu, sigma) {
     }
     return 0.5 * erfc(-(Math.log(x) - mu) / Math.sqrt(2 * sigma * sigma));
 }
+function lognormalSf(x, mu, sigma) {
+    if (!(sigma > 0) || Number.isNaN(x) || Number.isNaN(mu)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return 1;
+    }
+    const z = (Math.log(x) - mu) / sigma;
+    return 0.5 * erfc(z / Math.SQRT2);
+}
+function lognormalLogpdf(x, mu, sigma) {
+    if (!(sigma > 0) || Number.isNaN(x) || Number.isNaN(mu)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return -Infinity;
+    }
+    if (x === Infinity && Number.isFinite(mu) && Number.isFinite(sigma)) {
+        return -Infinity;
+    }
+    const lx = Math.log(x);
+    const z = (lx - mu) / sigma;
+    return -lx - HALF_LN_2PI$4 - Math.log(sigma) - 0.5 * z * z;
+}
 function lognormalInv(p, mu, sigma) {
     return Math.exp(-1.4142135623730951 * sigma * erfcinv(2 * p) + mu);
 }
@@ -2904,6 +2950,56 @@ function cauchyCdf(x, local, scale) {
     }
     return Math.atan(z) / Math.PI + 0.5;
 }
+function cauchySf(x, local, scale) {
+    if (!(scale > 0) || Number.isNaN(x) || Number.isNaN(local)) {
+        return NaN;
+    }
+    const diff = x - local;
+    const z = Number.isFinite(x) && Number.isFinite(local) && !Number.isFinite(diff)
+        ? x / scale - local / scale
+        : diff / scale;
+    if (z > 1) {
+        if (!Number.isFinite(z)) {
+            if (!Number.isFinite(x)) {
+                return 0;
+            }
+            const invZ = Number.isFinite(diff) ? scale / diff : (scale / (0.5 * x - 0.5 * local)) * 0.5;
+            return Math.atan(invZ) / Math.PI;
+        }
+        return Math.atan(1 / z) / Math.PI;
+    }
+    if (z < -1) {
+        return 1 - Math.atan(-1 / z) / Math.PI;
+    }
+    return 0.5 - Math.atan(z) / Math.PI;
+}
+function cauchyLogpdf(x, local, scale) {
+    if (!(scale > 0) || Number.isNaN(x) || Number.isNaN(local)) {
+        return NaN;
+    }
+    const diff = x - local;
+    const z = Number.isFinite(x) && Number.isFinite(local) && !Number.isFinite(diff)
+        ? Math.abs(x / scale - local / scale)
+        : Math.abs(diff) / scale;
+    if (Number.isNaN(z)) {
+        return NaN;
+    }
+    const logNorm = -Math.log(Math.PI) - Math.log(scale);
+    if (!Number.isFinite(z)) {
+        if (!Number.isFinite(x)) {
+            return -Infinity;
+        }
+        const logZ = Number.isFinite(diff)
+            ? Math.log(Math.abs(diff)) - Math.log(scale)
+            : Math.log(Math.abs(0.5 * x - 0.5 * local)) + Math.LN2 - Math.log(scale);
+        return logNorm - 2 * logZ;
+    }
+    if (z > 1e8) {
+        const invZ = 1 / z;
+        return logNorm - 2 * Math.log(z) - Math.log1p(invZ * invZ);
+    }
+    return logNorm - Math.log1p(z * z);
+}
 function cauchyInv(p, local, scale) {
     if (p === 0.5) {
         return local;
@@ -2927,11 +3023,13 @@ function cauchySample(local, scale, rng) {
 }
 /**
  * Pure normal continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const normal = {
     pdf: normalPdf,
     cdf: normalCdf,
+    sf: normalSf,
+    logpdf: normalLogpdf,
     inv: normalInv,
     mean: normalMean,
     median: normalMedian,
@@ -2941,11 +3039,13 @@ const normal = {
 };
 /**
  * Pure lognormal continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const lognormal = {
     pdf: lognormalPdf,
     cdf: lognormalCdf,
+    sf: lognormalSf,
+    logpdf: lognormalLogpdf,
     inv: lognormalInv,
     mean: lognormalMean,
     median: lognormalMedian,
@@ -2955,191 +3055,679 @@ const lognormal = {
 };
 /**
  * Pure Cauchy continuous distribution
- * (`pdf`, `cdf`, `inv`, `median`, `mode`, `sample`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `median`, `mode`, `sample`).
  */
 const cauchy = {
     pdf: cauchyPdf,
     cdf: cauchyCdf,
+    sf: cauchySf,
+    logpdf: cauchyLogpdf,
     inv: cauchyInv,
     median: cauchyMedian,
     mode: cauchyMode,
     sample: cauchySample,
 };
 
-function betaPdf(x, alpha, beta) {
-    if (x < 0 || x > 1) {
+const HALF_LN_2PI$3 = 0.5 * Math.log(2 * Math.PI);
+const HALF_LN_2 = 0.5 * Math.LN2;
+const SQRT_PI = Math.sqrt(Math.PI);
+const INV_SQRT2 = 1 / Math.SQRT2;
+const SERIES_MAX_STEPS = 100000;
+const SERIES_LAMBDA_LIMIT = 1e6;
+/** Positive half-abscissae of 16-point Gauss-Legendre quadrature on `[-1, 1]`. */
+const GL16_X = [
+    0.09501250983763744, 0.2816035507792589, 0.4580167776572274, 0.6178762444026438,
+    0.755404408355003, 0.8656312023878318, 0.9445750230732326, 0.9894009349916499,
+];
+/** Matching half-weights of 16-point Gauss-Legendre quadrature on `[-1, 1]`. */
+const GL16_W = [
+    0.1894506104550685, 0.1826034150449236, 0.16915651939500254, 0.14959598881657674,
+    0.12462897125553388, 0.09515851168249279, 0.06225352393864789, 0.027152459411754096,
+];
+function stirlerr$1(z) {
+    if (z < 15) {
+        return gammaln(z) - ((z - 0.5) * Math.log(z) - z + HALF_LN_2PI$3);
+    }
+    const inv = 1 / z;
+    const inv2 = inv * inv;
+    return inv * (1 / 12 - inv2 * (1 / 360 - inv2 * (1 / 1260 - inv2 * (1 / 1680 - inv2 / 1188))));
+}
+function bd0Exact$1(u, mu, diff) {
+    if (Math.abs(diff) < 0.2 * (0.5 * u + 0.5 * mu)) {
+        const s = u + mu;
+        const v = diff / s;
+        const v2 = v * v;
+        let sum = (diff * diff) / s;
+        let ej = 2 * u * v;
+        for (let j = 1; j <= 30; j += 1) {
+            ej *= v2;
+            const contrib = ej / (2 * j + 1);
+            sum += contrib;
+            if (Math.abs(contrib) <= Math.abs(sum) * 1e-16) {
+                break;
+            }
+        }
+        return sum;
+    }
+    return u * Math.log(u / mu) - diff;
+}
+function logPoissonWeight(k, lambda) {
+    if (k === 0) {
+        return -lambda;
+    }
+    if (k < 15) {
+        return -lambda + k * Math.log(lambda) - gammaln(k + 1);
+    }
+    return -HALF_LN_2PI$3 - 0.5 * Math.log(k) - stirlerr$1(k) - bd0Exact$1(k, lambda, k - lambda);
+}
+function expm1MinusX(t) {
+    if (Math.abs(t) < 1e-4) {
+        return t * t * (0.5 + t * (1 / 6 + t * (1 / 24 + t * (1 / 120 + t * (1 / 720 + t / 5040)))));
+    }
+    return t < -50 ? -1 - t : Math.expm1(t) - t;
+}
+function chi2LogPref(dof) {
+    const a = 0.5 * dof;
+    return a >= 15
+        ? 0.5 * Math.log(dof / Math.PI) - stirlerr$1(a)
+        : Math.LN2 + a * Math.log(a) - a - gammaln(a);
+}
+function overflowSafeY(absX, dof) {
+    if (absX > 1e100 || dof > 1e150) {
+        const sqrtDof = Math.sqrt(dof);
+        const largeX = absX >= sqrtDof;
+        const r = largeX ? sqrtDof / absX : absX / sqrtDof;
+        const r2 = r * r;
+        const denom = 1 + r2;
+        return largeX
+            ? { y: 1 / denom, oneMinusY: r2 / denom }
+            : { y: r2 / denom, oneMinusY: 1 / denom };
+    }
+    const x2 = absX * absX;
+    const denom = x2 + dof;
+    return { y: x2 / denom, oneMinusY: dof / denom };
+}
+function logBetaTerm(k, ctx) {
+    const a = k + 0.5;
+    const b = ctx.halfDof;
+    const s = a + b;
+    if (b < 15) {
+        return (-0.5 * Math.log(ctx.dof) +
+            (k === 0 ? 0 : k * ctx.logY) +
+            (b + 0.5) * ctx.logOmy -
+            betaln(a, b));
+    }
+    if (a >= 15 && ctx.y > 0 && ctx.oneMinusY > 0) {
+        const diffB = b * ctx.y - a * ctx.oneMinusY;
+        return (-Math.log(ctx.u) +
+            0.5 * (Math.log(Math.min(a, b)) + Math.log(Math.max(a, b) / s)) -
+            HALF_LN_2PI$3 -
+            bd0Exact$1(a, s * ctx.y, -diffB) -
+            bd0Exact$1(b, s * ctx.oneMinusY, diffB) +
+            stirlerr$1(s) -
+            stirlerr$1(a) -
+            stirlerr$1(b));
+    }
+    return (-HALF_LN_2 +
+        (k === 0 ? 0 : k * (Math.log(s) + ctx.logY)) +
+        (b + 0.5) * ctx.logOmy -
+        bd0Exact$1(b, s, -a) +
+        stirlerr$1(s) -
+        stirlerr$1(b) -
+        gammaln(a));
+}
+function erfcHalfScaled(arg, logF) {
+    if (arg <= -27) {
+        return logF < -745 ? 0 : Math.exp(logF);
+    }
+    if (arg >= 25) {
+        const logVal = logF - arg * arg;
+        if (logVal < -745) {
+            return 0;
+        }
+        const inv2 = 0.5 / (arg * arg);
+        const poly = 1 - inv2 * (1 - inv2 * (3 - inv2 * (15 - inv2 * (105 - 945 * inv2))));
+        return (0.5 * poly * Math.exp(logVal)) / (SQRT_PI * arg);
+    }
+    if (logF < -745) {
         return 0;
     }
-    if (!(alpha > 0 && beta > 0)) {
+    const e = erfc(arg);
+    return e === 0 ? 0 : 0.5 * e * Math.exp(logF);
+}
+function nctPeakQuad(absX, dof, dSigned, extraDof) {
+    const sqrtDof = Math.sqrt(dof);
+    const logAbsX = Math.log(absX);
+    if (absX >= sqrtDof) {
+        const r = sqrtDof / absX;
+        const aT = 1 + r * r;
+        const cT = dof + extraDof;
+        const disc = Math.hypot(dSigned, 2 * Math.sqrt(aT * cT));
+        const tStar = dSigned >= 0 ? (dSigned + disc) / (2 * aT) : (2 * cT) / (disc - dSigned);
+        const vStar = Math.log(tStar) - logAbsX;
+        let tShift = 0;
+        if (dSigned > 0) {
+            const qB = (1 + 2 * r * r) * dSigned;
+            const rd = r * dSigned;
+            const qC = cT - rd * rd;
+            const rad = qB * qB + 4 * aT * qC;
+            tShift =
+                rad >= 0 && Math.abs(qC) < 0.25 * qB * qB
+                    ? Math.log1p((2 * qC) / ((qB + Math.sqrt(rad)) * dSigned))
+                    : Math.log(tStar) - Math.log(dSigned);
+        }
+        return {
+            vStar,
+            sigma: 1 / Math.sqrt(tStar * tStar * aT + cT),
+            tShift,
+            sStar: tStar / absX,
+            ux0: tStar,
+        };
+    }
+    const r = absX / sqrtDof;
+    const aS = 1 + r * r;
+    const bS = r * (dSigned / sqrtDof);
+    const cS = 1 + extraDof / dof;
+    const disc = Math.hypot(bS, 2 * Math.sqrt(aS * cS));
+    const sStar = bS >= 0 ? (bS + disc) / (2 * aS) : (2 * cS) / (disc - bS);
+    const vStar = Math.log(sStar);
+    const ux0 = absX * sStar;
+    let tShift = 0;
+    if (dSigned > 0) {
+        tShift =
+            Math.abs(ux0 - dSigned) < 0.5 * dSigned
+                ? Math.log1p((ux0 - dSigned) / dSigned)
+                : logAbsX + vStar - Math.log(dSigned);
+    }
+    return { vStar, sigma: 1 / Math.sqrt(dof * (aS * sStar * sStar + cS)), tShift, sStar, ux0 };
+}
+function makeQuadCtx(absX, dof, dSigned, signArg) {
+    const logAbsX = Math.log(absX);
+    const sameSign = dSigned > 0;
+    const v0 = sameSign
+        ? Math.abs(dSigned - absX) < 0.5 * Math.max(dSigned, absX)
+            ? Math.log1p((dSigned - absX) / absX)
+            : Math.log(dSigned) - logAbsX
+        : 0;
+    return {
+        sameSign,
+        useShiftedT: sameSign && (Math.abs(v0) <= 1e-3 || dSigned * dSigned >= dof),
+        signArg,
+        absX,
+        logAbsX,
+        dSigned,
+        v0,
+        halfDof: 0.5 * dof,
+        logPref: chi2LogPref(dof),
+        maxLeft: dof < 1 ? 4 / dof : 4,
+    };
+}
+function evalQuadTail(coord, ctx) {
+    let arg;
+    let vOrig;
+    if (ctx.sameSign) {
+        const t = ctx.useShiftedT ? coord : coord - ctx.v0;
+        vOrig = ctx.useShiftedT ? ctx.v0 + coord : coord;
+        arg =
+            t > 50
+                ? ctx.signArg * Infinity
+                : t < -50
+                    ? -ctx.signArg * ctx.dSigned * INV_SQRT2
+                    : ctx.signArg * ctx.dSigned * Math.expm1(t) * INV_SQRT2;
+    }
+    else {
+        vOrig = coord;
+        const ux = ctx.absX > 1e100 || ctx.absX < 1e-100
+            ? Math.exp(ctx.logAbsX + vOrig)
+            : ctx.absX * Math.exp(vOrig);
+        arg = (ux - ctx.dSigned) * INV_SQRT2;
+    }
+    return erfcHalfScaled(arg, ctx.logPref - ctx.halfDof * expm1MinusX(2 * vOrig));
+}
+function integrateTailRay(ctx, start, dir, initStep, limit) {
+    const hasLimit = Number.isFinite(limit);
+    let total = 0;
+    let pos = start;
+    let step = initStep;
+    for (let i = 0; i < 128; i += 1) {
+        const vNow = ctx.sameSign && ctx.useShiftedT ? ctx.v0 + pos : pos;
+        const maxStep = dir > 0 ? (vNow < -1 ? Math.min(ctx.maxLeft, Math.max(1, -0.5 * vNow)) : 1) : ctx.maxLeft;
+        if (step > maxStep) {
+            step = maxStep;
+        }
+        let hitLimit = false;
+        if (hasLimit) {
+            const rem = (limit - pos) * dir;
+            if (rem <= 0) {
+                break;
+            }
+            if (step >= rem) {
+                step = rem;
+                hitLimit = true;
+            }
+        }
+        const nxt = hitLimit ? limit : pos + dir * step;
+        const mid = 0.5 * (pos + nxt);
+        const half = 0.5 * Math.abs(nxt - pos);
+        let sum = 0;
+        for (let k = 0; k < 8; k += 1) {
+            const dx = half * GL16_X[k];
+            sum += GL16_W[k] * (evalQuadTail(mid - dx, ctx) + evalQuadTail(mid + dx, ctx));
+        }
+        const panelVal = half * sum;
+        total += panelVal;
+        pos = nxt;
+        if (hitLimit || (i >= 3 && total > 0 && panelVal <= total * 1e-16)) {
+            break;
+        }
+        step *= 1.35;
+    }
+    return total;
+}
+function integrateTailSegment(ctx, left, right, stepLeft, stepRight) {
+    const mid = 0.5 * (left + right);
+    const halfSpan = mid - left;
+    return halfSpan > 0
+        ? integrateTailRay(ctx, left, 1, Math.min(stepLeft, halfSpan), mid) +
+            integrateTailRay(ctx, right, -1, Math.min(stepRight, halfSpan), mid)
+        : 0;
+}
+function nctQuadTail(x, dof, ncp) {
+    const absX = Math.abs(x);
+    const d = Math.abs(ncp);
+    const ctx = makeQuadCtx(absX, dof, -d, 1);
+    const peak = nctPeakQuad(absX, dof, -d, 0);
+    const total = integrateTailRay(ctx, peak.vStar, -1, 1.5 * peak.sigma, -Infinity) +
+        integrateTailRay(ctx, peak.vStar, 1, 1.5 * peak.sigma, Infinity);
+    return total > 1 ? 1 : total;
+}
+function nctQuadSameSignSplit(u, dof, d, isSf) {
+    const ctx = makeQuadCtx(u, dof, d, isSf ? 1 : -1);
+    const sigmaChi2 = 1 / Math.sqrt(2 * dof);
+    const stepV0 = Math.min(1 / Math.max(1, d), sigmaChi2);
+    const peak = nctPeakQuad(u, dof, d, 0);
+    const pV0 = ctx.useShiftedT ? 0 : ctx.v0;
+    const pZero = ctx.useShiftedT ? -ctx.v0 : 0;
+    const leftIsV0 = pV0 <= pZero;
+    const p0 = leftIsV0 ? pV0 : pZero;
+    const rawS0 = leftIsV0 ? stepV0 : sigmaChi2;
+    const p2 = leftIsV0 ? pZero : pV0;
+    const rawS2 = leftIsV0 ? sigmaChi2 : stepV0;
+    const p1 = Math.min(p2, Math.max(p0, ctx.useShiftedT ? peak.tShift : peak.vStar));
+    const rawS1 = Math.min(peak.sigma, 1);
+    const s0 = Math.min(rawS0, rawS1 + (p1 - p0), rawS2 + (p2 - p0));
+    const s1 = Math.min(rawS1, rawS0 + (p1 - p0), rawS2 + (p2 - p1));
+    const s2 = Math.min(rawS2, rawS1 + (p2 - p1), rawS0 + (p2 - p0));
+    let total = integrateTailRay(ctx, p0, -1, s0, -Infinity);
+    if (p1 > p0) {
+        total += integrateTailSegment(ctx, p0, p1, s0, s1);
+    }
+    if (p2 > p1) {
+        total += integrateTailSegment(ctx, p1, p2, s1, s2);
+    }
+    total += integrateTailRay(ctx, p2, 1, s2, Infinity);
+    return total > 1 ? 1 : total;
+}
+function evalBetaPair(j, pW, qW, ctx) {
+    if (ctx.isSf) {
+        if (ctx.u > 1e100 && ctx.oneMinusY < 1e-300) {
+            const logBase = ctx.halfDof * (Math.log(ctx.dof) - 2 * Math.log(ctx.u)) - Math.log(ctx.halfDof);
+            return (pW * Math.exp(logBase - betaln(ctx.halfDof, j + 0.5)) +
+                qW * Math.exp(logBase - betaln(ctx.halfDof, j + 1)));
+        }
+        const bP = ibeta(ctx.oneMinusY, ctx.halfDof, j + 0.5);
+        const bQ = ibeta(ctx.oneMinusY, ctx.halfDof, j + 1);
+        return bP === false || bQ === false ? NaN : pW * bP + qW * bQ;
+    }
+    const bP = ibeta(ctx.y, j + 0.5, ctx.halfDof);
+    const bQ = ibeta(ctx.y, j + 1, ctx.halfDof);
+    return bP === false || bQ === false ? NaN : pW * bP + qW * bQ;
+}
+function runBetaSeries(jStart, lambda, ctx) {
+    const p0 = Math.exp(logPoissonWeight(jStart, lambda));
+    const q0 = Math.exp(logPoissonWeight(jStart + 0.5, lambda));
+    const term0 = evalBetaPair(jStart, p0, q0, ctx);
+    if (!Number.isFinite(term0)) {
         return NaN;
     }
-    if (alpha === 1 && beta === 1) {
-        return 1;
-    }
-    if (x === 0) {
-        if (alpha === 1) {
-            return beta;
+    let sum = term0;
+    for (let dirIdx = 0; dirIdx < 2; dirIdx += 1) {
+        const dir = dirIdx === 0 ? 1 : -1;
+        let pCur = p0;
+        let qCur = q0;
+        let prev = term0;
+        for (let step = 1; step <= SERIES_MAX_STEPS; step += 1) {
+            const j = jStart + dir * step;
+            if (j < 0) {
+                break;
+            }
+            pCur *= dir > 0 ? lambda / j : (j + 1) / lambda;
+            qCur *= dir > 0 ? lambda / (j + 0.5) : (j + 1.5) / lambda;
+            if (pCur === 0 && qCur === 0) {
+                break;
+            }
+            const term = evalBetaPair(j, pCur, qCur, ctx);
+            if (!Number.isFinite(term)) {
+                return NaN;
+            }
+            sum += term;
+            if (step >= 4 &&
+                term <= prev &&
+                (term === 0 || (sum > 0 && term <= sum * 1e-16 * (1 - term / prev)))) {
+                break;
+            }
+            prev = term;
         }
-        return alpha < 1 ? Infinity : 0;
     }
-    if (x === 1) {
-        if (beta === 1) {
-            return alpha;
+    return sum;
+}
+function nctSameSignDirect(u, dof, d, isSf) {
+    const lambda = 0.5 * d * d;
+    const { y, oneMinusY } = overflowSafeY(u, dof);
+    if (lambda > SERIES_LAMBDA_LIMIT || dof >= 1e4 || (!isSf && oneMinusY < 0.01)) {
+        return nctQuadSameSignSplit(u, dof, d, isSf);
+    }
+    const halfDof = 0.5 * dof;
+    const j0 = Math.floor(lambda);
+    const lamY = lambda * y;
+    const jPeak = Math.floor(0.5 * (lamY + Math.hypot(lamY, Math.sqrt(4 * lamY * halfDof))));
+    const jStart = isSf ? (u > d ? Math.max(j0, jPeak) : j0) : Math.min(j0, jPeak);
+    const sum = runBetaSeries(jStart, lambda, { isSf, y, oneMinusY, halfDof, u, dof });
+    if (!Number.isFinite(sum)) {
+        return NaN;
+    }
+    const prob = isSf ? 0.5 * sum : 0.5 * erfc(d * INV_SQRT2) + 0.5 * sum;
+    return prob > 1 ? 1 : prob;
+}
+function logpdfZero(dof, ncp) {
+    const halfNcp2 = 0.5 * ncp * ncp;
+    if (dof > 1000) {
+        const invDof = 1 / dof;
+        const invDof2 = invDof * invDof;
+        return -HALF_LN_2PI$3 - invDof * (0.25 - invDof2 * (1 / 24 - invDof2 / 20)) - halfNcp2;
+    }
+    return gammaln(0.5 * (dof + 1)) - halfNcp2 - 0.5 * Math.log(Math.PI * dof) - gammaln(0.5 * dof);
+}
+function logpdfQuad(x, dof, ncp) {
+    const absX = Math.abs(x);
+    const dSigned = x >= 0 ? ncp : -ncp;
+    const peak = nctPeakQuad(absX, dof, dSigned, 1);
+    const halfDof = 0.5 * dof;
+    const diff0 = dSigned > 0 && Math.abs(peak.tShift) < 0.5
+        ? dSigned * Math.expm1(peak.tShift)
+        : peak.ux0 - dSigned;
+    const gMax = chi2LogPref(dof) -
+        HALF_LN_2PI$3 +
+        peak.vStar -
+        0.5 * diff0 * diff0 -
+        halfDof * expm1MinusX(2 * peak.vStar);
+    if (!Number.isFinite(gMax)) {
+        return gMax;
+    }
+    const uxDiff = peak.ux0 * diff0;
+    const aS2 = halfDof * peak.sStar * peak.sStar;
+    const maxLeft = dof < 1 ? 4 / dof : 4;
+    let total = 0;
+    for (let dirIdx = 0; dirIdx < 2; dirIdx += 1) {
+        const dir = dirIdx === 0 ? -1 : 1;
+        const maxStep = dir > 0 ? 1 : maxLeft;
+        let wingTotal = 0;
+        let pos = 0;
+        let step = Math.min(1.5 * peak.sigma, maxStep);
+        for (let i = 0; i < 128; i += 1) {
+            const nxt = pos + dir * step;
+            const mid = 0.5 * (pos + nxt);
+            const half = 0.5 * Math.abs(nxt - pos);
+            let s = 0;
+            for (let k = 0; k < 8; k += 1) {
+                const dx = half * GL16_X[k];
+                const dvL = mid - dx;
+                const dvR = mid + dx;
+                const uL = peak.ux0 * Math.expm1(dvL);
+                const uR = peak.ux0 * Math.expm1(dvR);
+                const dL = -uxDiff * expm1MinusX(dvL) - 0.5 * uL * uL - aS2 * expm1MinusX(2 * dvL);
+                const dR = -uxDiff * expm1MinusX(dvR) - 0.5 * uR * uR - aS2 * expm1MinusX(2 * dvR);
+                s += GL16_W[k] * ((dL < -745 ? 0 : Math.exp(dL)) + (dR < -745 ? 0 : Math.exp(dR)));
+            }
+            const pv = half * s;
+            wingTotal += pv;
+            pos = nxt;
+            if (i >= 3 && wingTotal > 0 && pv <= wingTotal * 1e-16) {
+                break;
+            }
+            step = Math.min(step * 1.35, maxStep);
         }
-        return beta < 1 ? Infinity : 0;
+        total += wingTotal;
     }
-    if (alpha < 512 && beta < 512) {
-        const denom = betafn(alpha, beta);
-        return denom === undefined ? NaN : (Math.pow(x, alpha - 1) * Math.pow(1 - x, beta - 1)) / denom;
+    return gMax + Math.log(total);
+}
+function logpdfSeriesSameSign(u, dof, d) {
+    const lambda = 0.5 * d * d;
+    if (lambda > SERIES_LAMBDA_LIMIT) {
+        return logpdfQuad(u, dof, d);
     }
-    return Math.exp((alpha - 1) * Math.log(x) + (beta - 1) * Math.log(1 - x) - betaln(alpha, beta));
+    const { y, oneMinusY } = overflowSafeY(u, dof);
+    const halfDof = 0.5 * dof;
+    const lamY = lambda * y;
+    const j0 = Math.floor(0.5 * (lamY + Math.hypot(lamY, Math.sqrt(4 * lamY * halfDof))));
+    if (!Number.isFinite(j0) || j0 > SERIES_LAMBDA_LIMIT) {
+        return logpdfQuad(u, dof, d);
+    }
+    const sqrtDof = Math.sqrt(dof);
+    const r = u / sqrtDof;
+    let logY;
+    let logOmy;
+    if (r < 1e-8) {
+        const r2 = r * r;
+        logY = 2 * Math.log(u) - Math.log(dof) - Math.log1p(r2);
+        logOmy = -Math.log1p(r2);
+    }
+    else if (r > 1e8) {
+        const invR = sqrtDof / u;
+        const invR2 = invR * invR;
+        logY = -Math.log1p(invR2);
+        logOmy = Math.log(dof) - 2 * Math.log(u) - Math.log1p(invR2);
+    }
+    else {
+        logY = oneMinusY < 0.5 ? Math.log1p(-oneMinusY) : Math.log(y);
+        logOmy = y < 0.5 ? Math.log1p(-y) : Math.log(oneMinusY);
+    }
+    const ctx = { dof, halfDof, u, y, oneMinusY, logY, logOmy };
+    const lp0 = logPoissonWeight(j0, lambda) + logBetaTerm(j0, ctx);
+    const lq0 = logPoissonWeight(j0 + 0.5, lambda) + logBetaTerm(j0 + 0.5, ctx);
+    const logMax = Math.max(lp0, lq0);
+    if (!Number.isFinite(logMax)) {
+        return logMax;
+    }
+    const term0 = Math.exp(lp0 - logMax) + Math.exp(lq0 - logMax);
+    let sum = term0;
+    for (let dirIdx = 0; dirIdx < 2; dirIdx += 1) {
+        const dir = dirIdx === 0 ? 1 : -1;
+        let prev = term0;
+        for (let step = 1; step <= SERIES_MAX_STEPS; step += 1) {
+            const j = j0 + dir * step;
+            if (j < 0) {
+                break;
+            }
+            const lp = logPoissonWeight(j, lambda) + logBetaTerm(j, ctx) - logMax;
+            const lq = logPoissonWeight(j + 0.5, lambda) + logBetaTerm(j + 0.5, ctx) - logMax;
+            const term = (lp < -745 ? 0 : Math.exp(lp)) + (lq < -745 ? 0 : Math.exp(lq));
+            sum += term;
+            if (step >= 4 && term <= prev && (term === 0 || term <= sum * 1e-16 * (1 - term / prev))) {
+                break;
+            }
+            prev = term;
+        }
+    }
+    return logMax + Math.log(sum);
 }
 /**
- * Evaluates the Beta cumulative distribution function `I_x(alpha, beta)`.
- * Exported directly for downstream pure-core consumers (`noncentralt.cdf`, `models.ols`).
+ * Evaluates the cancellation-free noncentral t CDF `P(T_{dof, ncp} <= x)` for finite non-zero `ncp`.
  */
-function betaCdf(x, alpha, beta) {
-    if (x < 0) {
-        return 0;
+function noncentraltCdfCore(x, dof, ncp) {
+    if (x === 0) {
+        return 0.5 * erfc(ncp * INV_SQRT2);
     }
-    if (x > 1) {
-        return 1;
-    }
-    const res = ibeta(x, alpha, beta);
-    return res === false ? NaN : res;
-}
-function betaInv(p, alpha, beta) {
-    return ibetainv(p, alpha, beta);
-}
-function betaMean(alpha, beta) {
-    return alpha / (alpha + beta);
-}
-function betaMedian(alpha, beta) {
-    return ibetainv(0.5, alpha, beta);
-}
-function betaMode(alpha, beta) {
-    return (alpha - 1) / (alpha + beta - 2);
-}
-function betaSample(alpha, beta, rng) {
-    const u = randg(alpha, rng);
-    return u / (u + randg(beta, rng));
-}
-function betaVariance(alpha, beta) {
-    return (alpha * beta) / (Math.pow(alpha + beta, 2) * (alpha + beta + 1));
-}
-/** Pure-core Beta distribution namespace. */
-const beta = {
-    pdf: betaPdf,
-    cdf: betaCdf,
-    inv: betaInv,
-    mean: betaMean,
-    median: betaMedian,
-    mode: betaMode,
-    sample: betaSample,
-    variance: betaVariance,
-};
-function kumaraswamyPdf(x, alpha, beta) {
-    if (x < 0 || x > 1) {
-        return 0;
-    }
-    if (x === 0 && alpha === 1) {
-        return beta;
-    }
-    if (x === 1 && beta === 1) {
-        return alpha;
-    }
-    return Math.exp(Math.log(alpha) +
-        Math.log(beta) +
-        (alpha - 1) * Math.log(x) +
-        (beta - 1) * Math.log(1 - Math.pow(x, alpha)));
-}
-function kumaraswamyCdf(x, alpha, beta) {
-    if (x < 0) {
-        return 0;
-    }
-    if (x > 1) {
-        return 1;
-    }
-    return -Math.expm1(beta * Math.log1p(-Math.pow(x, alpha)));
-}
-function kumaraswamyInv(p, alpha, beta) {
-    return Math.pow(-Math.expm1(Math.log1p(-p) / beta), 1 / alpha);
-}
-function kumaraswamyMean(alpha, beta) {
-    const b = betafn(1 + 1 / alpha, beta);
-    return b === undefined ? NaN : beta * b;
-}
-function kumaraswamyMedian(alpha, beta) {
-    return Math.pow(1 - Math.pow(2, -1 / beta), 1 / alpha);
-}
-function kumaraswamyMode(alpha, beta) {
-    if (!(alpha > 1 && beta > 1)) {
-        return undefined;
-    }
-    return Math.pow((alpha - 1) / (alpha * beta - 1), 1 / alpha);
-}
-function kumaraswamyVariance(alpha, beta) {
-    if (alpha <= 0 || beta <= 0) {
+    const lambda = 0.5 * ncp * ncp;
+    if (!Number.isFinite(lambda) || Math.floor(lambda) >= Number.MAX_SAFE_INTEGER) {
         return NaN;
     }
-    const m1 = kumaraswamyMean(alpha, beta);
-    const m2Beta = betafn(1 + 2 / alpha, beta);
-    return m2Beta === undefined ? NaN : beta * m2Beta - m1 * m1;
-}
-/** Pure-core Kumaraswamy distribution namespace. */
-const kumaraswamy = {
-    pdf: kumaraswamyPdf,
-    cdf: kumaraswamyCdf,
-    inv: kumaraswamyInv,
-    mean: kumaraswamyMean,
-    median: kumaraswamyMedian,
-    mode: kumaraswamyMode,
-    variance: kumaraswamyVariance,
-};
-function paretoPdf(x, scale, shape) {
-    if (x < scale) {
-        return 0;
+    if (x < 0 && ncp > 0) {
+        return nctQuadTail(x, dof, ncp);
     }
-    return (shape / x) * Math.pow(scale / x, shape);
-}
-function paretoCdf(x, scale, shape) {
-    if (x < scale) {
-        return 0;
+    if (x > 0 && ncp < 0) {
+        return Math.max(0, 1 - nctQuadTail(-x, dof, -ncp));
     }
-    return 1 - Math.pow(scale / x, shape);
-}
-function paretoInv(p, scale, shape) {
-    return scale / Math.pow(1 - p, 1 / shape);
-}
-function paretoMean(scale, shape) {
-    if (shape <= 1) {
-        return undefined;
+    if (x < 0 && ncp < 0) {
+        const u = -x;
+        const d = -ncp;
+        const { oneMinusY } = overflowSafeY(u, dof);
+        if (oneMinusY >= 1e-12 && (u <= d || (u < 0.5 && u * u < dof))) {
+            return Math.max(0, 1 - nctSameSignDirect(u, dof, d, false));
+        }
+        return nctSameSignDirect(u, dof, d, true);
     }
-    return (shape * scale) / (shape - 1);
-}
-function paretoMedian(scale, shape) {
-    return scale * Math.pow(2, 1 / shape);
-}
-function paretoMode(scale) {
-    return scale;
-}
-function paretoVariance(scale, shape) {
-    if (shape <= 2) {
-        return undefined;
+    if (x > ncp && !(x < 0.5 && x * x < dof)) {
+        const sf = nctSameSignDirect(x, dof, ncp, true);
+        if (sf <= 0.5) {
+            return Math.max(0, 1 - sf);
+        }
     }
-    return (scale * scale * shape) / (Math.pow(shape - 1, 2) * (shape - 2));
+    return nctSameSignDirect(x, dof, ncp, false);
 }
-/** Pure-core Pareto (Type I) distribution namespace. */
-const pareto = {
-    pdf: paretoPdf,
-    cdf: paretoCdf,
-    inv: paretoInv,
-    mean: paretoMean,
-    median: paretoMedian,
-    mode: paretoMode,
-    variance: paretoVariance,
-};
+/**
+ * Evaluates the cancellation-free noncentral t survival function `P(T_{dof, ncp} > x)`
+ * with exact sign-flip symmetry `noncentraltSfCore(x, dof, ncp) === noncentraltCdfCore(-x, dof, -ncp)`.
+ */
+function noncentraltSfCore(x, dof, ncp) {
+    return noncentraltCdfCore(-x, dof, -ncp);
+}
+/**
+ * Evaluates the direct log-space noncentral t density `ln f(x; dof, ncp)` for finite non-zero `ncp`.
+ */
+function noncentraltLogpdfCore(x, dof, ncp) {
+    if (x === 0 || (Math.abs(x) < 1e-14 && Math.abs(x * ncp) < 1e-13)) {
+        return logpdfZero(dof, ncp);
+    }
+    const lambda = 0.5 * ncp * ncp;
+    if (!Number.isFinite(lambda) || Math.floor(lambda) >= Number.MAX_SAFE_INTEGER) {
+        return NaN;
+    }
+    return x * ncp > 0
+        ? logpdfSeriesSameSign(Math.abs(x), dof, Math.abs(ncp))
+        : logpdfQuad(x, dof, ncp);
+}
+function nctInvResidual(x, p, qTail, dof, ncp) {
+    return p > 0.5 ? qTail - noncentraltSfCore(x, dof, ncp) : noncentraltCdfCore(x, dof, ncp) - p;
+}
+function nctInvInitialGuess(z, dof, ncp) {
+    if (dof > 1) {
+        const aJw = 1 - (z * z) / (2 * dof);
+        const rad = 1 + (ncp * ncp - z * z) / (2 * dof);
+        if (aJw > 0.1 && rad >= 0) {
+            return (ncp + z * Math.sqrt(rad)) / aJw;
+        }
+    }
+    const logS = 0.5 * Math.log(2 / dof) + (Math.log(0.5) + gammaln(0.5 * dof + 1)) / dof;
+    const raw = (ncp + z) * (logS > 345 ? 1e150 : Math.exp(logS));
+    return Number.isFinite(raw) ? raw : ncp + z;
+}
+function nctInvBracket(x0, p, qTail, dof, ncp) {
+    const r0 = nctInvResidual(x0, p, qTail, dof, ncp);
+    if (Number.isNaN(r0)) {
+        return { exact: NaN, lo: NaN, hi: NaN };
+    }
+    if (r0 === 0) {
+        return { exact: x0, lo: x0, hi: x0 };
+    }
+    const dir = r0 < 0 ? 1 : -1;
+    let prevX = x0;
+    let step = Math.max(1, Math.abs(x0) * 0.25);
+    for (let i = 0; i < 600; i += 1) {
+        const nextX = prevX + dir * step;
+        if (!Number.isFinite(nextX)) {
+            return { exact: dir > 0 ? Infinity : -Infinity, lo: NaN, hi: NaN };
+        }
+        const r = nctInvResidual(nextX, p, qTail, dof, ncp);
+        if (Number.isNaN(r)) {
+            return { exact: NaN, lo: NaN, hi: NaN };
+        }
+        if (r === 0) {
+            return { exact: nextX, lo: nextX, hi: nextX };
+        }
+        if ((dir > 0 && r > 0) || (dir < 0 && r < 0)) {
+            return dir > 0 ? { exact: NaN, lo: prevX, hi: nextX } : { exact: NaN, lo: nextX, hi: prevX };
+        }
+        prevX = nextX;
+        step *= Math.abs(nextX) > 1e6 ? 4 : 2;
+    }
+    return { exact: NaN, lo: NaN, hi: NaN };
+}
+/**
+ * Evaluates the continuous noncentral t quantile `F^{-1}(p; dof, ncp)` for `0 < p < 1`
+ * and finite non-zero `ncp` using upper-tail-safe residuals and safeguarded log-Newton/bisection.
+ */
+function noncentraltInvCore(p, dof, ncp) {
+    const lambda = 0.5 * ncp * ncp;
+    if (!Number.isFinite(lambda) || Math.floor(lambda) >= Number.MAX_SAFE_INTEGER) {
+        return NaN;
+    }
+    const qTail = 1 - p;
+    const z = p <= 0.5 ? -Math.SQRT2 * erfcinv(2 * p) : Math.SQRT2 * erfcinv(2 * qTail);
+    const bracket = nctInvBracket(nctInvInitialGuess(z, dof, ncp), p, qTail, dof, ncp);
+    if (!Number.isNaN(bracket.exact)) {
+        return bracket.exact;
+    }
+    if (Number.isNaN(bracket.lo) || Number.isNaN(bracket.hi)) {
+        return NaN;
+    }
+    let lo = bracket.lo;
+    let hi = bracket.hi;
+    let x = 0.5 * (lo + hi);
+    let prevWidth = hi - lo;
+    for (let iter = 0; iter < 100; iter += 1) {
+        const err = nctInvResidual(x, p, qTail, dof, ncp);
+        if (Number.isNaN(err)) {
+            return NaN;
+        }
+        if (err === 0) {
+            return x;
+        }
+        if (err < 0) {
+            lo = x;
+        }
+        else {
+            hi = x;
+        }
+        const width = hi - lo;
+        const tol = 1e-13 * Math.max(1, Math.abs(x));
+        if (width <= tol) {
+            return 0.5 * (lo + hi);
+        }
+        const logPdf = noncentraltLogpdfCore(x, dof, ncp);
+        const step = Number.isFinite(logPdf)
+            ? (err > 0 ? 1 : -1) * Math.exp(Math.log(Math.abs(err)) - logPdf)
+            : NaN;
+        const cand = x - step;
+        const useNewton = Number.isFinite(cand) && cand > lo && cand < hi && (iter <= 4 || width <= 0.75 * prevWidth);
+        const nextX = useNewton
+            ? cand
+            : lo > 0 && hi / lo > 10
+                ? Math.sqrt(lo * hi)
+                : hi < 0 && lo / hi > 10
+                    ? -Math.sqrt(lo * hi)
+                    : 0.5 * (lo + hi);
+        if (Math.abs(nextX - x) <= tol) {
+            return nextX;
+        }
+        prevWidth = width;
+        x = nextX;
+    }
+    return 0.5 * (lo + hi);
+}
 
+const HALF_LN_2PI$2 = 0.5 * Math.log(2 * Math.PI);
+const SQRT_2PI$1 = Math.sqrt(2 * Math.PI);
 function laplaceSign(x) {
     return x / Math.abs(x);
 }
@@ -3151,6 +3739,30 @@ function laplaceCdf(x, mu, b) {
         return 0;
     }
     return x < mu ? 0.5 * Math.exp((x - mu) / b) : 1 - 0.5 * Math.exp(-(x - mu) / b);
+}
+function laplaceSf(x, mu, b) {
+    if (Number.isNaN(x) || Number.isNaN(mu) || Number.isNaN(b)) {
+        return NaN;
+    }
+    if (b <= 0) {
+        return 0;
+    }
+    const diff = x - mu;
+    const z = Number.isFinite(x) && Number.isFinite(mu) && !Number.isFinite(diff) ? x / b - mu / b : diff / b;
+    return x > mu ? 0.5 * Math.exp(-z) : 1 - 0.5 * Math.exp(z);
+}
+function laplaceLogpdf(x, mu, b) {
+    if (Number.isNaN(x) || Number.isNaN(mu) || Number.isNaN(b)) {
+        return NaN;
+    }
+    if (b <= 0) {
+        return -Infinity;
+    }
+    const diff = x - mu;
+    const absZ = Number.isFinite(x) && Number.isFinite(mu) && !Number.isFinite(diff)
+        ? Math.abs(x / b - mu / b)
+        : Math.abs(diff) / b;
+    return -Math.LN2 - Math.log(b) - absZ;
 }
 function laplaceMean(mu) {
     return mu;
@@ -3187,13 +3799,84 @@ function studenttPdf(x, dof) {
     return (1 / (Math.sqrt(effDof) * b)) * Math.pow(1 + (x * x) / effDof, -((effDof + 1) / 2));
 }
 /**
+ * Evaluates the cancellation-free Student's t survival function `P(T_dof > x)`.
+ * Exported directly as a leaf helper for downstream pure-core callers (`hypothesis`).
+ */
+function studenttSf(x, dof) {
+    if (!(dof > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x === Infinity) {
+        return 0;
+    }
+    if (x === -Infinity) {
+        return 1;
+    }
+    const absX = Math.abs(x);
+    let halfTail;
+    if (!Number.isFinite(dof)) {
+        halfTail = 0.5 * erfc(absX / Math.SQRT2);
+    }
+    else if (dof >= 1e10 && absX < 1e3 && absX * absX < 1e-4 * dof) {
+        const x2 = absX * absX;
+        const phi = Math.exp(-0.5 * x2) / SQRT_2PI$1;
+        const c1 = (absX * (x2 + 1)) / (4 * dof);
+        const c2 = (absX * (((3 * x2 - 7) * x2 - 5) * x2 - 3)) / (96 * dof * dof);
+        halfTail = 0.5 * erfc(absX / Math.SQRT2) + phi * (c1 + c2);
+    }
+    else if (absX < 0.5 && absX * absX < dof) {
+        const x2 = absX * absX;
+        const res = ibeta(x2 / (x2 + dof), 0.5, dof / 2);
+        halfTail = res === false ? NaN : 0.5 - 0.5 * res;
+    }
+    else {
+        const t = absX > 1e100 ? dof / absX / (absX + dof / absX) : dof / (absX * absX + dof);
+        if (absX > 1e100 && t < 1e-300) {
+            const a = 0.5 * dof;
+            halfTail = Math.exp(a * (Math.log(dof) - 2 * Math.log(absX)) - betaln(a, 0.5) - Math.log(2 * a));
+        }
+        else {
+            const res = ibeta(t, dof / 2, 0.5);
+            halfTail = res === false ? NaN : 0.5 * res;
+        }
+    }
+    return x >= 0 ? halfTail : 1 - halfTail;
+}
+/**
  * Evaluates the Student's t cumulative distribution function `P(T_dof <= x)`.
+ * Preserves legacy `NaN` for non-finite `x` and shares cancellation-free `studenttSf` for all finite `x`.
  * Exported directly for downstream pure-core callers (`noncentralt`, `hypothesis`, `models`).
  */
 function studenttCdf(x, dof) {
-    const dof2 = dof / 2;
-    const res = ibeta((x + Math.sqrt(x * x + dof)) / (2 * Math.sqrt(x * x + dof)), dof2, dof2);
-    return res === false ? NaN : res;
+    if (!(dof > 0) || !Number.isFinite(x)) {
+        return NaN;
+    }
+    return x < 0 ? studenttSf(-x, dof) : 1 - studenttSf(x, dof);
+}
+function studenttLogpdf(x, dof) {
+    if (!(dof > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (!Number.isFinite(x)) {
+        return -Infinity;
+    }
+    const effDof = dof > 1e100 ? 1e100 : dof;
+    let logNorm;
+    if (effDof > 1000) {
+        const invDof = 1 / effDof;
+        const invDof2 = invDof * invDof;
+        logNorm = -HALF_LN_2PI$2 - invDof * (0.25 - invDof2 * (1 / 24 - invDof2 / 20));
+    }
+    else {
+        logNorm = -0.5 * Math.log(effDof) - betaln(0.5, effDof / 2);
+    }
+    const absX = Math.abs(x);
+    const sqrtDof = Math.sqrt(effDof);
+    const u = absX / sqrtDof;
+    const log1pTerm = u > 1e8
+        ? 2 * Math.log(absX) - Math.log(effDof) + Math.log1p((sqrtDof / absX) * (sqrtDof / absX))
+        : Math.log1p(u * u);
+    return logNorm - 0.5 * (effDof + 1) * log1pTerm;
 }
 /**
  * Evaluates the Student's t quantile function `F^{-1}(p; dof)`.
@@ -3219,113 +3902,83 @@ function studenttSample(dof, rng) {
 function studenttVariance(dof) {
     return dof > 2 ? dof / (dof - 2) : dof > 1 ? Infinity : undefined;
 }
-function noncentraltCdfLarge(y, halfDof, effNcp) {
-    const lambda = (effNcp * effNcp) / 2;
-    if (!Number.isFinite(lambda) || !Number.isFinite(y) || !(halfDof > 0)) {
-        return NaN;
-    }
-    if (effNcp < 0) {
-        return 1;
-    }
-    if (y === 0) {
-        return normalCdf(-effNcp, 0, 1);
-    }
-    const j0 = Math.floor(lambda);
-    if (j0 >= Number.MAX_SAFE_INTEGER) {
-        return NaN;
-    }
-    const logLambda = Math.log(lambda);
-    const p0 = Math.exp(-lambda + j0 * logLambda - loggam(j0 + 1));
-    const q0 = Math.exp(-lambda + (j0 + 0.5) * logLambda - loggam(j0 + 1.5));
-    const termTol = 1e-16;
-    let sum = p0 * betaCdf(y, j0 + 0.5, halfDof) + q0 * betaCdf(y, j0 + 1, halfDof);
-    if (!Number.isFinite(sum)) {
-        return NaN;
-    }
-    let pUp = p0;
-    let qUp = q0;
-    for (let j = j0 + 1;; j += 1) {
-        pUp *= lambda / j;
-        qUp *= lambda / (j + 0.5);
-        const term = pUp * betaCdf(y, j + 0.5, halfDof) + qUp * betaCdf(y, j + 1, halfDof);
-        if (!Number.isFinite(term)) {
-            return NaN;
-        }
-        sum += term;
-        const weight = pUp + qUp;
-        if (weight === 0 || (term <= termTol && weight <= termTol * (1 - lambda / (j + 1)))) {
-            break;
-        }
-    }
-    let pDn = p0;
-    let qDn = q0;
-    for (let j = j0 - 1; j >= 0; j -= 1) {
-        pDn *= (j + 1) / lambda;
-        qDn *= (j + 1.5) / lambda;
-        const term = pDn * betaCdf(y, j + 0.5, halfDof) + qDn * betaCdf(y, j + 1, halfDof);
-        if (!Number.isFinite(term)) {
-            return NaN;
-        }
-        sum += term;
-        const weight = pDn + qDn;
-        if (weight === 0 ||
-            (j < lambda - 1.5 && term <= termTol && weight <= termTol * (1 - (j + 1.5) / lambda))) {
-            break;
-        }
-    }
-    const prob = normalCdf(-effNcp, 0, 1) + 0.5 * sum;
-    return prob > 1 ? 1 : prob;
-}
 function noncentraltCdf(x, dof, ncp) {
-    const tol = 1e-14;
-    const minIterations = 200;
-    if (Math.abs(ncp) < tol) {
+    if (!(dof > 0) || !Number.isFinite(dof) || !Number.isFinite(ncp) || !Number.isFinite(x)) {
+        return NaN;
+    }
+    if (Math.abs(ncp) < 1e-14) {
         return studenttCdf(x, dof);
     }
-    const flip = x < 0;
-    const effNcp = flip ? -ncp : ncp;
-    const lambda = (effNcp * effNcp) / 2;
-    const y = (x * x) / (x * x + dof);
-    if (!(lambda <= 50)) {
-        const prob = noncentraltCdfLarge(y, dof / 2, effNcp);
-        return flip ? 1 - prob : prob;
+    return noncentraltCdfCore(x, dof, ncp);
+}
+function noncentraltSf(x, dof, ncp) {
+    if (!(dof > 0) || !Number.isFinite(dof) || !Number.isFinite(ncp) || Number.isNaN(x)) {
+        return NaN;
     }
-    let prob = normalCdf(-effNcp, 0, 1);
-    let value = tol + 1;
-    let lastvalue = value;
-    let j = 0;
-    let p = Math.exp(-lambda);
-    let q = Math.exp(-lambda - 0.5 * Math.log(2) - gammaln(3 / 2)) * effNcp;
-    while (j < minIterations || lastvalue > tol || value > tol) {
-        lastvalue = value;
-        if (j > 0) {
-            p *= (effNcp * effNcp) / (2 * j);
-            q *= (effNcp * effNcp) / (2 * (j + 0.5));
-        }
-        value = p * betaCdf(y, j + 0.5, dof / 2) + q * betaCdf(y, j + 1, dof / 2);
-        prob += 0.5 * value;
-        j += 1;
+    if (x === Infinity) {
+        return 0;
     }
-    return flip ? 1 - prob : prob;
+    if (x === -Infinity) {
+        return 1;
+    }
+    if (Math.abs(ncp) < 1e-14) {
+        return studenttSf(x, dof);
+    }
+    return noncentraltSfCore(x, dof, ncp);
+}
+function noncentraltLogpdf(x, dof, ncp) {
+    if (!(dof > 0) || !Number.isFinite(dof) || !Number.isFinite(ncp) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (!Number.isFinite(x)) {
+        return -Infinity;
+    }
+    if (Math.abs(ncp) < 1e-14) {
+        return studenttLogpdf(x, dof);
+    }
+    return noncentraltLogpdfCore(x, dof, ncp);
 }
 function noncentraltPdf(x, dof, ncp) {
-    const tol = 1e-14;
-    if (Math.abs(ncp) < tol) {
+    if (!(dof > 0) || !Number.isFinite(dof) || !Number.isFinite(ncp) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (!Number.isFinite(x)) {
+        return 0;
+    }
+    if (Math.abs(ncp) < 1e-14) {
         return studenttPdf(x, dof);
     }
-    if (Math.abs(x) < tol) {
-        return Math.exp(gammaln((dof + 1) / 2) - (ncp * ncp) / 2 - 0.5 * Math.log(Math.PI * dof) - gammaln(dof / 2));
+    return Math.exp(noncentraltLogpdfCore(x, dof, ncp));
+}
+function noncentraltInv(p, dof, ncp) {
+    if (!(dof > 0) ||
+        !Number.isFinite(dof) ||
+        !Number.isFinite(ncp) ||
+        Number.isNaN(p) ||
+        p < 0 ||
+        p > 1) {
+        return NaN;
     }
-    return ((dof / x) *
-        (noncentraltCdf(x * Math.sqrt(1 + 2 / dof), dof + 2, ncp) - noncentraltCdf(x, dof, ncp)));
+    if (p === 0) {
+        return -Infinity;
+    }
+    if (p === 1) {
+        return Infinity;
+    }
+    if (Math.abs(ncp) < 1e-14) {
+        return studenttInv(p, dof);
+    }
+    return noncentraltInvCore(p, dof, ncp);
 }
 /**
  * Pure Laplace continuous distribution
- * (`pdf`, `cdf`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const laplace = {
     pdf: laplacePdf,
     cdf: laplaceCdf,
+    sf: laplaceSf,
+    logpdf: laplaceLogpdf,
     mean: laplaceMean,
     median: laplaceMedian,
     mode: laplaceMode,
@@ -3334,11 +3987,13 @@ const laplace = {
 };
 /**
  * Pure Student's t continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const studentt = {
     pdf: studenttPdf,
     cdf: studenttCdf,
+    sf: studenttSf,
+    logpdf: studenttLogpdf,
     inv: studenttInv,
     mean: studenttMean,
     median: studenttMedian,
@@ -3347,13 +4002,48 @@ const studentt = {
     variance: studenttVariance,
 };
 /**
- * Pure noncentral t continuous distribution (`pdf`, `cdf`).
+ * Pure noncentral t continuous distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`).
  */
 const noncentralt = {
     pdf: noncentraltPdf,
     cdf: noncentraltCdf,
+    sf: noncentraltSf,
+    logpdf: noncentraltLogpdf,
+    inv: noncentraltInv,
 };
 
+// Exact Taylor coefficients (-1)^k * zeta(k) / k (k = 1..16, with c_1 = -gamma)
+// for ln(Gamma(1 + a)) = sum_{k=1..16} c_k * a^k on 0 < a <= 0.1 (truncation < 1e-18).
+const GAMMA_LN1P_COEFFS = [
+    -0.5772156649015329, 0.8224670334241132, -0.40068563438653143, 0.27058080842778454,
+    -0.20738555102867398, 0.1695571769974082, -0.1440498967688461, 0.12550966952474304,
+    -0.11133426586956469, 0.1000994575127818, -0.09095401714582904, 0.083353840546109,
+    -0.0769325164113522, 0.07143294629536133, -0.06666870588242046, 0.06250095514121304,
+];
+function uppRegGammaTail(a, x) {
+    if (a > 0.1 || !(x > 0) || x >= a + 1) {
+        return uppRegGamma(a, x);
+    }
+    let lnG1p = GAMMA_LN1P_COEFFS[GAMMA_LN1P_COEFFS.length - 1];
+    for (let i = GAMMA_LN1P_COEFFS.length - 2; i >= 0; i -= 1) {
+        lnG1p = lnG1p * a + GAMMA_LN1P_COEFFS[i];
+    }
+    lnG1p *= a;
+    const logXaOverG1p = a * Math.log(x) - lnG1p;
+    const termA = -Math.expm1(logXaOverG1p);
+    let fac = x;
+    let sum = fac / (a + 1);
+    for (let n = 2; n <= 60; n += 1) {
+        fac = (-fac * x) / n;
+        const term = fac / (a + n);
+        sum += term;
+        if (Math.abs(term) <= Math.abs(sum) * 1e-16) {
+            break;
+        }
+    }
+    const res = termA + a * Math.exp(logXaOverG1p) * sum;
+    return res < 0 ? 0 : res > 1 ? 1 : res;
+}
 function gammaPdf(x, shape, scale) {
     if (x < 0) {
         return 0;
@@ -3367,6 +4057,24 @@ function gammaCdf(x, shape, scale) {
         return 0;
     }
     return lowRegGamma(shape, x / scale);
+}
+function gammaSf(x, shape, scale) {
+    if (!(shape > 0 && scale > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    return x < 0 ? 1 : uppRegGammaTail(shape, x / scale);
+}
+function gammaLogpdf(x, shape, scale) {
+    if (!(shape > 0 && scale > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return -Infinity;
+    }
+    if (x === 0) {
+        return shape === 1 ? 0 - Math.log(scale) : shape < 1 ? Infinity : -Infinity;
+    }
+    return (shape - 1) * Math.log(x) - x / scale - gammaln(shape) - shape * Math.log(scale);
 }
 function gammaInv(p, shape, scale) {
     return gammapinv(p, shape) * scale;
@@ -3394,6 +4102,36 @@ function invgammaCdf(x, shape, scale) {
         return 0;
     }
     return uppRegGamma(shape, scale / x);
+}
+function invgammaSf(x, shape, scale) {
+    if (!(shape > 0 && scale > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return 1;
+    }
+    const z = scale / x;
+    if (Number.isFinite(x) && Number.isFinite(shape) && Number.isFinite(scale)) {
+        if (z < 2.2250738585072014e-308) {
+            return Math.min(1, Math.exp(shape * (Math.log(scale) - Math.log(x)) - gammaln(shape + 1)));
+        }
+        if (shape <= 0.1 && z < shape + 1) {
+            const q = uppRegGammaTail(shape, z);
+            if (q < 0.5) {
+                return 1 - q;
+            }
+        }
+    }
+    return lowRegGamma(shape, z);
+}
+function invgammaLogpdf(x, shape, scale) {
+    if (!(shape > 0 && scale > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= 0 || x === Infinity) {
+        return -Infinity;
+    }
+    return -(shape + 1) * Math.log(x) - scale / x - gammaln(shape) + shape * Math.log(scale);
 }
 function invgammaInv(p, shape, scale) {
     return scale / gammapinv(1 - p, shape);
@@ -3427,6 +4165,25 @@ function chisquareCdf(x, dof) {
     }
     return lowRegGamma(dof / 2, x / 2);
 }
+function chisquareSf(x, dof) {
+    if (!(dof > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    return x < 0 ? 1 : uppRegGammaTail(dof / 2, x / 2);
+}
+function chisquareLogpdf(x, dof) {
+    if (!(dof > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return -Infinity;
+    }
+    if (x === 0) {
+        return dof === 2 ? -Math.LN2 : dof < 2 ? Infinity : -Infinity;
+    }
+    const halfDof = dof / 2;
+    return (halfDof - 1) * Math.log(x) - x / 2 - halfDof * Math.LN2 - gammaln(halfDof);
+}
 function chisquareInv(p, dof) {
     return 2 * gammapinv(p, 0.5 * dof);
 }
@@ -3445,10 +4202,12 @@ function chisquareSample(dof, rng) {
 function chisquareVariance(dof) {
     return 2 * dof;
 }
-/** Pure gamma continuous distribution (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`). */
+/** Pure gamma continuous distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`). */
 const gamma = {
     pdf: gammaPdf,
     cdf: gammaCdf,
+    sf: gammaSf,
+    logpdf: gammaLogpdf,
     inv: gammaInv,
     mean: gammaMean,
     mode: gammaMode,
@@ -3457,11 +4216,13 @@ const gamma = {
 };
 /**
  * Pure inverse-gamma continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
  */
 const invgamma = {
     pdf: invgammaPdf,
     cdf: invgammaCdf,
+    sf: invgammaSf,
+    logpdf: invgammaLogpdf,
     inv: invgammaInv,
     mean: invgammaMean,
     mode: invgammaMode,
@@ -3470,11 +4231,13 @@ const invgamma = {
 };
 /**
  * Pure chi-square continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const chisquare = {
     pdf: chisquarePdf,
     cdf: chisquareCdf,
+    sf: chisquareSf,
+    logpdf: chisquareLogpdf,
     inv: chisquareInv,
     mean: chisquareMean,
     median: chisquareMedian,
@@ -3483,6 +4246,13 @@ const chisquare = {
     variance: chisquareVariance,
 };
 
+const HALF_LN_2PI$1 = 0.5 * Math.log(2 * Math.PI);
+const STIRLERR_C0$1 = 1 / 12;
+const STIRLERR_C1$1 = -1 / 360;
+const STIRLERR_C2$1 = 1 / 1260;
+const STIRLERR_C3$1 = -1 / 1680;
+const STIRLERR_C4$1 = 1 / 1188;
+const BINOMIAL_INV_TOL = 1e-12;
 function betinc(x, a, b, eps) {
     let a0 = 0;
     let b0 = 1;
@@ -3658,20 +4428,502 @@ function hypgeomCdf(x, N, m, n) {
     }
     return Math.min(1, Math.max(0, scaledCdf));
 }
-/** Pure binomial discrete distribution (`pdf`, `cdf`). */
+function stirlerr(z) {
+    if (z >= 15) {
+        const inv = 1 / z;
+        const inv2 = inv * inv;
+        return (inv *
+            (STIRLERR_C0$1 +
+                inv2 * (STIRLERR_C1$1 + inv2 * (STIRLERR_C2$1 + inv2 * (STIRLERR_C3$1 + inv2 * STIRLERR_C4$1)))));
+    }
+    return gammaln(z) - ((z - 0.5) * Math.log(z) - z + HALF_LN_2PI$1);
+}
+function bd0Exact(u, mu, diff) {
+    const halfSum = 0.5 * u + 0.5 * mu;
+    if (Math.abs(diff) < 0.2 * halfSum) {
+        const v = (0.5 * diff) / halfSum;
+        let s = diff * v;
+        let ej = 2 * u * v;
+        const v2 = v * v;
+        for (let j = 1; j <= 100; j += 1) {
+            ej *= v2;
+            const s1 = s + ej / (2 * j + 1);
+            if (s1 === s) {
+                return s1;
+            }
+            s = s1;
+        }
+        return s;
+    }
+    const ratio = u / mu;
+    const logRatio = Number.isFinite(ratio) && ratio > 0 ? Math.log(ratio) : Math.log(u) - Math.log(mu);
+    return u * logRatio - diff;
+}
+function logGamma1p(b) {
+    if (b <= 0.01) {
+        return (b *
+            (-0.5772156649015329 +
+                b *
+                    (0.8224670334241132 +
+                        b *
+                            (-0.4006856343865314 +
+                                b *
+                                    (0.2705808084277845 +
+                                        b *
+                                            (-0.20738555102867398 +
+                                                b *
+                                                    (0.1695571769974082 +
+                                                        b * (-0.1440498967688461 + b * 0.12550966952474304))))))));
+    }
+    return gammaln(1 + b);
+}
+function logGammaRatioSmallB(a, b, scale) {
+    let shift = 0;
+    let shiftedA = a;
+    while (shiftedA < 15) {
+        shift -= Math.log1p(b / shiftedA);
+        shiftedA += 1;
+    }
+    const w = b / shiftedA;
+    const u = Math.log1p(w);
+    let term = -w * w;
+    let log1pMinusW = term * 0.5;
+    for (let k = 3; k <= 16; k += 1) {
+        term *= -w;
+        const next = log1pMinusW + term / k;
+        if (next === log1pMinusW) {
+            break;
+        }
+        log1pMinusW = next;
+    }
+    const inv = 1 / shiftedA;
+    const inv2 = inv * inv;
+    const dDelta = -inv *
+        (STIRLERR_C0$1 * -Math.expm1(-u) +
+            inv2 *
+                (STIRLERR_C1$1 * -Math.expm1(-3 * u) +
+                    inv2 *
+                        (STIRLERR_C2$1 * -Math.expm1(-5 * u) +
+                            inv2 *
+                                (STIRLERR_C3$1 * -Math.expm1(-7 * u) + inv2 * STIRLERR_C4$1 * -Math.expm1(-9 * u)))));
+    const scaled = shiftedA * scale;
+    const logScaled = scaled > 1e-300 && Number.isFinite(scaled)
+        ? Math.log(scaled)
+        : Math.log(shiftedA) + (scale > 0.5 ? Math.log1p(scale - 1) : Math.log(scale));
+    return shift + b * logScaled + shiftedA * log1pMinusW + (b - 0.5) * u + dDelta;
+}
+function logBinomMass(k, M, p, q, diff) {
+    if (M === 0) {
+        return 0;
+    }
+    if (k === 0) {
+        return M * (p <= 0.5 ? Math.log1p(-p) : Math.log(q));
+    }
+    if (k === M) {
+        return M * (q <= 0.5 ? Math.log1p(-q) : Math.log(p));
+    }
+    const lo = Math.min(k, M - k);
+    const hi = Math.max(k, M - k);
+    return (-0.5 * (Math.log(lo) + Math.log(hi / M)) -
+        HALF_LN_2PI$1 +
+        stirlerr(M) -
+        stirlerr(k) -
+        stirlerr(M - k) -
+        bd0Exact(k, M * p, diff) -
+        bd0Exact(M - k, M * q, -diff));
+}
+function hypgeomLogMass(k, N, m, n) {
+    let kk = k;
+    let mm = m;
+    let nn = n;
+    if (mm > N - mm) {
+        kk = nn - kk;
+        mm = N - mm;
+    }
+    if (nn > N - nn) {
+        kk = mm - kk;
+        nn = N - nn;
+    }
+    if (mm > nn) {
+        const tmp = mm;
+        mm = nn;
+        nn = tmp;
+    }
+    if (N === 0 || mm === 0 || nn === 0) {
+        return 0;
+    }
+    if (mm <= 16 && (kk === 0 || kk === mm)) {
+        let total = 0;
+        for (let j = 0; j < mm; j += 1) {
+            total += kk === 0 ? Math.log1p(-nn / (N - j)) : Math.log((nn - j) / (N - j));
+        }
+        return total;
+    }
+    const p = nn / N;
+    const q = (N - nn) / N;
+    const diff = kk - mm * p;
+    return Math.min(0, logBinomMass(kk, mm, p, q, diff) +
+        logBinomMass(nn - kk, N - mm, p, q, -diff) -
+        logBinomMass(nn, N, p, q, 0));
+}
+function exactBetaCf(x, a, b) {
+    const fpmin = 1e-30;
+    const qab = a + b;
+    const qap = a + 1;
+    const qam = a - 1;
+    let c = 1;
+    let d = 1 - (qab * x) / qap;
+    if (Math.abs(d) < fpmin) {
+        d = fpmin;
+    }
+    d = 1 / d;
+    let h = d;
+    const isLargeShape = a >= 5000 && b >= 5000;
+    const maxIter = isLargeShape ? 1000 : 2000;
+    const tol = isLargeShape ? 1e-13 : 1e-14;
+    for (let m = 1; m <= maxIter; m += 1) {
+        const m2 = 2 * m;
+        let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+        d = 1 + aa * d;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
+        }
+        c = 1 + aa / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        h *= d * c;
+        aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+        d = 1 + aa * d;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
+        }
+        c = 1 + aa / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) < tol) {
+            return h;
+        }
+    }
+    return NaN;
+}
+function exactIbetaSmallBComplement(y, a, b) {
+    let term = 1;
+    let sum = 0;
+    for (let k = 1; k <= 64; k += 1) {
+        term *= ((k - a) / k) * y;
+        const add = term / (b + k);
+        sum += add;
+        if (term === 0 || Math.abs(add) <= Math.abs(sum) * 1e-16) {
+            break;
+        }
+    }
+    const logIy = logGammaRatioSmallB(a, b, y) - logGamma1p(b) + Math.log1p(b * sum);
+    return Math.max(0, Math.min(1, -Math.expm1(logIy)));
+}
+function exactIbetaPair(x, y, a, b) {
+    if (x <= 0 || y <= 0) {
+        return x <= 0 ? 0 : 1;
+    }
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
+        return NaN;
+    }
+    const s = a + b;
+    if (!Number.isFinite(s)) {
+        return NaN;
+    }
+    if (x === 0.5 && y === 0.5 && a === b) {
+        return 0.5;
+    }
+    const useLower = y <= 0.5 ? y > (b + 1) / (s + 2) : x < (a + 1) / (s + 2);
+    if (!useLower && b < 1 && a >= 1) {
+        return exactIbetaSmallBComplement(y, a, b);
+    }
+    if (a < 15 && b < 15) {
+        const raw = useLower ? ibeta(x, a, b) : ibeta(y, b, a);
+        if (raw === false) {
+            return NaN;
+        }
+        return useLower ? raw : Math.max(0, Math.min(1, 1 - raw));
+    }
+    const diffA = y <= 0.5 ? s * y - b : a - s * x;
+    const muA = y <= 0.5 ? a - diffA : s * x;
+    const muB = y <= 0.5 ? s * y : b + diffA;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const logBt = 0.5 * (Math.log(lo) + Math.log(hi / s)) -
+        HALF_LN_2PI$1 -
+        bd0Exact(a, muA, diffA) -
+        bd0Exact(b, muB, -diffA) +
+        stirlerr(s) -
+        stirlerr(a) -
+        stirlerr(b);
+    const cf = useLower ? exactBetaCf(x, a, b) : exactBetaCf(y, b, a);
+    if (Number.isNaN(cf)) {
+        const raw = useLower ? ibeta(x, a, b) : ibeta(y, b, a);
+        if (raw === false) {
+            return NaN;
+        }
+        return useLower ? raw : Math.max(0, Math.min(1, 1 - raw));
+    }
+    const denom = useLower ? a : b;
+    const term = logBt < -700 || logBt > 700
+        ? Math.exp(logBt + Math.log(cf / denom))
+        : (Math.exp(logBt) * cf) / denom;
+    return Math.max(0, Math.min(1, useLower ? term : 1 - term));
+}
+function exactBinomialCdf(k, n, prob) {
+    if (k < 0 || k >= n) {
+        return k < 0 ? 0 : 1;
+    }
+    if (prob === 0 || prob === 1) {
+        return prob === 0 ? 1 : 0;
+    }
+    if (k === 0) {
+        return prob < 0.5 ? Math.exp(n * Math.log1p(-prob)) : Math.pow(1 - prob, n);
+    }
+    return exactIbetaPair(1 - prob, prob, n - k, k + 1);
+}
+function exactBinomialSf(k, n, prob) {
+    if (k < 0 || k >= n) {
+        return k < 0 ? 1 : 0;
+    }
+    if (prob === 0 || prob === 1) {
+        return prob === 0 ? 0 : 1;
+    }
+    if (k === n - 1) {
+        if (n === 1) {
+            return prob;
+        }
+        return prob > 0.5 ? Math.exp(n * Math.log1p(prob - 1)) : Math.pow(prob, n);
+    }
+    if (k === 0) {
+        return -Math.expm1(n * Math.log1p(-prob));
+    }
+    return exactIbetaPair(prob, 1 - prob, k + 1, n - k);
+}
+function binomialInvMeetsTarget(k, n, prob, useUpper, target) {
+    return useUpper ? exactBinomialSf(k, n, prob) <= target : exactBinomialCdf(k, n, prob) >= target;
+}
+function binomialSf(x, n, p) {
+    if (p < 0 || p > 1 || n <= 0 || !Number.isFinite(n) || Number.isNaN(x) || Number.isNaN(p)) {
+        return NaN;
+    }
+    return exactBinomialSf(Math.floor(x), n, p);
+}
+function binomialLogpdf(k, n, p) {
+    if (p < 0 || p > 1 || n < 0 || Number.isNaN(k) || Number.isNaN(n) || Number.isNaN(p)) {
+        return NaN;
+    }
+    if (!Number.isInteger(k) || !Number.isInteger(n) || k < 0 || k > n) {
+        return -Infinity;
+    }
+    if (p === 0 || p === 1) {
+        return (p === 0 ? k === 0 : k === n) ? 0 : -Infinity;
+    }
+    if (k === 0) {
+        return n === 0 ? 0 : n * Math.log1p(-p);
+    }
+    if (k === n) {
+        return n * (p > 0.5 ? Math.log1p(p - 1) : Math.log(p));
+    }
+    if (p <= 0.5) {
+        return Math.min(0, logBinomMass(k, n, p, 1 - p, k - n * p));
+    }
+    const q = 1 - p;
+    return Math.min(0, logBinomMass(n - k, n, q, p, n - k - n * q));
+}
+function binomialInv(p, n, prob) {
+    if (Number.isNaN(p) ||
+        Number.isNaN(n) ||
+        Number.isNaN(prob) ||
+        p < 0 ||
+        p > 1 ||
+        prob < 0 ||
+        prob > 1 ||
+        !Number.isInteger(n) ||
+        n < 0) {
+        return NaN;
+    }
+    if (p === 0 || prob === 0 || n === 0) {
+        return 0;
+    }
+    if (prob === 1 || p === 1) {
+        return n;
+    }
+    const useUpper = p > 0.5;
+    const target = useUpper ? (1 - p) * (1 + BINOMIAL_INV_TOL) : p * (1 - BINOMIAL_INV_TOL);
+    const z = useUpper ? Math.SQRT2 * erfcinv(2 * (1 - p)) : -Math.SQRT2 * erfcinv(2 * p);
+    const mu = n * prob;
+    const sigma = Math.sqrt(n * prob * (1 - prob));
+    const gamma = (1 - 2 * prob) / sigma;
+    const cfRaw = mu + sigma * (z + ((z * z - 1) * gamma) / 6);
+    const rawGuess = Number.isFinite(cfRaw) ? Math.round(cfRaw) : Math.round(mu);
+    const guess = Math.max(0, Math.min(n, rawGuess));
+    let lo = 0;
+    let hi = n;
+    if (binomialInvMeetsTarget(guess, n, prob, useUpper, target)) {
+        hi = guess;
+    }
+    else {
+        lo = guess + 1;
+    }
+    while (lo < hi) {
+        const mid = lo + Math.floor((hi - lo) / 2);
+        if (binomialInvMeetsTarget(mid, n, prob, useUpper, target)) {
+            if (mid >= hi) {
+                return binomialInvMeetsTarget(lo, n, prob, useUpper, target) ? lo : hi;
+            }
+            hi = mid;
+        }
+        else {
+            const nextLo = mid + 1;
+            if (nextLo <= lo) {
+                return hi;
+            }
+            lo = nextLo;
+        }
+    }
+    return lo;
+}
+function negbinSf(x, r, p) {
+    if (p < 0 || p > 1 || r <= 0 || !Number.isFinite(r) || Number.isNaN(x) || Number.isNaN(p)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return x < 0 ? 1 : 0;
+    }
+    if (p === 0 || p === 1) {
+        return p === 0 ? 1 : 0;
+    }
+    const floored = Math.floor(x);
+    if (floored === 0) {
+        const logP = p > 0.5 ? Math.log1p(p - 1) : Math.log(p);
+        return -Math.expm1(r * logP);
+    }
+    if (r === 1) {
+        return p < 0.5 ? Math.exp((floored + 1) * Math.log1p(-p)) : Math.pow(1 - p, floored + 1);
+    }
+    return exactIbetaPair(1 - p, p, floored + 1, r);
+}
+function negbinLogpdf(k, r, p) {
+    if (p < 0 || p > 1 || r <= 0 || !Number.isFinite(r) || Number.isNaN(k) || Number.isNaN(p)) {
+        return NaN;
+    }
+    if (!Number.isInteger(k) || k < 0) {
+        return -Infinity;
+    }
+    if (p === 0 || p === 1) {
+        return p === 1 && k === 0 ? 0 : -Infinity;
+    }
+    const logP = p > 0.5 ? Math.log1p(p - 1) : Math.log(p);
+    if (k === 0) {
+        return r * logP;
+    }
+    if (r < 1) {
+        return Math.min(0, logGammaRatioSmallB(k, r, 1) -
+            Math.log(k) +
+            Math.log(r) -
+            logGamma1p(r) +
+            k * Math.log1p(-p) +
+            r * logP);
+    }
+    const s = k + r;
+    const q = 1 - p;
+    const logRScale = k <= r ? -Math.log1p(k / r) : Math.log(r / s);
+    return Math.min(0, p > 0.5
+        ? logRScale + logBinomMass(k, s, q, p, k - s * q)
+        : logRScale + logBinomMass(r, s, p, q, r - s * p));
+}
+function isInvalidHypgeomParams(N, m, n) {
+    return (Number.isNaN(N) ||
+        Number.isNaN(m) ||
+        Number.isNaN(n) ||
+        N < 0 ||
+        m < 0 ||
+        n < 0 ||
+        m > N ||
+        n > N ||
+        !Number.isInteger(N) ||
+        !Number.isInteger(m) ||
+        !Number.isInteger(n));
+}
+function hypgeomSf(x, N, m, n) {
+    if (Number.isNaN(x) || isInvalidHypgeomParams(N, m, n)) {
+        return NaN;
+    }
+    if (x < 0) {
+        return 1;
+    }
+    const k = Math.floor(x);
+    const lo = Math.max(0, m - (N - n));
+    const hi = Math.min(m, n);
+    if (k < lo || k >= hi) {
+        return k < lo ? 1 : 0;
+    }
+    const mode = Math.floor(((m + 1) / (N + 2)) * (n + 1));
+    if (k >= mode) {
+        const startK = k + 1;
+        let term = 1;
+        let relSum = 1;
+        for (let j = startK; j < hi; j += 1) {
+            const ratio = ((m - j) / (j + 1)) * ((n - j) / (N - m - (n - j) + 1));
+            term *= ratio;
+            relSum += term;
+            if (term === 0 || (ratio < 1 && term <= relSum * (1 - ratio) * 1e-16)) {
+                break;
+            }
+        }
+        return Math.min(1, Math.exp(hypgeomLogMass(startK, N, m, n) + Math.log(relSum)));
+    }
+    let term = 1;
+    let relSum = 1;
+    for (let j = k; j > lo; j -= 1) {
+        const ratio = (j / (m - j + 1)) * ((N - m - (n - j)) / (n - j + 1));
+        term *= ratio;
+        relSum += term;
+        if (term === 0 || (ratio < 1 && term <= relSum * (1 - ratio) * 1e-16)) {
+            break;
+        }
+    }
+    const lower = Math.min(1, Math.exp(hypgeomLogMass(k, N, m, n) + Math.log(relSum)));
+    return Math.max(0, 1 - lower);
+}
+function hypgeomLogpdf(k, N, m, n) {
+    if (Number.isNaN(k) || isInvalidHypgeomParams(N, m, n)) {
+        return NaN;
+    }
+    if (!Number.isInteger(k) || k < 0 || k < m - (N - n) || k > n || k > m) {
+        return -Infinity;
+    }
+    return hypgeomLogMass(k, N, m, n);
+}
+/** Pure binomial discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 const binomial = {
     pdf: binomialPdf,
     cdf: binomialCdf,
+    sf: binomialSf,
+    logpdf: binomialLogpdf,
+    inv: binomialInv,
 };
-/** Pure negative binomial discrete distribution (`pdf`, `cdf`). */
+/** Pure negative binomial discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`). */
 const negbin = {
     pdf: negbinPdf,
     cdf: negbinCdf,
+    sf: negbinSf,
+    logpdf: negbinLogpdf,
 };
-/** Pure hypergeometric discrete distribution (`pdf`, `cdf`). */
+/** Pure hypergeometric discrete distribution (`pdf`, `cdf`, `sf`, `logpdf`). */
 const hypgeom = {
     pdf: hypgeomPdf,
     cdf: hypgeomCdf,
+    sf: hypgeomSf,
+    logpdf: hypgeomLogpdf,
 };
 
 function exponentialPdf(x, rate) {
@@ -3679,6 +4931,21 @@ function exponentialPdf(x, rate) {
 }
 function exponentialCdf(x, rate) {
     return x < 0 ? 0 : -Math.expm1(-rate * x);
+}
+function exponentialSf(x, rate) {
+    if (!(rate > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    return x < 0 ? 1 : Math.exp(-rate * x);
+}
+function exponentialLogpdf(x, rate) {
+    if (!(rate > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return -Infinity;
+    }
+    return Math.log(rate) - rate * x;
 }
 function exponentialInv(p, rate) {
     return p === 0 ? 0 : -Math.log1p(-p) / rate;
@@ -3706,6 +4973,42 @@ function weibullPdf(x, scale, shape) {
 }
 function weibullCdf(x, scale, shape) {
     return x < 0 ? 0 : -Math.expm1(-Math.pow(x / scale, shape));
+}
+function weibullSf(x, scale, shape) {
+    if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0) {
+        return 1;
+    }
+    const ratio = x / scale;
+    const z = x > 0 &&
+        Number.isFinite(x) &&
+        Number.isFinite(scale) &&
+        Number.isFinite(shape) &&
+        (ratio < 2.2250738585072014e-308 || !Number.isFinite(ratio))
+        ? Math.exp(shape * (Math.log(x) - Math.log(scale)))
+        : Math.pow(ratio, shape);
+    return Math.exp(-z);
+}
+function weibullLogpdf(x, scale, shape) {
+    if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return -Infinity;
+    }
+    if (x === 0) {
+        return shape === 1 ? 0 - Math.log(scale) : shape < 1 ? Infinity : -Infinity;
+    }
+    const logRatio = Math.log(x) - Math.log(scale);
+    const ratio = x / scale;
+    const powTerm = Number.isFinite(scale) &&
+        Number.isFinite(shape) &&
+        (ratio < 2.2250738585072014e-308 || !Number.isFinite(ratio))
+        ? Math.exp(shape * logRatio)
+        : Math.pow(ratio, shape);
+    return Math.log(shape) - Math.log(scale) + (shape - 1) * logRatio - powTerm;
 }
 function weibullInv(p, scale, shape) {
     return p === 0 ? 0 : scale * Math.pow(-Math.log1p(-p), 1 / shape);
@@ -3767,6 +5070,101 @@ function centralFCdf(x, df1, df2) {
     const res = ibeta((df1 * x) / (df1 * x + df2), df1 / 2, df2 / 2);
     return res === false ? NaN : res;
 }
+function centralFSf(x, df1, df2) {
+    if (!(df1 > 0 && df2 > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return 1;
+    }
+    if (x === Infinity) {
+        return 0;
+    }
+    const a = df1 / 2;
+    const b = df2 / 2;
+    const prod = df1 * x;
+    const sum = prod + df2;
+    let w;
+    let z;
+    if (prod > 0 && Number.isFinite(sum)) {
+        w = prod / sum;
+        z = df2 / sum;
+    }
+    else {
+        const r = df2 / df1;
+        const denom = x + r;
+        if (r > 0 && Number.isFinite(denom)) {
+            w = x / denom;
+            z = r / denom;
+        }
+        else {
+            const logRatio = Math.log(df1) + Math.log(x) - Math.log(df2);
+            if (logRatio <= 0) {
+                const u = Math.exp(logRatio);
+                w = u / (1 + u);
+                z = 1 / (1 + u);
+            }
+            else {
+                const v = Math.exp(-logRatio);
+                z = v / (1 + v);
+                w = 1 / (1 + v);
+            }
+        }
+    }
+    if (z < 2.2250738585072014e-308 && Number.isFinite(df1) && Number.isFinite(df2)) {
+        if (b >= 300) {
+            return 0;
+        }
+        const logGammaB1 = b <= 1e-4
+            ? b * (-0.5772156649015329 + b * (0.8224670334241132 - b * 0.4006856343865314))
+            : gammaln(b + 1);
+        if (a >= 1e20) {
+            const logY = Math.log(b) - Math.log(x);
+            if (logY >= -708.3964) {
+                return Math.min(1, lowRegGamma(b, Math.exp(logY)));
+            }
+            return Math.min(1, Math.exp(b * logY - logGammaB1));
+        }
+        const logZ = Math.log(df2) - Math.log(df1) - Math.log(x);
+        const deltaGamma = a >= 1e4 && b < 1e-4 * a
+            ? b * Math.log(a) + (b * (b - 1)) / (2 * a) - (b * (2 * b * b - 3 * b + 1)) / (12 * a * a)
+            : a === 1
+                ? logGammaB1
+                : gammaln(a + b) - gammaln(a);
+        return Math.min(1, Math.exp(b * logZ + deltaGamma - logGammaB1));
+    }
+    const abSum = a + b + 2;
+    const thresh = Number.isFinite(abSum) ? (a + 1) / abSum : 0;
+    if (w < thresh) {
+        const cdf = ibeta(w, a, b);
+        return cdf === false ? NaN : Math.max(0, 1 - cdf);
+    }
+    const sf = ibeta(z, b, a);
+    return sf === false ? NaN : sf;
+}
+function centralFLogpdf(x, df1, df2) {
+    if (!(df1 > 0 && df2 > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x === Infinity) {
+        return -Infinity;
+    }
+    if (x === 0) {
+        return df1 < 2 ? Infinity : df1 === 2 ? 0 : -Infinity;
+    }
+    const a = df1 / 2;
+    const b = df2 / 2;
+    const logDf1 = Math.log(df1);
+    const logDf2 = Math.log(df2);
+    const logX = Math.log(x);
+    const logRatio = logDf1 + logX - logDf2;
+    if (logRatio >= 0) {
+        const t = Math.log1p(Math.exp(-logRatio));
+        return b * (logDf2 - logDf1) - (b + 1) * logX - (a + b) * t - betaln(a, b);
+    }
+    const t = Math.log1p(Math.exp(logRatio));
+    return a * (logDf1 - logDf2) + (a - 1) * logX - (a + b) * t - betaln(a, b);
+}
 function centralFInv(p, df1, df2) {
     if (p <= 0.5) {
         const x = ibetainv(p, df1 / 2, df2 / 2);
@@ -3794,11 +5192,13 @@ function centralFVariance(df1, df2) {
 }
 /**
  * Pure exponential continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const exponential = {
     pdf: exponentialPdf,
     cdf: exponentialCdf,
+    sf: exponentialSf,
+    logpdf: exponentialLogpdf,
     inv: exponentialInv,
     mean: exponentialMean,
     median: exponentialMedian,
@@ -3808,11 +5208,13 @@ const exponential = {
 };
 /**
  * Pure Weibull continuous distribution (scale-first `(scale, shape)`)
- * (`pdf`, `cdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 const weibull = {
     pdf: weibullPdf,
     cdf: weibullCdf,
+    sf: weibullSf,
+    logpdf: weibullLogpdf,
     inv: weibullInv,
     mean: weibullMean,
     median: weibullMedian,
@@ -3822,16 +5224,289 @@ const weibull = {
 };
 /**
  * Pure central F continuous distribution
- * (`pdf`, `cdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `mode`, `sample`, `variance`).
  */
 const centralF = {
     pdf: centralFPdf,
     cdf: centralFCdf,
+    sf: centralFSf,
+    logpdf: centralFLogpdf,
     inv: centralFInv,
     mean: centralFMean,
     mode: centralFMode,
     sample: centralFSample,
     variance: centralFVariance,
+};
+
+function betaPdf(x, alpha, beta) {
+    if (x < 0 || x > 1) {
+        return 0;
+    }
+    if (!(alpha > 0 && beta > 0)) {
+        return NaN;
+    }
+    if (alpha === 1 && beta === 1) {
+        return 1;
+    }
+    if (x === 0) {
+        if (alpha === 1) {
+            return beta;
+        }
+        return alpha < 1 ? Infinity : 0;
+    }
+    if (x === 1) {
+        if (beta === 1) {
+            return alpha;
+        }
+        return beta < 1 ? Infinity : 0;
+    }
+    if (alpha < 512 && beta < 512) {
+        const denom = betafn(alpha, beta);
+        return denom === undefined ? NaN : (Math.pow(x, alpha - 1) * Math.pow(1 - x, beta - 1)) / denom;
+    }
+    return Math.exp((alpha - 1) * Math.log(x) + (beta - 1) * Math.log(1 - x) - betaln(alpha, beta));
+}
+/**
+ * Evaluates the Beta cumulative distribution function `I_x(alpha, beta)`.
+ * Exported directly for downstream pure-core consumers (`noncentralt.cdf`, `models.ols`).
+ */
+function betaCdf(x, alpha, beta) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x > 1) {
+        return 1;
+    }
+    const res = ibeta(x, alpha, beta);
+    return res === false ? NaN : res;
+}
+function betaSf(x, alpha, beta) {
+    if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return 1;
+    }
+    if (x >= 1) {
+        return 0;
+    }
+    if (x < (alpha + 1) / (alpha + beta + 2)) {
+        const cdf = ibeta(x, alpha, beta);
+        return cdf === false ? NaN : Math.max(0, 1 - cdf);
+    }
+    const res = ibeta(1 - x, beta, alpha);
+    return res === false ? NaN : res;
+}
+function betaLogpdf(x, alpha, beta) {
+    if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x > 1) {
+        return -Infinity;
+    }
+    if (alpha === 1 && beta === 1) {
+        return 0;
+    }
+    if (x === 0) {
+        return alpha === 1 ? Math.log(beta) : alpha < 1 ? Infinity : -Infinity;
+    }
+    if (x === 1) {
+        return beta === 1 ? Math.log(alpha) : beta < 1 ? Infinity : -Infinity;
+    }
+    return (alpha - 1) * Math.log(x) + (beta - 1) * Math.log1p(-x) - betaln(alpha, beta);
+}
+function betaInv(p, alpha, beta) {
+    return ibetainv(p, alpha, beta);
+}
+function betaMean(alpha, beta) {
+    return alpha / (alpha + beta);
+}
+function betaMedian(alpha, beta) {
+    return ibetainv(0.5, alpha, beta);
+}
+function betaMode(alpha, beta) {
+    return (alpha - 1) / (alpha + beta - 2);
+}
+function betaSample(alpha, beta, rng) {
+    const u = randg(alpha, rng);
+    return u / (u + randg(beta, rng));
+}
+function betaVariance(alpha, beta) {
+    return (alpha * beta) / (Math.pow(alpha + beta, 2) * (alpha + beta + 1));
+}
+/** Pure-core Beta distribution namespace. */
+const beta = {
+    pdf: betaPdf,
+    cdf: betaCdf,
+    sf: betaSf,
+    logpdf: betaLogpdf,
+    inv: betaInv,
+    mean: betaMean,
+    median: betaMedian,
+    mode: betaMode,
+    sample: betaSample,
+    variance: betaVariance,
+};
+function kumaraswamyPdf(x, alpha, beta) {
+    if (x < 0 || x > 1) {
+        return 0;
+    }
+    if (x === 0 && alpha === 1) {
+        return beta;
+    }
+    if (x === 1 && beta === 1) {
+        return alpha;
+    }
+    return Math.exp(Math.log(alpha) +
+        Math.log(beta) +
+        (alpha - 1) * Math.log(x) +
+        (beta - 1) * Math.log(1 - Math.pow(x, alpha)));
+}
+function kumaraswamyCdf(x, alpha, beta) {
+    if (x < 0) {
+        return 0;
+    }
+    if (x > 1) {
+        return 1;
+    }
+    return -Math.expm1(beta * Math.log1p(-Math.pow(x, alpha)));
+}
+function kumaraswamySf(x, alpha, beta) {
+    if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= 0) {
+        return 1;
+    }
+    if (x >= 1) {
+        return 0;
+    }
+    const logx = x > 0.5 ? Math.log1p(x - 1) : Math.log(x);
+    const u = alpha * logx;
+    const logOneMinusXa = u > -Math.LN2 ? Math.log(-Math.expm1(u)) : Math.log1p(-Math.exp(u));
+    return Math.exp(beta * logOneMinusXa);
+}
+function kumaraswamyLogpdf(x, alpha, beta) {
+    if (!(alpha > 0 && beta > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < 0 || x > 1) {
+        return -Infinity;
+    }
+    if (x === 0) {
+        return alpha === 1 ? Math.log(beta) : alpha < 1 ? Infinity : -Infinity;
+    }
+    if (x === 1) {
+        return beta === 1 ? Math.log(alpha) : beta < 1 ? Infinity : -Infinity;
+    }
+    const logx = x > 0.5 ? Math.log1p(x - 1) : Math.log(x);
+    const u = alpha * logx;
+    const logOneMinusXa = u > -Math.LN2 ? Math.log(-Math.expm1(u)) : Math.log1p(-Math.exp(u));
+    return Math.log(alpha) + Math.log(beta) + (alpha - 1) * logx + (beta - 1) * logOneMinusXa;
+}
+function kumaraswamyInv(p, alpha, beta) {
+    return Math.pow(-Math.expm1(Math.log1p(-p) / beta), 1 / alpha);
+}
+function kumaraswamyMean(alpha, beta) {
+    const b = betafn(1 + 1 / alpha, beta);
+    return b === undefined ? NaN : beta * b;
+}
+function kumaraswamyMedian(alpha, beta) {
+    return Math.pow(1 - Math.pow(2, -1 / beta), 1 / alpha);
+}
+function kumaraswamyMode(alpha, beta) {
+    if (!(alpha > 1 && beta > 1)) {
+        return undefined;
+    }
+    return Math.pow((alpha - 1) / (alpha * beta - 1), 1 / alpha);
+}
+function kumaraswamyVariance(alpha, beta) {
+    if (alpha <= 0 || beta <= 0) {
+        return NaN;
+    }
+    const m1 = kumaraswamyMean(alpha, beta);
+    const m2Beta = betafn(1 + 2 / alpha, beta);
+    return m2Beta === undefined ? NaN : beta * m2Beta - m1 * m1;
+}
+/** Pure-core Kumaraswamy distribution namespace. */
+const kumaraswamy = {
+    pdf: kumaraswamyPdf,
+    cdf: kumaraswamyCdf,
+    sf: kumaraswamySf,
+    logpdf: kumaraswamyLogpdf,
+    inv: kumaraswamyInv,
+    mean: kumaraswamyMean,
+    median: kumaraswamyMedian,
+    mode: kumaraswamyMode,
+    variance: kumaraswamyVariance,
+};
+function paretoPdf(x, scale, shape) {
+    if (x < scale) {
+        return 0;
+    }
+    return (shape / x) * Math.pow(scale / x, shape);
+}
+function paretoCdf(x, scale, shape) {
+    if (x < scale) {
+        return 0;
+    }
+    return 1 - Math.pow(scale / x, shape);
+}
+function paretoSf(x, scale, shape) {
+    if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < scale) {
+        return 1;
+    }
+    const ratio = scale / x;
+    if (ratio >= 2.2250738585072014e-308) {
+        return Math.pow(ratio, shape);
+    }
+    return Math.exp(shape * (Math.log(scale) - Math.log(x)));
+}
+function paretoLogpdf(x, scale, shape) {
+    if (!(scale > 0 && shape > 0) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < scale) {
+        return -Infinity;
+    }
+    const logRatio = x < 2 * scale ? Math.log1p((x - scale) / scale) : Math.log(x) - Math.log(scale);
+    return Math.log(shape) - Math.log(x) - shape * logRatio;
+}
+function paretoInv(p, scale, shape) {
+    return scale / Math.pow(1 - p, 1 / shape);
+}
+function paretoMean(scale, shape) {
+    if (shape <= 1) {
+        return undefined;
+    }
+    return (shape * scale) / (shape - 1);
+}
+function paretoMedian(scale, shape) {
+    return scale * Math.pow(2, 1 / shape);
+}
+function paretoMode(scale) {
+    return scale;
+}
+function paretoVariance(scale, shape) {
+    if (shape <= 2) {
+        return undefined;
+    }
+    return (scale * scale * shape) / (Math.pow(shape - 1, 2) * (shape - 2));
+}
+/** Pure-core Pareto (Type I) distribution namespace. */
+const pareto = {
+    pdf: paretoPdf,
+    cdf: paretoCdf,
+    sf: paretoSf,
+    logpdf: paretoLogpdf,
+    inv: paretoInv,
+    mean: paretoMean,
+    median: paretoMedian,
+    mode: paretoMode,
+    variance: paretoVariance,
 };
 
 function uniformPdf(x, a, b) {
@@ -3845,6 +5520,27 @@ function uniformCdf(x, a, b) {
         return (x - a) / (b - a);
     }
     return 1;
+}
+function uniformSf(x, a, b) {
+    if (!(b > a) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= a) {
+        return 1;
+    }
+    if (x >= b) {
+        return 0;
+    }
+    return (b - x) / (b - a);
+}
+function uniformLogpdf(x, a, b) {
+    if (!(b > a) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < a || x > b) {
+        return -Infinity;
+    }
+    return 0 - Math.log(b - a);
 }
 function uniformInv(p, a, b) {
     return a + p * (b - a);
@@ -3868,6 +5564,8 @@ function uniformVariance(a, b) {
 const uniform = {
     pdf: uniformPdf,
     cdf: uniformCdf,
+    sf: uniformSf,
+    logpdf: uniformLogpdf,
     inv: uniformInv,
     mean: uniformMean,
     median: uniformMedian,
@@ -3904,6 +5602,36 @@ function triangularCdf(x, a, b, c) {
         return Math.pow(x - a, 2) / ((b - a) * (c - a));
     }
     return 1 - Math.pow(b - x, 2) / ((b - a) * (b - c));
+}
+function triangularSf(x, a, b, c) {
+    if (!(b > a && c >= a && c <= b) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= a) {
+        return 1;
+    }
+    if (x >= b) {
+        return 0;
+    }
+    if (x >= c) {
+        return ((b - x) / (b - a)) * ((b - x) / (b - c));
+    }
+    return Math.min(1, (b - x) / (b - a) + ((x - a) / (b - a)) * ((c - x) / (c - a)));
+}
+function triangularLogpdf(x, a, b, c) {
+    if (!(b > a && c >= a && c <= b) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x < a || x > b) {
+        return -Infinity;
+    }
+    if (x === c) {
+        return Math.log(2) - Math.log(b - a);
+    }
+    if (x < c) {
+        return x === a ? -Infinity : Math.log(2) + Math.log(x - a) - Math.log(b - a) - Math.log(c - a);
+    }
+    return x === b ? -Infinity : Math.log(2) + Math.log(b - x) - Math.log(b - a) - Math.log(b - c);
 }
 function triangularInv(p, a, b, c) {
     if (b <= a || c < a || c > b) {
@@ -3947,6 +5675,8 @@ function triangularVariance(a, b, c) {
 const triangular = {
     pdf: triangularPdf,
     cdf: triangularCdf,
+    sf: triangularSf,
+    logpdf: triangularLogpdf,
     inv: triangularInv,
     mean: triangularMean,
     median: triangularMedian,
@@ -3971,6 +5701,31 @@ function arcsineCdf(x, a, b) {
         return (2 / Math.PI) * Math.asin(Math.sqrt((x - a) / (b - a)));
     }
     return 1;
+}
+function arcsineSf(x, a, b) {
+    if (!(b > a) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= a) {
+        return 1;
+    }
+    if (x >= b) {
+        return 0;
+    }
+    const span = b - a;
+    const root = Number.isFinite(span)
+        ? Math.sqrt(b - x) / Math.sqrt(span)
+        : Math.sqrt(b * 0.5 - x * 0.5) / Math.sqrt(b * 0.5 - a * 0.5);
+    return (2 / Math.PI) * Math.asin(Math.min(1, root));
+}
+function arcsineLogpdf(x, a, b) {
+    if (!(b > a) || Number.isNaN(x)) {
+        return NaN;
+    }
+    if (x <= a || x >= b) {
+        return -Infinity;
+    }
+    return -Math.log(Math.PI) - 0.5 * (Math.log(x - a) + Math.log(b - x));
 }
 function arcsineInv(p, a, b) {
     const s = Math.sin(0.5 * Math.PI * p);
@@ -4004,6 +5759,8 @@ function arcsineVariance(a, b) {
 const arcsine = {
     pdf: arcsinePdf,
     cdf: arcsineCdf,
+    sf: arcsineSf,
+    logpdf: arcsineLogpdf,
     inv: arcsineInv,
     mean: arcsineMean,
     median: arcsineMedian,
@@ -4270,12 +6027,59 @@ function tukeyInv(p, nmeans, df) {
     }
     throw new Error('tukey.inv failed to converge');
 }
+function tukeySf(q, nmeans, df) {
+    return 1 - tukeyCdf(q, nmeans, df);
+}
 /** Pure-core Tukey studentized range distribution namespace. */
 const tukey = {
     cdf: tukeyCdf,
+    sf: tukeySf,
     inv: tukeyInv,
 };
 
+const HALF_LN_2PI = 0.5 * Math.log(2 * Math.PI);
+const SQRT_2PI = Math.sqrt(2 * Math.PI);
+const STIRLERR_C0 = 1 / 12;
+const STIRLERR_C1 = -1 / 360;
+const STIRLERR_C2 = 1 / 1260;
+const STIRLERR_C3 = -1 / 1680;
+const STIRLERR_C4 = 1 / 1188;
+const TEMME_C0 = [
+    -1 / 3,
+    1 / 12,
+    -2 / 135,
+    1 / 864,
+    1 / 2835,
+    -139 / 777600,
+    3.919263178522438e-5,
+    -2185448510679992e-21,
+    -1885721917556791e-21,
+    7.275957614183426e-7,
+];
+const TEMME_C1 = [
+    -1 / 540,
+    -1 / 288,
+    1 / 378,
+    -77 / 77760,
+    1 / 4860,
+    -1 / 2488320,
+    -18098550334489977e-21,
+    7.64916091608111e-6,
+];
+const TEMME_C2 = [
+    25 / 6048,
+    -139 / 51840,
+    1 / 1296,
+    1 / 497664,
+    -6199 / 57736800,
+    5531 / 104509440,
+];
+const TEMME_C3 = [
+    101 / 155520,
+    571 / 2488320,
+    -54179 / 115473600,
+    41969 / 156764160,
+];
 function poissonPdf(k, l) {
     if (l < 0 || k % 1 !== 0 || k < 0) {
         return 0;
@@ -4348,13 +6152,151 @@ function poissonSampleLarge(l, rng) {
 function poissonSample(l, rng) {
     return l < 10 ? poissonSampleSmall(l, rng) : poissonSampleLarge(l, rng);
 }
+function poissonStirlerr(z) {
+    const inv = 1 / z;
+    const inv2 = inv * inv;
+    return (inv *
+        (STIRLERR_C0 +
+            inv2 * (STIRLERR_C1 + inv2 * (STIRLERR_C2 + inv2 * (STIRLERR_C3 + inv2 * STIRLERR_C4)))));
+}
+function poissonBd0(u, mu) {
+    const diff = u - mu;
+    const halfSum = 0.5 * u + 0.5 * mu;
+    if (Math.abs(diff) < 0.2 * halfSum) {
+        const v = (0.5 * diff) / halfSum;
+        let s = diff * v;
+        let ej = 2 * u * v;
+        const v2 = v * v;
+        for (let j = 1; j <= 100; j += 1) {
+            ej *= v2;
+            const s1 = s + ej / (2 * j + 1);
+            if (s1 === s) {
+                return s1;
+            }
+            s = s1;
+        }
+        return s;
+    }
+    const ratio = u / mu;
+    const logRatio = Number.isFinite(ratio) && ratio > 0 ? Math.log(ratio) : Math.log(u) - Math.log(mu);
+    return u * logRatio - diff;
+}
+function evalPoly(coeffs, x) {
+    let acc = coeffs[coeffs.length - 1];
+    for (let i = coeffs.length - 2; i >= 0; i -= 1) {
+        acc = acc * x + coeffs[i];
+    }
+    return acc;
+}
+function lowRegGammaTemme(a, x) {
+    const d = poissonBd0(a, x);
+    const eta = (x < a ? -1 : 1) * Math.sqrt((2 * d) / a);
+    const z = -eta * Math.sqrt(a * 0.5);
+    const invA = 1 / a;
+    const series = evalPoly(TEMME_C0, eta) +
+        invA *
+            (evalPoly(TEMME_C1, eta) + invA * (evalPoly(TEMME_C2, eta) + invA * evalPoly(TEMME_C3, eta)));
+    const ra = (Math.exp(-d) / (SQRT_2PI * Math.sqrt(a))) * series;
+    return Math.max(0, Math.min(1, 0.5 * erfc(z) - ra));
+}
+function lowRegGammaLargeStable(a, x) {
+    const ratio = x / a;
+    if (ratio >= 0.75 && ratio <= 1.25) {
+        return lowRegGammaTemme(a, x);
+    }
+    const logPref = 0.5 * Math.log(a / (2 * Math.PI)) - poissonStirlerr(a) - poissonBd0(a, x);
+    if (x < a) {
+        let ap = a;
+        let total = 1 / a;
+        let del = total;
+        for (let i = 1; i <= 500; i += 1) {
+            ap += 1;
+            del *= x / ap;
+            total += del;
+            if (Math.abs(del) <= Math.abs(total) * 1e-16) {
+                break;
+            }
+        }
+        return Math.max(0, Math.min(1, Math.exp(logPref + Math.log(total))));
+    }
+    const fpmin = 1e-300;
+    let b = x + 1 - a;
+    let c = 1 / fpmin;
+    let d = 1 / (Math.abs(b) >= fpmin ? b : fpmin);
+    let h = d;
+    for (let i = 1; i <= 500; i += 1) {
+        const an = -i * (i - a);
+        b += 2;
+        d = an * d + b;
+        if (Math.abs(d) < fpmin) {
+            d = fpmin;
+        }
+        c = b + an / c;
+        if (Math.abs(c) < fpmin) {
+            c = fpmin;
+        }
+        d = 1 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1) <= 1e-15) {
+            break;
+        }
+    }
+    return Math.max(0, Math.min(1, 1 - Math.exp(logPref + Math.log(h))));
+}
+function poissonSf(x, l) {
+    if (l < 0 || Number.isNaN(x) || Number.isNaN(l)) {
+        return NaN;
+    }
+    if (x < 0) {
+        return 1;
+    }
+    if (x === Infinity) {
+        return 0;
+    }
+    if (l === 0) {
+        return 0;
+    }
+    if (l === Infinity) {
+        return 1;
+    }
+    const floored = Math.floor(x);
+    if (floored === 0) {
+        return -Math.expm1(-l);
+    }
+    const a = floored + 1;
+    return a >= 500 ? lowRegGammaLargeStable(a, l) : lowRegGamma(a, l);
+}
+function poissonLogpdf(k, l) {
+    if (l < 0 || Number.isNaN(k) || Number.isNaN(l)) {
+        return NaN;
+    }
+    if (!Number.isInteger(k) || k < 0) {
+        return -Infinity;
+    }
+    if (l === 0) {
+        return k === 0 ? 0 : -Infinity;
+    }
+    if (l === Infinity) {
+        return -Infinity;
+    }
+    if (k === 0) {
+        return -l;
+    }
+    if (k < 15) {
+        return k * Math.log(l) - l - loggam(k + 1);
+    }
+    return -HALF_LN_2PI - 0.5 * Math.log(k) - poissonStirlerr(k) - poissonBd0(k, l);
+}
 /**
  * Pure Poisson discrete distribution
- * (`pdf`, `cdf`, `mean`, `variance`, `sampleSmall`, `sampleLarge`, `sample`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `variance`, `sampleSmall`, `sampleLarge`, `sample`).
  */
 const poisson = {
     pdf: poissonPdf,
     cdf: poissonCdf,
+    sf: poissonSf,
+    logpdf: poissonLogpdf,
     mean: poissonMean,
     variance: poissonVariance,
     sampleSmall: poissonSampleSmall,
@@ -4370,9 +6312,13 @@ function callPoint(statics, method, x, params) {
     return fn.call(statics, x, params.a, params.b, params.c);
 }
 function invokePointMethod(jStat, statics, method, self, x) {
+    const isM08Point = method === 'logpdf' || method === 'sf';
+    if (isM08Point && typeof statics[method] !== 'function') {
+        throw new TypeError(`Distribution static method '${method}' is not a function`);
+    }
     const params = { a: self._a, b: self._b, c: self._c };
     let target = x;
-    if (!target && target !== 0) {
+    if (!target && (isM08Point ? typeof target !== 'number' : target !== 0)) {
         target = self.data;
     }
     if (typeof target !== 'number') {
@@ -4426,7 +6372,7 @@ function bindSampler3(jStat, sampler) {
     };
 }
 /**
- * Builds an isolated callable & constructable distribution constructor, its exact 8 prototype
+ * Builds an isolated callable & constructable distribution constructor, its exact 10 prototype
  * methods, and its `jStat.fn` data-binding factory with compile-time static surface checking.
  */
 function createDistribution(jStat, statics) {
@@ -4446,8 +6392,14 @@ function createDistribution(jStat, statics) {
     proto.pdf = function pdf(x) {
         return invokePointMethod(jStat, ctorStatics, 'pdf', this, x);
     };
+    proto.logpdf = function logpdf(x) {
+        return invokePointMethod(jStat, ctorStatics, 'logpdf', this, x);
+    };
     proto.cdf = function cdf(x) {
         return invokePointMethod(jStat, ctorStatics, 'cdf', this, x);
+    };
+    proto.sf = function sf(x) {
+        return invokePointMethod(jStat, ctorStatics, 'sf', this, x);
     };
     proto.inv = function inv(x) {
         return invokePointMethod(jStat, ctorStatics, 'inv', this, x);
@@ -4482,6 +6434,8 @@ function attachBeta(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: beta.pdf,
         cdf: beta.cdf,
+        sf: beta.sf,
+        logpdf: beta.logpdf,
         inv: beta.inv,
         mean: beta.mean,
         median: beta.median,
@@ -4496,6 +6450,8 @@ function attachKumaraswamy(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: kumaraswamy.pdf,
         cdf: kumaraswamy.cdf,
+        sf: kumaraswamy.sf,
+        logpdf: kumaraswamy.logpdf,
         inv: kumaraswamy.inv,
         mean: kumaraswamy.mean,
         median: kumaraswamy.median,
@@ -4509,6 +6465,8 @@ function attachPareto(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: pareto.pdf,
         cdf: pareto.cdf,
+        sf: pareto.sf,
+        logpdf: pareto.logpdf,
         inv: pareto.inv,
         mean: pareto.mean,
         median: pareto.median,
@@ -4522,6 +6480,8 @@ function attachUniform(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: uniform.pdf,
         cdf: uniform.cdf,
+        sf: uniform.sf,
+        logpdf: uniform.logpdf,
         inv: uniform.inv,
         mean: uniform.mean,
         median: uniform.median,
@@ -4536,6 +6496,8 @@ function attachTriangular(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: triangular.pdf,
         cdf: triangular.cdf,
+        sf: triangular.sf,
+        logpdf: triangular.logpdf,
         inv: triangular.inv,
         mean: triangular.mean,
         median: triangular.median,
@@ -4550,6 +6512,8 @@ function attachArcsine(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: arcsine.pdf,
         cdf: arcsine.cdf,
+        sf: arcsine.sf,
+        logpdf: arcsine.logpdf,
         inv: arcsine.inv,
         mean: arcsine.mean,
         median: arcsine.median,
@@ -4563,6 +6527,7 @@ function attachArcsine(jStat) {
 function attachTukey(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         cdf: tukey.cdf,
+        sf: tukey.sf,
         inv: tukey.inv,
     });
     jStat.tukey = ctor;
@@ -4587,6 +6552,8 @@ function attachGamma(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: gamma.pdf,
         cdf: gamma.cdf,
+        sf: gamma.sf,
+        logpdf: gamma.logpdf,
         inv: gamma.inv,
         mean: gamma.mean,
         mode: gamma.mode,
@@ -4600,6 +6567,8 @@ function attachInvgamma(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: invgamma.pdf,
         cdf: invgamma.cdf,
+        sf: invgamma.sf,
+        logpdf: invgamma.logpdf,
         inv: invgamma.inv,
         mean: invgamma.mean,
         mode: invgamma.mode,
@@ -4613,6 +6582,8 @@ function attachChisquare(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: chisquare.pdf,
         cdf: chisquare.cdf,
+        sf: chisquare.sf,
+        logpdf: chisquare.logpdf,
         inv: chisquare.inv,
         mean: chisquare.mean,
         median: chisquare.median,
@@ -4627,6 +6598,8 @@ function attachExponential(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: exponential.pdf,
         cdf: exponential.cdf,
+        sf: exponential.sf,
+        logpdf: exponential.logpdf,
         inv: exponential.inv,
         mean: exponential.mean,
         median: exponential.median,
@@ -4641,6 +6614,8 @@ function attachWeibull(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: weibull.pdf,
         cdf: weibull.cdf,
+        sf: weibull.sf,
+        logpdf: weibull.logpdf,
         inv: weibull.inv,
         mean: weibull.mean,
         median: weibull.median,
@@ -4655,6 +6630,8 @@ function attachCentralF(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: centralF.pdf,
         cdf: centralF.cdf,
+        sf: centralF.sf,
+        logpdf: centralF.logpdf,
         inv: centralF.inv,
         mean: centralF.mean,
         mode: centralF.mode,
@@ -4681,6 +6658,8 @@ function attachNormal(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: normal.pdf,
         cdf: normal.cdf,
+        sf: normal.sf,
+        logpdf: normal.logpdf,
         inv: normal.inv,
         mean: normal.mean,
         median: normal.median,
@@ -4695,6 +6674,8 @@ function attachLognormal(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: lognormal.pdf,
         cdf: lognormal.cdf,
+        sf: lognormal.sf,
+        logpdf: lognormal.logpdf,
         inv: lognormal.inv,
         mean: lognormal.mean,
         median: lognormal.median,
@@ -4709,6 +6690,8 @@ function attachCauchy(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: cauchy.pdf,
         cdf: cauchy.cdf,
+        sf: cauchy.sf,
+        logpdf: cauchy.logpdf,
         inv: cauchy.inv,
         median: cauchy.median,
         mode: cauchy.mode,
@@ -4721,6 +6704,8 @@ function attachLaplace(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: laplace.pdf,
         cdf: laplace.cdf,
+        sf: laplace.sf,
+        logpdf: laplace.logpdf,
         mean: laplace.mean,
         median: laplace.median,
         mode: laplace.mode,
@@ -4734,6 +6719,8 @@ function attachStudentt(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: studentt.pdf,
         cdf: studentt.cdf,
+        sf: studentt.sf,
+        logpdf: studentt.logpdf,
         inv: studentt.inv,
         mean: studentt.mean,
         median: studentt.median,
@@ -4748,6 +6735,9 @@ function attachNoncentralt(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: noncentralt.pdf,
         cdf: noncentralt.cdf,
+        sf: noncentralt.sf,
+        logpdf: noncentralt.logpdf,
+        inv: noncentralt.inv,
     });
     jStat.noncentralt = ctor;
     jStat.fn.noncentralt = boundFactory;
@@ -4769,6 +6759,9 @@ function attachBinomial(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: binomial.pdf,
         cdf: binomial.cdf,
+        sf: binomial.sf,
+        logpdf: binomial.logpdf,
+        inv: binomial.inv,
     });
     jStat.binomial = ctor;
     jStat.fn.binomial = boundFactory;
@@ -4777,6 +6770,8 @@ function attachNegbin(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: negbin.pdf,
         cdf: negbin.cdf,
+        sf: negbin.sf,
+        logpdf: negbin.logpdf,
     });
     jStat.negbin = ctor;
     jStat.fn.negbin = boundFactory;
@@ -4785,6 +6780,8 @@ function attachHypgeom(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: hypgeom.pdf,
         cdf: hypgeom.cdf,
+        sf: hypgeom.sf,
+        logpdf: hypgeom.logpdf,
     });
     jStat.hypgeom = ctor;
     jStat.fn.hypgeom = boundFactory;
@@ -4793,6 +6790,8 @@ function attachPoisson(jStat) {
     const { ctor, boundFactory } = createDistribution(jStat, {
         pdf: poisson.pdf,
         cdf: poisson.cdf,
+        sf: poisson.sf,
+        logpdf: poisson.logpdf,
         mean: poisson.mean,
         sample: bindSampler1(jStat, poisson.sample),
         sampleLarge: bindSampler1(jStat, poisson.sampleLarge),

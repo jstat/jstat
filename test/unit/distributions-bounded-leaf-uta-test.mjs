@@ -10,7 +10,7 @@ import {
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
 const { EXPECTED_DISTRIBUTION_STATIC_METHODS } = require('../compat/api-surface-data.js');
-const { assertApproxEqual, createSeededRandom } = require('../helpers.js');
+const { assertApproxEqual, assertRelativeEqual, createSeededRandom } = require('../helpers.js');
 const { evaluateV2Spec } = require('../helpers-gate.js');
 const distributionSpecs = require('../v2-fixes/expectations/distributions.js');
 
@@ -43,7 +43,7 @@ async function withPoisonedMathRandom(fn) {
 }
 
 describe('bounded-family leaf shard: uniform-triangular-arcsine exports & inventory', () => {
-  test('matches exact 1.x static method inventories and function arities', () => {
+  test('matches exact static method inventories (including sf and logpdf) and function arities', () => {
     assert.deepStrictEqual(
       Object.keys(uniform).sort(compareLex),
       EXPECTED_DISTRIBUTION_STATIC_METHODS.uniform
@@ -124,6 +124,55 @@ describe('pure-core uniform distribution', () => {
     assert.strictEqual(uniform.variance(0, 12), 12);
     assertApproxEqual(uniform.variance(10, 11), 1 / 12, TIGHT_TOL);
     assertApproxEqual(uniform.variance(-3, 5), 64 / 12, TIGHT_TOL);
+  });
+
+  test('sf and logpdf preserve cancellation-free tails, exact +0 on unit width, and invalid guards', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(uniform.sf(-1, 0, 10), 1);
+      assert.strictEqual(uniform.sf(-Infinity, 0, 10), 1);
+      assert.strictEqual(uniform.sf(0, 0, 10), 1);
+      assert.strictEqual(uniform.sf(10, 0, 10), 0);
+      assert.strictEqual(uniform.sf(12, 0, 10), 0);
+      assert.strictEqual(uniform.sf(Infinity, 0, 10), 0);
+
+      // Exact dyadic upper tail where 1 - uniform.cdf suffers ~12.5% cancellation error.
+      const xTail = 3 - Math.pow(2, -50);
+      const exactTail = Math.pow(2, -50) / 3;
+      assertRelativeEqual(uniform.sf(xTail, 0, 3), exactTail, TIGHT_TOL);
+
+      for (const [a, b] of [
+        [0, 1],
+        [0, 10],
+        [-4, 2],
+      ]) {
+        for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+          const x = a + frac * (b - a);
+          assertApproxEqual(uniform.cdf(x, a, b) + uniform.sf(x, a, b), 1, TIGHT_TOL);
+          assertRelativeEqual(Math.exp(uniform.logpdf(x, a, b)), uniform.pdf(x, a, b), TIGHT_TOL);
+        }
+      }
+
+      assert.strictEqual(Object.is(uniform.logpdf(0.5, 0, 1), 0), true);
+      assert.strictEqual(Object.is(uniform.logpdf(0, 0, 1), 0), true);
+      assert.strictEqual(Object.is(uniform.logpdf(1, 0, 1), 0), true);
+      assertApproxEqual(uniform.logpdf(5, 0, 10), -Math.log(10), TIGHT_TOL);
+      assert.strictEqual(uniform.logpdf(-0.1, 0, 10), -Infinity);
+      assert.strictEqual(uniform.logpdf(10.1, 0, 10), -Infinity);
+      assert.strictEqual(uniform.logpdf(-Infinity, 0, 10), -Infinity);
+      assert.strictEqual(uniform.logpdf(Infinity, 0, 10), -Infinity);
+
+      for (const args of [
+        [0.5, 2, 2],
+        [0.5, 5, 2],
+        [0.5, NaN, 2],
+        [0.5, 0, NaN],
+        [NaN, 0, 1],
+        [-10, 5, 2],
+      ]) {
+        assert.ok(Number.isNaN(uniform.sf(...args)), `uniform.sf(${args.join(', ')})`);
+        assert.ok(Number.isNaN(uniform.logpdf(...args)), `uniform.logpdf(${args.join(', ')})`);
+      }
+    });
   });
 });
 
@@ -260,6 +309,74 @@ describe('pure-core triangular distribution', () => {
     assertApproxEqual(baseVar, 25 / 6, TIGHT_TOL);
     assertApproxEqual(triangular.variance(1700000000, 1700000010, 1700000005), baseVar, TIGHT_TOL);
   });
+
+  test('sf and logpdf handle scale extremes (FA-d41c80d84520), tails, degenerate modes, and invalid guards', async () => {
+    await withPoisonedMathRandom(() => {
+      // Binding regression FA-d41c80d84520: tiny and huge scales avoid 0/0 and Inf/Inf NaN.
+      assert.strictEqual(triangular.sf(5e-201, 0, 1e-200, 5e-201), 0.5);
+      assert.strictEqual(triangular.sf(5e200, 0, 1e201, 5e200), 0.5);
+      assertApproxEqual(triangular.sf(2.5e-201, 0, 1e-200, 5e-201), 0.875, TIGHT_TOL);
+
+      // CR2 regression: endpoint mode c = b preserves small upper tail without 1 - x^2 cancellation.
+      const endpointModeSf = triangular.sf(-1e-18, -1, 0, 0);
+      assert.ok(Number.isFinite(endpointModeSf) && endpointModeSf > 0);
+      assertRelativeEqual(endpointModeSf, 2e-18, TIGHT_TOL);
+
+      // Exact dyadic upper tail where 1 - triangular.cdf cancels to 0.
+      const xTail = 8 - Math.pow(2, -30);
+      assert.strictEqual(1 - triangular.cdf(xTail, 0, 8, 4), 0);
+      assertRelativeEqual(triangular.sf(xTail, 0, 8, 4), Math.pow(2, -65), TIGHT_TOL);
+
+      for (const [a, b, c] of [
+        [1, 11, 5],
+        [-5, 5, -5],
+        [0, 8, 8],
+      ]) {
+        assert.strictEqual(triangular.sf(a - 1, a, b, c), 1);
+        assert.strictEqual(triangular.sf(a, a, b, c), 1);
+        assert.strictEqual(triangular.sf(b, a, b, c), 0);
+        assert.strictEqual(triangular.sf(b + 1, a, b, c), 0);
+        assert.strictEqual(triangular.logpdf(a - 1, a, b, c), -Infinity);
+        assert.strictEqual(triangular.logpdf(b + 1, a, b, c), -Infinity);
+        assertApproxEqual(triangular.logpdf(c, a, b, c), Math.log(2) - Math.log(b - a), TIGHT_TOL);
+
+        for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+          const x = a + frac * (b - a);
+          assertApproxEqual(triangular.cdf(x, a, b, c) + triangular.sf(x, a, b, c), 1, TIGHT_TOL);
+          assertRelativeEqual(
+            Math.exp(triangular.logpdf(x, a, b, c)),
+            triangular.pdf(x, a, b, c),
+            TIGHT_TOL
+          );
+        }
+      }
+
+      // Endpoint logpdf values for interior vs. degenerate modes.
+      assert.strictEqual(triangular.logpdf(1, 1, 11, 5), -Infinity);
+      assert.strictEqual(triangular.logpdf(11, 1, 11, 5), -Infinity);
+      assertApproxEqual(triangular.logpdf(-5, -5, 5, -5), Math.log(0.2), TIGHT_TOL);
+      assert.strictEqual(triangular.logpdf(5, -5, 5, -5), -Infinity);
+      assert.strictEqual(triangular.logpdf(0, 0, 8, 8), -Infinity);
+      assertApproxEqual(triangular.logpdf(8, 0, 8, 8), Math.log(0.25), TIGHT_TOL);
+
+      for (const args of [
+        [7, 5, 10, 4],
+        [30, 23, 47, 50],
+        [-10, -10, -10, -10],
+        [3, 5, 2, 3],
+        [NaN, 1, 11, 5],
+        [5, NaN, 11, 5],
+        [5, 1, NaN, 5],
+        [5, 1, 11, NaN],
+      ]) {
+        assert.ok(Number.isNaN(triangular.sf(...args)), `triangular.sf(${args.join(', ')})`);
+        assert.ok(
+          Number.isNaN(triangular.logpdf(...args)),
+          `triangular.logpdf(${args.join(', ')})`
+        );
+      }
+    });
+  });
 });
 
 describe('pure-core arcsine distribution', () => {
@@ -347,6 +464,63 @@ describe('pure-core arcsine distribution', () => {
     assert.strictEqual(arcsine.mode(0, 1), undefined);
     assert.strictEqual(arcsine.mode(2, 6), undefined);
     assert.strictEqual(arcsine.mode(5, 2), undefined);
+  });
+
+  test('sf and logpdf preserve cancellation-free upper tails, boundaries, and invalid guards', async () => {
+    await withPoisonedMathRandom(() => {
+      assert.strictEqual(arcsine.sf(-1, 0, 1), 1);
+      assert.strictEqual(arcsine.sf(-Infinity, 0, 1), 1);
+      assert.strictEqual(arcsine.sf(0, 0, 1), 1);
+      assert.strictEqual(arcsine.sf(1, 0, 1), 0);
+      assert.strictEqual(arcsine.sf(2, 0, 1), 0);
+      assert.strictEqual(arcsine.sf(Infinity, 0, 1), 0);
+
+      // Exact dyadic upper tail where 1 - arcsine.cdf loses ~7.5 digits of precision.
+      const xTail = 1 - Math.pow(2, -52);
+      const exactTail = (2 / Math.PI) * Math.asin(Math.pow(2, -26));
+      assertRelativeEqual(arcsine.sf(xTail, 0, 1), exactTail, TIGHT_TOL);
+
+      // CR4 regression: wide interval with near-zero endpoint avoids (b - x)/(b - a) underflow.
+      const wideTailSf = arcsine.sf(-1e-200, -1e200, 0);
+      assert.ok(Number.isFinite(wideTailSf) && wideTailSf > 0);
+      assertRelativeEqual(wideTailSf, (2 / Math.PI) * 1e-200, TIGHT_TOL);
+      assertApproxEqual(arcsine.sf(0, -1e308, 1e308), 0.5, TIGHT_TOL);
+
+      for (const [a, b] of [
+        [0, 1],
+        [2, 6],
+        [-2, 0],
+        [5, 9],
+      ]) {
+        assert.strictEqual(arcsine.logpdf(a, a, b), -Infinity);
+        assert.strictEqual(arcsine.logpdf(b, a, b), -Infinity);
+        assert.strictEqual(arcsine.logpdf(a - 1, a, b), -Infinity);
+        assert.strictEqual(arcsine.logpdf(b + 1, a, b), -Infinity);
+
+        for (const frac of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          const x = a + frac * (b - a);
+          assertApproxEqual(arcsine.cdf(x, a, b) + arcsine.sf(x, a, b), 1, TIGHT_TOL);
+          assertRelativeEqual(Math.exp(arcsine.logpdf(x, a, b)), arcsine.pdf(x, a, b), TIGHT_TOL);
+        }
+      }
+
+      // Extreme interval width remains finite in log-space.
+      const wideLogpdf = arcsine.logpdf(5e200, 0, 1e201);
+      assert.ok(Number.isFinite(wideLogpdf));
+      assertRelativeEqual(wideLogpdf, -Math.log(Math.PI) - Math.log(5e200), TIGHT_TOL);
+
+      for (const args of [
+        [0.5, 2, 2],
+        [0.5, 5, 2],
+        [0.5, NaN, 2],
+        [0.5, 0, NaN],
+        [NaN, 0, 1],
+        [-10, 5, 2],
+      ]) {
+        assert.ok(Number.isNaN(arcsine.sf(...args)), `arcsine.sf(${args.join(', ')})`);
+        assert.ok(Number.isNaN(arcsine.logpdf(...args)), `arcsine.logpdf(${args.join(', ')})`);
+      }
+    });
   });
 });
 

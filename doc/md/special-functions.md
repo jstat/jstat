@@ -46,6 +46,23 @@ This function is usually written as `P(a, x)`; and is one of the two [regularize
 
 This function is tested against gammainc(x, a)'s 'reginc' output from the 'pracma' library for R. Note that `pracma::gammainc` and jStat switch the order of arguments for this function.
 
+### uppRegGamma( a, x )
+
+Returns the upper regularized incomplete gamma function evaluated at `(a, x)`.
+It is defined as `Q(a, x) = 1 - P(a, x) = Gamma(a, x) / Gamma(a)`, the complement of `lowRegGamma(a, x)`.
+
+When `x >= a + 1`, `uppRegGamma` evaluates the upper tail directly using Lentz's continued fraction rather than subtracting `lowRegGamma(a, x)` from `1` (and uses `1 - P(a, x)` via the lower series when `x < a + 1`). This eliminates catastrophic cancellation in deep upper tails where `1 - lowRegGamma(a, x)` rounds to `0`.
+
+Like `lowRegGamma(a, x)`, jStat takes `(a, x)` with shape `a` first and argument `x` second (opposite to R's `pracma::gammainc(x, a)`). Returns `1` at `x === 0` for finite `a > 0`, `0` at `x === Infinity`, and `NaN` for `x < 0`, `a <= 0`, non-finite `a`, or `NaN` inputs.
+
+    // Cancellation-free upper-tail evaluation (1 - lowRegGamma rounds to 0 here)
+    jStat.uppRegGamma( 2, 161.1336015828745 / 2 ); // 8.352114133839941e-34
+
+    // Tree-shakeable ESM pure-core named export
+    import { uppRegGamma } from 'jstat';
+
+    uppRegGamma( 2, 161.1336015828745 / 2 ); // 8.352114133839941e-34
+
 ### gammapinv( p, a )
 
 Returns the inverse of the lower regularized incomplete Gamma function evaluated at `(p,a)`.

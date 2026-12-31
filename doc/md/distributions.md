@@ -11,15 +11,56 @@ When importing tree-shakeable distribution namespaces as ESM named exports (`imp
     const z = normal.sample( 0, 1, Math.random );
     const k = poisson.sampleLarge( 25, Math.random );
 
+### Survival Functions and Log-Densities
+
+Every one of the 23 distributions defines a survival function `sf` evaluating the upper tail probability `P(X > x)`. Across the 22 continuous and discrete distributions with direct tail evaluators, `sf` computes the upper tail directly without `1 - cdf(x)` cancellation, preserving full accuracy in deep upper tails where `1 - cdf(x)` rounds to `0`. For the Studentized range distribution, `tukey.sf( q, nmeans, dof )` evaluates the complement `1 - tukey.cdf( q, nmeans, dof )` (so `tukey.sf` is not cancellation-free in extreme upper tails).
+
+All 22 distributions that define `pdf` also define `logpdf`, evaluating the log probability density or log probability mass `ln f(x)` directly in log space to avoid floating-point underflow to `0` in extreme tails. `logpdf` returns `-Infinity` outside the distribution support (and on legacy boundary cases such as `laplace.logpdf` with `b <= 0` and `binomial.logpdf` with non-integer `n >= 0`), and `NaN` for `NaN` inputs or distribution-specific domain-invalid parameters (such as non-positive scale, shape, or degrees of freedom, or `p` outside `[0, 1]`). The `tukey` distribution defines `sf` and intentionally omits both `pdf` and `logpdf` (calling `jStat.tukey( nmeans, dof ).logpdf( x )` throws a `TypeError`).
+
+Both `sf` and `logpdf` are available as static methods on `jStat.<dist>`, as tree-shakeable ESM named exports (`import { chisquare, normal, tukey } from 'jstat'`), on parameterized instances (`jStat.chisquare( 4 ).sf( 161.1336015828745 )`), and via data-bound chaining (`jStat([0, 100]).normal( 0, 1 ).logpdf()`). Parameterized and chained calls map element-wise over arrays, matrices, and `jStat` instances, while explicit scalar `0`, `-0`, and `NaN` arguments are evaluated as scalars rather than falling back to `this.data`.
+
+    // Cancellation-free upper tails via static and parameterized facade calls
+    jStat.chisquare.sf( 161.1336015828745, 4 ); // 8.352114133839941e-34
+    jStat.chisquare( 4 ).sf( 161.1336015828745 ); // 8.352114133839941e-34
+    jStat.normal.sf( 25, 0, 1 ); // 3.056696706383018e-138
+    jStat.hypgeom.sf( 9, 100, 10, 10 ); // 5.776904234533869e-14
+
+    // Direct log-space densities (avoiding pdf underflow to 0)
+    jStat.normal.logpdf( 100, 0, 1 ); // -5000.918938533205
+    jStat.binomial.logpdf( 5000, 10000, 0.5 ); // -4.830986538632776
+    jStat.poisson.logpdf( 4000, 4000 ); // -5.065984186588976
+
+    // Data-bound chained evaluation
+    jStat([0, 100]).normal( 0, 1 ).logpdf().toArray();
+    // [-0.9189385332046727, -5000.918938533205]
+
+    // Tukey defines sf via 1 - tukey.cdf and omits pdf/logpdf
+    jStat.tukey.sf( 3, 2, 100 ); // 0.03636692062988145
+
+    // ESM pure-core named exports
+    import { chisquare, normal, tukey } from 'jstat';
+
+    chisquare.sf( 161.1336015828745, 4 ); // 8.352114133839941e-34
+    normal.logpdf( 100, 0, 1 ); // -5000.918938533205
+    tukey.sf( 3, 2, 100 ); // 0.03636692062988145
+
 ### jStat.beta( alpha, beta )
 
 #### jStat.beta.pdf( x, alpha, beta )
 
-Returns the value of `x` in the Beta distribution with parameters `alpha` and `beta`.
+Returns the value of `x` in the pdf of the Beta distribution with parameters `alpha` and `beta`.
+
+#### jStat.beta.logpdf( x, alpha, beta )
+
+Returns the natural logarithm of the pdf `ln f(x)` of the Beta distribution at `x` with parameters `alpha` and `beta`, computed directly in log space.
 
 #### jStat.beta.cdf( x, alpha, beta )
 
 Returns the value of `x` in the cdf for the Beta distribution with parameters `alpha` and `beta`.
+
+#### jStat.beta.sf( x, alpha, beta )
+
+Returns the survival function (upper tail probability `P(X > x)`) of the Beta distribution at `x` with parameters `alpha` and `beta`, evaluated directly via incomplete-beta symmetry to avoid upper-tail cancellation.
 
 #### jStat.beta.inv( p, alpha, beta )
 
@@ -57,11 +98,19 @@ Given `x` in the range [0, infinity), returns the probability density of the (ce
 
 This function corresponds to the `df(x, df1, df2)` function in R.
 
+#### jStat.centralF.logpdf( x, df1, df2 )
+
+Given `x` in `[0, infinity)`, returns the log probability density `ln f(x)` of the central F distribution with degrees of freedom `df1` and `df2` directly in log space (returning `-Infinity` for `x < 0` or `x === Infinity` with valid parameters).
+
 #### jStat.centralF.cdf( x, df1, df2 )
 
 Given x in the range [0, infinity), returns the cumulative probability density of the central F distribution. That is, `jStat.centralF.cdf(2.5, 10, 20)` will return the probability that a number randomly selected from the central F distribution with `df1 = 10` and `df2 = 20` will be less than 2.5.
 
 This function corresponds to the `pf(q, df1, df2)` function in R.
+
+#### jStat.centralF.sf( x, df1, df2 )
+
+Returns the cancellation-free survival function `P(X > x)` of the central F distribution with degrees of freedom `df1` and `df2` (using overflow-safe ratio scaling when `df1 * x` overflows). Corresponds to `pf(q, df1, df2, lower.tail = FALSE)` in R.
 
 #### jStat.centralF.inv( p, df1, df2 )
 
@@ -93,9 +142,17 @@ Returns the variance of the (Central) F distribution.
 
 Returns the value of `x` in the pdf of the Cauchy distribution with a location (median) of `local` and scale factor of `scale`.
 
+#### jStat.cauchy.logpdf( x, local, scale )
+
+Returns the log probability density `ln f(x)` of the Cauchy distribution at `x` with location `local` and scale `scale`, computed directly in log space.
+
 #### jStat.cauchy.cdf( x, local, scale )
 
 Returns the value of `x` in the cdf of the Cauchy distribution with a location (median) of `local` and scale factor of `scale`.
+
+#### jStat.cauchy.sf( x, local, scale )
+
+Returns the cancellation-free survival function `P(X > x)` of the Cauchy distribution at `x` with location `local` and scale `scale`.
 
 #### jStat.cauchy.inv( p, local, scale )
 
@@ -123,9 +180,17 @@ Returns the value of the variance for the Cauchy distribution with a location (m
 
 Returns the value of `x` in the pdf of the Chi Square distribution with `dof` degrees of freedom.
 
+#### jStat.chisquare.logpdf( x, dof )
+
+Returns the log probability density `ln f(x)` of the Chi Square distribution at `x` with `dof` degrees of freedom, computed directly in log space.
+
 #### jStat.chisquare.cdf( x, dof )
 
 Returns the value of `x` in the cdf of the Chi Square distribution with `dof` degrees of freedom.
+
+#### jStat.chisquare.sf( x, dof )
+
+Returns the cancellation-free survival function `P(X > x) = uppRegGamma(dof / 2, x / 2)` for `x >= 0` (and `1` for `x < 0` with valid `dof > 0`) of the Chi Square distribution with `dof` degrees of freedom. Corresponds to `pchisq(x, dof, lower.tail = FALSE)` in R.
 
 #### jStat.chisquare.inv( p, dof )
 
@@ -158,9 +223,17 @@ Returns the value of the variance for the Chi Square distribution with `dof` deg
 
 Returns the value of `x` in the pdf of the Exponential distribution with the parameter `rate` (lambda).
 
+#### jStat.exponential.logpdf( x, rate )
+
+Returns the log probability density `ln f(x)` of the Exponential distribution at `x` with parameter `rate` (lambda), computed directly in log space.
+
 #### jStat.exponential.cdf( x, rate )
 
 Returns the value of `x` in the cdf of the Exponential distribution with the parameter `rate` (lambda).
+
+#### jStat.exponential.sf( x, rate )
+
+Returns the cancellation-free survival function `P(X > x) = exp(-rate * x)` for `x >= 0` (and `1` for `x < 0`) of the Exponential distribution with parameter `rate` (lambda).
 
 #### jStat.exponential.inv( p, rate )
 
@@ -192,11 +265,19 @@ Returns the value of the variance for the Exponential distribution with the para
 
 Returns the value of `x` in the pdf of the Gamma distribution with the parameters `shape` (k) and `scale` (theta). Notice that if using the alpha beta convention, `scale = 1/beta`.
 
+#### jStat.gamma.logpdf( x, shape, scale )
+
+Returns the log probability density `ln f(x)` of the Gamma distribution at `x` with parameters `shape` (k) and `scale` (theta), computed directly in log space.
+
 #### jStat.gamma.cdf( x, shape, scale )
 
 Returns the value of `x` in the cdf of the Gamma distribution with the parameters `shape` (k) and `scale` (theta). Notice that if using the alpha beta convention, `scale = 1/beta`.
 
 This function is checked against R's `pgamma` function.
+
+#### jStat.gamma.sf( x, shape, scale )
+
+Returns the cancellation-free survival function `P(X > x) = uppRegGamma(shape, x / scale)` for `x >= 0` (and `1` for `x < 0` with valid `shape > 0` and `scale > 0`) of the Gamma distribution with parameters `shape` (k) and `scale` (theta). Corresponds to `pgamma(x, shape, scale = scale, lower.tail = FALSE)` in R.
 
 #### jStat.gamma.inv( p, shape, scale )
 
@@ -226,9 +307,17 @@ Returns the value of the variance for the Gamma distribution with the parameters
 
 Returns the value of `x` in the pdf of the Inverse-Gamma distribution with parametres `shape` (alpha) and `scale` (beta).
 
+#### jStat.invgamma.logpdf( x, shape, scale )
+
+Returns the log probability density `ln f(x)` of the Inverse-Gamma distribution at `x` with parameters `shape` (alpha) and `scale` (beta), computed directly in log space.
+
 #### jStat.invgamma.cdf( x, shape, scale )
 
 Returns the value of `x` in the cdf of the Inverse-Gamma distribution with parametres `shape` (alpha) and `scale` (beta).
+
+#### jStat.invgamma.sf( x, shape, scale )
+
+Returns the cancellation-free survival function `P(X > x) = lowRegGamma(shape, scale / x)` for `x > 0` (and `1` for `x <= 0`) of the Inverse-Gamma distribution with parameters `shape` (alpha) and `scale` (beta).
 
 #### jStat.invgamma.inv( p, shape, scale )
 
@@ -256,9 +345,17 @@ Returns the value of the variance for the Inverse-Gamma distribution with parame
 
 Returns the value of `x` in the pdf of the Kumaraswamy distribution with parameters `a` and `b`.
 
+#### jStat.kumaraswamy.logpdf( x, alpha, beta )
+
+Returns the log probability density `ln f(x)` of the Kumaraswamy distribution at `x` with parameters `alpha` and `beta`, computed directly in log space with stable `log(1 - x^alpha)` evaluation near `x = 1`.
+
 #### jStat.kumaraswamy.cdf( x, alpha, beta )
 
 Returns the value of `x` in the cdf of the Kumaraswamy distribution with parameters `alpha` and `beta`.
+
+#### jStat.kumaraswamy.sf( x, alpha, beta )
+
+Returns the cancellation-free survival function `P(X > x) = (1 - x^alpha)^beta` for `x` in `(0, 1)` of the Kumaraswamy distribution with parameters `alpha` and `beta`.
 
 #### jStat.kumaraswamy.inv( p, alpha, beta )
 
@@ -282,15 +379,33 @@ Returns the value of the mode of the Kumaraswamy distribution with parameters `a
 
 Returns the value of the variance of the Kumaraswamy distribution with parameters `alpha` and `beta`, implemented in jStat 2.0 (`ADR-001`) as `beta * betafn(1 + 2 / alpha, beta) - mean^2` (returning `NaN` when `alpha <= 0` or `beta <= 0`). For example, `jStat.kumaraswamy.variance(1, 1)` returns `1 / 12` (`// ≈ 0.0833`).
 
+### jStat.laplace( mu, b )
+
+#### jStat.laplace.logpdf( x, mu, b )
+
+Returns the log probability density `ln f(x) = -ln(2 * b) - |x - mu| / b` of the Laplace distribution at `x` with location `mu` and scale `b`, computed directly in log space. Returns `-Infinity` when `b <= 0` (matching legacy `laplace.pdf === 0`) and `NaN` for `NaN` inputs.
+
+#### jStat.laplace.sf( x, mu, b )
+
+Returns the cancellation-free survival function `P(X > x)` of the Laplace distribution at `x` with location `mu` and scale `b` (`0.5 * exp(-(x - mu) / b)` for `x > mu`, `1 - 0.5 * exp((x - mu) / b)` for `x <= mu`). Returns `0` when `b <= 0` and `NaN` for `NaN` inputs.
+
 ### jStat.lognormal( mu, sigma )
 
 #### jStat.lognormal.pdf( x, mu, sigma )
 
 Returns the value of `x` in the pdf of the Log-normal distribution with paramters `mu` (mean) and `sigma` (standard deviation).
 
+#### jStat.lognormal.logpdf( x, mu, sigma )
+
+Returns the log probability density `ln f(x)` of the Log-normal distribution at `x` with parameters `mu` and `sigma`, computed directly in log space.
+
 #### jStat.lognormal.cdf( x, mu, sigma )
 
 Returns the value of `x` in the cdf of the Log-normal distribution with paramters `mu` (mean) and `sigma` (standard deviation).
+
+#### jStat.lognormal.sf( x, mu, sigma )
+
+Returns the cancellation-free survival function `P(X > x)` of the Log-normal distribution at `x` with parameters `mu` and `sigma`.
 
 #### jStat.lognormal.inv( p, mu, sigma )
 
@@ -322,9 +437,17 @@ Returns the value of the variance for the Log-normal distribution with paramters
 
 Returns the value of `x` in the pdf of the Normal distribution with parameters `mean` and `std` (standard deviation).
 
+#### jStat.normal.logpdf( x, mean, std )
+
+Returns the log probability density `ln f(x)` of the Normal distribution at `x` with parameters `mean` and `std` (standard deviation), computed directly in log space without underflow in extreme tails.
+
 #### jStat.normal.cdf( x, mean, std )
 
 Returns the value of `x` in the cdf of the Normal distribution with parameters `mean` and `std` (standard deviation).
+
+#### jStat.normal.sf( x, mean, std )
+
+Returns the cancellation-free survival function `P(X > x) = 0.5 * erfc((x - mean) / (std * sqrt(2)))` of the Normal distribution with parameters `mean` and `std`. Corresponds to `pnorm(x, mean, std, lower.tail = FALSE)` in R.
 
 #### jStat.normal.inv( p, mean, std )
 
@@ -358,6 +481,10 @@ Returns the value of the variance for the Normal distribution with parameters `m
 
 Returns the value of `x` in the pdf of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha).
 
+#### jStat.pareto.logpdf( x, scale, shape )
+
+Returns the log probability density `ln f(x)` of the Pareto distribution at `x` with parameters `scale` and `shape`, computed directly in log space.
+
 #### jStat.pareto.inv( p, scale, shape )
 
 Returns the inverse of the Pareto distribution with probability `p`, `scale`, `shape`.
@@ -367,6 +494,10 @@ This coresponds to `qpareto(p, scale, shape)` in R's VGAM package, and generally
 #### jStat.pareto.cdf( x, scale, shape )
 
 Returns the value of `x` in the cdf of the Pareto distribution with parameters `scale` (x<sub>m</sub>) and `shape` (alpha).
+
+#### jStat.pareto.sf( x, scale, shape )
+
+Returns the cancellation-free survival function `P(X > x) = (scale / x)^shape` for `x >= scale` (and `1` for `x < scale`) of the Pareto distribution with parameters `scale` and `shape`.
 
 #### jStat.pareto.mean( scale, shape )
 
@@ -390,9 +521,17 @@ Returns the value of the variance of the Pareto distribution with parameters `sc
 
 Returns the value of `x` in the pdf of the Student's T distribution with `dof` degrees of freedom.
 
+#### jStat.studentt.logpdf( x, dof )
+
+Returns the log probability density `ln f(x)` of the Student's t distribution at `x` with `dof` degrees of freedom, computed directly in log space.
+
 #### jStat.studentt.cdf( x, dof )
 
 Returns the value of `x` in the cdf of the Student's T distribution with `dof` degrees of freedom.
+
+#### jStat.studentt.sf( x, dof )
+
+Returns the cancellation-free survival function `P(T > x)` of the Student's t distribution with `dof` degrees of freedom (returning `0` at `Infinity` and `1` at `-Infinity`). Corresponds to `pt(x, dof, lower.tail = FALSE)` in R.
 
 #### jStat.studentt.inv( p, dof )
 
@@ -420,11 +559,38 @@ Returns a random number whose distribution is the Student's T distribution with 
 
 Returns the value of the variance for the Student's T distribution with `dof` degrees of freedom.
 
+### jStat.noncentralt( dof, ncp )
+
+#### jStat.noncentralt.logpdf( x, dof, ncp )
+
+Returns the log probability density `ln f(x)` of the Noncentral t distribution at `x` with `dof` degrees of freedom and noncentrality parameter `ncp`, computed directly in log space (reducing to `studentt.logpdf` when `|ncp| < 1e-14`).
+
+#### jStat.noncentralt.sf( x, dof, ncp )
+
+Returns the cancellation-free survival function `P(T > x)` of the Noncentral t distribution with `dof` degrees of freedom and noncentrality parameter `ncp` (reducing to `studentt.sf` when `|ncp| < 1e-14`). Corresponds to `pt(x, dof, ncp, lower.tail = FALSE)` in R.
+
+#### jStat.noncentralt.inv( p, dof, ncp )
+
+Returns the continuous quantile `x` for cumulative probability `p` in `[0, 1]` of the Noncentral t distribution with `dof` degrees of freedom and noncentrality parameter `ncp`, matching R's `qt(p, df, ncp)` and SciPy's `scipy.stats.nct.ppf(p, df, nc)`.
+
+Returns `-Infinity` at `p === 0`, `Infinity` at `p === 1`, reduces to central `studentt.inv(p, dof)` when `|ncp| < 1e-14`, and returns `NaN` for invalid parameters (`dof <= 0`, non-finite `dof` or `ncp`, `p < 0`, `p > 1`, or `NaN` inputs).
+
+    jStat.noncentralt.inv( 0.5, 10, 2 ); // 2.0536911511184877
+    jStat.noncentralt.inv( 0.95, 10, 2 ); // 4.3574751786644015
+    jStat.noncentralt.inv( 0.05, 5, -3 ); // -7.099888375575935
+
+    // Parameterized instance call
+    jStat.noncentralt( 10, 2 ).inv( 0.95 ); // 4.3574751786644015
+
 ### jStat.tukey( nmeans, dof )
 
 #### jStat.tukey.cdf( q, nmeans, dof )
 
 Returns the value of q in the cdf of the Studentized range distribution with `nmeans` number of groups nmeans and `dof` degrees of freedom.
+
+#### jStat.tukey.sf( q, nmeans, dof )
+
+Returns the survival function `P(Q > q)` of the Studentized range distribution with `nmeans` groups and `dof` degrees of freedom, evaluated as the complement `1 - jStat.tukey.cdf( q, nmeans, dof )` (unlike the other 22 distributions, `tukey.sf` is not cancellation-free in extreme upper tails). Note that `tukey` intentionally omits both `pdf` and `logpdf`.
 
 #### jStat.tukey.inv( p, nmeans, dof )
 
@@ -437,9 +603,17 @@ Only accurate to 4 decimal places.
 
 Returns the value `x` in the pdf for the Weibull distribution with parameters `scale` (lambda) and `shape` (k).
 
+#### jStat.weibull.logpdf( x, scale, shape )
+
+Returns the log probability density `ln f(x)` of the Weibull distribution at `x` with parameters `scale` (lambda) and `shape` (k), computed directly in log space.
+
 #### jStat.weibull.cdf( x, scale, shape )
 
 Returns the value `x` in the cdf for the Weibull distribution with parameters `scale` (lambda) and `shape` (k).
+
+#### jStat.weibull.sf( x, scale, shape )
+
+Returns the cancellation-free survival function `P(X > x) = exp(-(x / scale)^shape)` for `x >= 0` (and `1` for `x < 0`) of the Weibull distribution with parameters `scale` (lambda) and `shape` (k).
 
 #### jStat.weibull.inv( p, scale, shape )
 
@@ -471,9 +645,17 @@ Returns the variance of the Weibull distribution with parameters `scale` (lambda
 
 Returns the value of `x` in the pdf of the Uniform distribution from `a` to `b`.
 
+#### jStat.uniform.logpdf( x, a, b )
+
+Returns the log probability density `ln f(x) = -ln(b - a)` for `x` in `[a, b]` (and `-Infinity` outside `[a, b]`) of the Uniform distribution from `a` to `b`.
+
 #### jStat.uniform.cdf( x, a, b )
 
 Returns the value of `x` in the cdf of the Uniform distribution from `a` to `b`.
+
+#### jStat.uniform.sf( x, a, b )
+
+Returns the cancellation-free survival function `P(X > x) = (b - x) / (b - a)` for `x` in `[a, b]` (returning `1` for `x < a` and `0` for `x >= b`) of the Uniform distribution from `a` to `b`.
 
 #### jStat.uniform.inv( p, a, b)
 
@@ -505,9 +687,31 @@ Returns the variance of the Uniform distribution from `a` to `b`.
 
 Returns the value of `k` in the pdf of the Binomial distribution with parameters `n` and `p`.
 
+#### jStat.binomial.logpdf( k, n, p )
+
+Returns the log probability mass `ln P(X = k)` of the Binomial distribution with `n` trials and success probability `p`, computed directly in log space (returning `-Infinity` for out-of-range or non-integer `k` or non-integer `n >= 0`).
+
 #### jStat.binomial.cdf( k, n, p )
 
 Returns the value of `k` in the cdf of the Binomial distribution with parameters `n` and `p`.
+
+#### jStat.binomial.sf( x, n, p )
+
+Returns the cancellation-free survival function `P(X > x)` of the Binomial distribution with `n` trials and success probability `p`. Corresponds to `pbinom(x, n, p, lower.tail = FALSE)` in R.
+
+#### jStat.binomial.inv( p, n, prob )
+
+Returns the discrete quantile targeting `min { k in 0..n : P(X <= k) >= p }` of the Binomial distribution with `n` trials and success probability `prob`, following R's `qbinom(p, n, prob)` convention. To prevent floating-point rounding from stepping up at exact CDF jump points, comparisons apply a `1e-12` relative tolerance to the selected tail (`P(X <= k) >= p * (1 - 1e-12)` for `p <= 0.5`, and `P(X > k) <= (1 - p) * (1 + 1e-12)` for `p > 0.5`); consequently, probabilities within that relative tolerance just above a CDF jump can select the lower integer count `k` rather than `k + 1` (and may differ from R's `qbinom` near jumps where R applies a different tolerance).
+
+Returns `0` when `p === 0`, `prob === 0`, or `n === 0`; returns `n` when `prob === 1` or `p === 1`; and returns `NaN` for invalid parameters (`p` or `prob` outside `[0, 1]`, negative or non-integer `n`, or `NaN` inputs).
+
+    jStat.binomial.inv( 0.016462853, 200, 0.3 ); // 46
+    jStat.binomial.inv( 0.125, 3, 0.5 ); // 0
+    jStat.binomial.inv( 0.5, 3, 0.5 ); // 1
+    jStat.binomial.inv( 0.875, 3, 0.5 ); // 2
+
+    // Parameterized instance call
+    jStat.binomial( 200, 0.3 ).inv( 0.016462853 ); // 46
 
 ### jStat.negbin
 
@@ -515,9 +719,17 @@ Returns the value of `k` in the cdf of the Binomial distribution with parameters
 
 Returns the value of `k` in the pdf of the Negative Binomial distribution with parameters `n` and `p`.
 
+#### jStat.negbin.logpdf( k, r, p )
+
+Returns the log probability mass `ln P(X = k)` of the Negative Binomial distribution with parameters `r` and `p`, computed directly in log space.
+
 #### jStat.negbin.cdf( x, r, p )
 
 Returns the value of `x` in the cdf of the Negative Binomial distribution with parameters `n` and `p`.
+
+#### jStat.negbin.sf( x, r, p )
+
+Returns the cancellation-free survival function `P(X > x)` of the Negative Binomial distribution with parameters `r` and `p`.
 
 ### jStat.hypgeom
 
@@ -525,9 +737,17 @@ Returns the value of `x` in the cdf of the Negative Binomial distribution with p
 
 Returns the value of `k` in the pdf of the Hypergeometric distribution with parameters `N` (the population size), `m` (the success rate), and `n` (the number of draws).
 
+#### jStat.hypgeom.logpdf( k, N, m, n )
+
+Returns the log probability mass `ln P(X = k)` of the Hypergeometric distribution with population size `N`, `m` successes, and `n` draws, computed directly in log space.
+
 #### jStat.hypgeom.cdf( x, N, m, n )
 
 Returns the value of `x` in the cdf of the Hypergeometric distribution with parameters `N` (the population size), `m` (the success rate), and `n` (the number of draws).
+
+#### jStat.hypgeom.sf( x, N, m, n )
+
+Returns the cancellation-free survival function `P(X > x)` of the Hypergeometric distribution with population size `N`, `m` successes, and `n` draws, evaluated directly from upper-tail probability mass without `1 - cdf` cancellation.
 
 ### jStat.poisson
 
@@ -535,9 +755,17 @@ Returns the value of `x` in the cdf of the Hypergeometric distribution with para
 
 Returns the value of `k` in the pdf of the Poisson distribution with parameter `l` (lambda).
 
+#### jStat.poisson.logpdf( k, l )
+
+Returns the log probability mass `ln P(X = k)` of the Poisson distribution with rate parameter `l` (lambda), computed directly in log space.
+
 #### jStat.poisson.cdf( x, l )
 
 Returns the value of `x` in the cdf of the Poisson distribution with parameter `l` (lambda).
+
+#### jStat.poisson.sf( x, l )
+
+Returns the cancellation-free survival function `P(X > x)` of the Poisson distribution with rate parameter `l` (lambda). Corresponds to `ppois(x, l, lower.tail = FALSE)` in R.
 
 #### jStat.poisson.mean( l )
 
@@ -565,9 +793,17 @@ Returns a random number whose distribution is the Poisson distribution with rate
 
 Returns the value of `x` in the pdf of the Triangular distribution with the parameters `a`, `b`, and `c`.
 
+#### jStat.triangular.logpdf( x, a, b, c )
+
+Returns the log probability density `ln f(x)` of the Triangular distribution at `x` with parameters `a`, `b`, and `c`, computed directly in log space.
+
 #### jStat.triangular.cdf( x, a, b, c )
 
 Returns the value of `x` in the cdf of the Triangular distribution with the parameters `a`, `b`, and `c`.
+
+#### jStat.triangular.sf( x, a, b, c )
+
+Returns the cancellation-free survival function `P(X > x)` of the Triangular distribution at `x` with parameters `a`, `b`, and `c`, evaluated with overflow/underflow-safe ratio products.
 
 #### jStat.triangular.mean( a, b, c )
 
@@ -595,9 +831,17 @@ Returns the value of the variance of the Triangular distribution with the parame
 
 Returns the value of `x` in the pdf of the arcsine distribution from `a` to `b`.
 
+#### jStat.arcsine.logpdf( x, a, b )
+
+Returns the log probability density `ln f(x)` of the arcsine distribution at `x` on `(a, b)`, computed directly in log space.
+
 #### jStat.arcsine.cdf( x, a, b )
 
 Returns the value of `x` in the cdf of the arcsine distribution from `a` to `b`.
+
+#### jStat.arcsine.sf( x, a, b )
+
+Returns the cancellation-free survival function `P(X > x)` of the arcsine distribution at `x` from `a` to `b`.
 
 #### jStat.arcsine.inv(p, a, b)
 

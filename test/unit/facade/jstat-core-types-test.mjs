@@ -214,6 +214,166 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<ReturnType<typeof normalInst.mean>, number>>(true);
   expectType<Exact<typeof normalInst.data, JStatInstance | undefined>>(true);
 
+  // M08 special function and instance sf/logpdf/inv probes.
+  const uppRegGammaVal = jStat.uppRegGamma(2, 1);
+  expectType<Exact<typeof uppRegGammaVal, number>>(true);
+  // @ts-expect-error jStat.uppRegGamma requires both (a, x) arguments
+  jStat.uppRegGamma(2);
+  // @ts-expect-error jStat.uppRegGamma requires numeric arguments
+  jStat.uppRegGamma('2', 1);
+
+  const normalSfScalar = normalInst.sf(25);
+  const normalLogpdfScalar = normalInst.logpdf(100);
+  const normalSfVec = normalInst.sf([0, 1]);
+  const normalLogpdfMat = normalInst.logpdf([
+    [0, 1],
+    [2, 3],
+  ]);
+  const normalSfInst = normalInst.sf(inst);
+  const boundNormalSf = inst.normal(0, 1).sf();
+  const boundNormalLogpdf = inst.normal(0, 1).logpdf();
+  expectType<Exact<typeof normalSfScalar, number>>(true);
+  expectType<Exact<typeof normalLogpdfScalar, number>>(true);
+  expectType<Exact<typeof normalSfVec, JStatInstance>>(true);
+  expectType<Exact<typeof normalLogpdfMat, JStatInstance>>(true);
+  expectType<Exact<typeof normalSfInst, JStatInstance>>(true);
+  expectType<Exact<typeof boundNormalSf, JStatInstance>>(true);
+  expectType<Exact<typeof boundNormalLogpdf, JStatInstance>>(true);
+
+  // hypgeom and negbin instance logpdf/sf always return number (unlike pdf returning number | false).
+  const hypgeomLogpdfScalar = hypgeomInst.logpdf(2);
+  const hypgeomSfScalar = hypgeomInst.sf(2);
+  const negbinInst: JStatNegbinInstance = inst.negbin(5, 0.4);
+  const negbinLogpdfScalar = negbinInst.logpdf(3);
+  const negbinSfScalar = negbinInst.sf(3);
+  expectType<Exact<typeof hypgeomLogpdfScalar, number>>(true);
+  expectType<Exact<typeof hypgeomSfScalar, number>>(true);
+  expectType<Exact<typeof negbinLogpdfScalar, number>>(true);
+  expectType<Exact<typeof negbinSfScalar, number>>(true);
+
+  // @ts-expect-error instance sf rejects non-numeric scalar arguments
+  normalInst.sf('0');
+  // @ts-expect-error instance logpdf rejects non-numeric scalar arguments
+  normalInst.logpdf('0');
+  // @ts-expect-error jStat.binomial.inv requires all 3 arguments (p, n, prob)
+  jStat.binomial.inv(0.5, 10);
+  // @ts-expect-error jStat.noncentralt.inv requires all 3 arguments (p, dof, ncp)
+  jStat.noncentralt.inv(0.5, 10);
+
+  // Bounded & tukey static sf/logpdf contracts (tukey intentionally omits logpdf).
+  const arcsineSfVal = jStat.arcsine.sf(0.5, 0, 1);
+  const arcsineLogpdfVal = jStat.arcsine.logpdf(0.5, 0, 1);
+  const betaSfVal = jStat.beta.sf(0.99, 2, 10);
+  const betaLogpdfVal = jStat.beta.logpdf(0.5, 1000, 5000);
+  const kumaraswamySfVal = jStat.kumaraswamy.sf(0.5, 2, 3);
+  const kumaraswamyLogpdfVal = jStat.kumaraswamy.logpdf(0.5, 2, 3);
+  const paretoSfVal = jStat.pareto.sf(4, 2, 3);
+  const paretoLogpdfVal = jStat.pareto.logpdf(4, 2, 3);
+  const triangularSfVal = jStat.triangular.sf(5, 1, 11, 5);
+  const triangularLogpdfVal = jStat.triangular.logpdf(5, 1, 11, 5);
+  const tukeySfVal = jStat.tukey.sf(3, 2, 100);
+  const uniformSfVal = jStat.uniform.sf(0.5, 0, 1);
+  const uniformLogpdfVal = jStat.uniform.logpdf(0.5, 0, 1);
+  expectType<Exact<typeof arcsineSfVal, number>>(true);
+  expectType<Exact<typeof arcsineLogpdfVal, number>>(true);
+  expectType<Exact<typeof betaSfVal, number>>(true);
+  expectType<Exact<typeof betaLogpdfVal, number>>(true);
+  expectType<Exact<typeof kumaraswamySfVal, number>>(true);
+  expectType<Exact<typeof kumaraswamyLogpdfVal, number>>(true);
+  expectType<Exact<typeof paretoSfVal, number>>(true);
+  expectType<Exact<typeof paretoLogpdfVal, number>>(true);
+  expectType<Exact<typeof triangularSfVal, number>>(true);
+  expectType<Exact<typeof triangularLogpdfVal, number>>(true);
+  expectType<Exact<typeof tukeySfVal, number>>(true);
+  expectType<Exact<typeof uniformSfVal, number>>(true);
+  expectType<Exact<typeof uniformLogpdfVal, number>>(true);
+  // @ts-expect-error tukey intentionally omits logpdf
+  void jStat.tukey.logpdf;
+
+  // Gamma-family static sf/logpdf contracts.
+  const centralFSfVal = jStat.centralF.sf(1e308, 4, 2);
+  const centralFLogpdfVal = jStat.centralF.logpdf(1e308, 4, 2);
+  const chisquareSfVal = jStat.chisquare.sf(161.1336015828745, 4);
+  const chisquareLogpdfVal = jStat.chisquare.logpdf(1000, 4);
+  const exponentialSfVal = jStat.exponential.sf(500, 1);
+  const exponentialLogpdfVal = jStat.exponential.logpdf(1000, 1);
+  const gammaSfVal = jStat.gamma.sf(100, 2, 1);
+  const gammaLogpdfVal = jStat.gamma.logpdf(1000, 5, 1);
+  const invgammaSfVal = jStat.invgamma.sf(1e10, 5, 2);
+  const invgammaLogpdfVal = jStat.invgamma.logpdf(1e300, 2, 1);
+  const weibullSfVal = jStat.weibull.sf(10, 1, 2);
+  const weibullLogpdfVal = jStat.weibull.logpdf(100, 1, 2);
+  expectType<Exact<typeof centralFSfVal, number>>(true);
+  expectType<Exact<typeof centralFLogpdfVal, number>>(true);
+  expectType<Exact<typeof chisquareSfVal, number>>(true);
+  expectType<Exact<typeof chisquareLogpdfVal, number>>(true);
+  expectType<Exact<typeof exponentialSfVal, number>>(true);
+  expectType<Exact<typeof exponentialLogpdfVal, number>>(true);
+  expectType<Exact<typeof gammaSfVal, number>>(true);
+  expectType<Exact<typeof gammaLogpdfVal, number>>(true);
+  expectType<Exact<typeof invgammaSfVal, number>>(true);
+  expectType<Exact<typeof invgammaLogpdfVal, number>>(true);
+  expectType<Exact<typeof weibullSfVal, number>>(true);
+  expectType<Exact<typeof weibullLogpdfVal, number>>(true);
+
+  // Discrete static sf/logpdf/inv and binomial prototype inv contracts.
+  const binomialSfVal = jStat.binomial.sf(50, 100, 0.5);
+  const binomialLogpdfVal = jStat.binomial.logpdf(5000, 10000, 0.5);
+  const binomialInvVal = jStat.binomial.inv(0.016462853, 200, 0.3);
+  const binomialInst = jStat.binomial(10, 0.5);
+  const binomialInstInvScalar = binomialInst.inv(0.5);
+  const binomialInstInvVec = binomialInst.inv([0.2, 0.5, 0.8]);
+  const hypgeomSfVal = jStat.hypgeom.sf(9, 100, 10, 10);
+  const hypgeomLogpdfVal = jStat.hypgeom.logpdf(2, 20, 8, 5);
+  const negbinSfVal = jStat.negbin.sf(1, 1e-10, 0.25);
+  const negbinLogpdfVal = jStat.negbin.logpdf(3, 0.5, 0.4);
+  const poissonSfVal = jStat.poisson.sf(50, 10);
+  const poissonLogpdfVal = jStat.poisson.logpdf(4000, 4000);
+  expectType<Exact<typeof binomialSfVal, number>>(true);
+  expectType<Exact<typeof binomialLogpdfVal, number>>(true);
+  expectType<Exact<typeof binomialInvVal, number>>(true);
+  expectType<Exact<typeof binomialInstInvScalar, number>>(true);
+  expectType<Exact<typeof binomialInstInvVec, JStatInstance>>(true);
+  expectType<Exact<typeof hypgeomSfVal, number>>(true);
+  expectType<Exact<typeof hypgeomLogpdfVal, number>>(true);
+  expectType<Exact<typeof negbinSfVal, number>>(true);
+  expectType<Exact<typeof negbinLogpdfVal, number>>(true);
+  expectType<Exact<typeof poissonSfVal, number>>(true);
+  expectType<Exact<typeof poissonLogpdfVal, number>>(true);
+
+  // Location-family static sf/logpdf/inv and noncentralt prototype inv contracts.
+  const normalSfVal = jStat.normal.sf(25, 0, 1);
+  const normalLogpdfVal = jStat.normal.logpdf(100, 0, 1);
+  const lognormalSfVal = jStat.lognormal.sf(Math.exp(25), 0, 1);
+  const lognormalLogpdfVal = jStat.lognormal.logpdf(Math.exp(100), 0, 1);
+  const cauchySfVal = jStat.cauchy.sf(1e12, 0, 1);
+  const cauchyLogpdfVal = jStat.cauchy.logpdf(1e200, 0, 1);
+  const laplaceSfVal = jStat.laplace.sf(100, 0, 1);
+  const laplaceLogpdfVal = jStat.laplace.logpdf(1000, 0, 1);
+  const studenttSfVal = jStat.studentt.sf(10, 400);
+  const studenttLogpdfVal = jStat.studentt.logpdf(100, 10);
+  const noncentraltSfVal = jStat.noncentralt.sf(1e6, 2, 1e6);
+  const noncentraltLogpdfVal = jStat.noncentralt.logpdf(1e6, 2, 1e6);
+  const noncentraltInvVal = jStat.noncentralt.inv(0.99, 10, 40);
+  const noncentraltInst = jStat.noncentralt(10, 2);
+  const noncentraltInstInvScalar = noncentraltInst.inv(0.5);
+  const noncentraltInstInvVec = noncentraltInst.inv([0.2, 0.5, 0.8]);
+  expectType<Exact<typeof normalSfVal, number>>(true);
+  expectType<Exact<typeof normalLogpdfVal, number>>(true);
+  expectType<Exact<typeof lognormalSfVal, number>>(true);
+  expectType<Exact<typeof lognormalLogpdfVal, number>>(true);
+  expectType<Exact<typeof cauchySfVal, number>>(true);
+  expectType<Exact<typeof cauchyLogpdfVal, number>>(true);
+  expectType<Exact<typeof laplaceSfVal, number>>(true);
+  expectType<Exact<typeof laplaceLogpdfVal, number>>(true);
+  expectType<Exact<typeof studenttSfVal, number>>(true);
+  expectType<Exact<typeof studenttLogpdfVal, number>>(true);
+  expectType<Exact<typeof noncentraltSfVal, number>>(true);
+  expectType<Exact<typeof noncentraltLogpdfVal, number>>(true);
+  expectType<Exact<typeof noncentraltInvVal, number>>(true);
+  expectType<Exact<typeof noncentraltInstInvScalar, number>>(true);
+  expectType<Exact<typeof noncentraltInstInvVec, JStatInstance>>(true);
+
   // Generic declarations remain accessible with custom receiver types.
   type CustomReceiver = { readonly tag: 'custom' };
   expectType<
@@ -370,6 +530,6 @@ export type SurfaceProbe = {
       assert.deepEqual(actual, [...apiSurfaceData.EXPECTED_DISTRIBUTION_STATIC_METHODS[dist]]);
       totalDistStatics += actual.length;
     }
-    assert.strictEqual(totalDistStatics, 145);
+    assert.strictEqual(totalDistStatics, 192);
   });
 });

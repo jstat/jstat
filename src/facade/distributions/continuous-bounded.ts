@@ -14,6 +14,8 @@ function attachBeta(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'beta'>(jStat, {
     pdf: beta.pdf,
     cdf: beta.cdf,
+    sf: beta.sf,
+    logpdf: beta.logpdf,
     inv: beta.inv,
     mean: beta.mean,
     median: beta.median,
@@ -29,6 +31,8 @@ function attachKumaraswamy(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'kumaraswamy'>(jStat, {
     pdf: kumaraswamy.pdf,
     cdf: kumaraswamy.cdf,
+    sf: kumaraswamy.sf,
+    logpdf: kumaraswamy.logpdf,
     inv: kumaraswamy.inv,
     mean: kumaraswamy.mean,
     median: kumaraswamy.median,
@@ -43,6 +47,8 @@ function attachPareto(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'pareto'>(jStat, {
     pdf: pareto.pdf,
     cdf: pareto.cdf,
+    sf: pareto.sf,
+    logpdf: pareto.logpdf,
     inv: pareto.inv,
     mean: pareto.mean,
     median: pareto.median,
@@ -57,6 +63,8 @@ function attachUniform(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'uniform'>(jStat, {
     pdf: uniform.pdf,
     cdf: uniform.cdf,
+    sf: uniform.sf,
+    logpdf: uniform.logpdf,
     inv: uniform.inv,
     mean: uniform.mean,
     median: uniform.median,
@@ -72,6 +80,8 @@ function attachTriangular(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'triangular'>(jStat, {
     pdf: triangular.pdf,
     cdf: triangular.cdf,
+    sf: triangular.sf,
+    logpdf: triangular.logpdf,
     inv: triangular.inv,
     mean: triangular.mean,
     median: triangular.median,
@@ -87,6 +97,8 @@ function attachArcsine(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'arcsine'>(jStat, {
     pdf: arcsine.pdf,
     cdf: arcsine.cdf,
+    sf: arcsine.sf,
+    logpdf: arcsine.logpdf,
     inv: arcsine.inv,
     mean: arcsine.mean,
     median: arcsine.median,
@@ -101,6 +113,7 @@ function attachArcsine(jStat: JStatBuilderTarget): void {
 function attachTukey(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'tukey'>(jStat, {
     cdf: tukey.cdf,
+    sf: tukey.sf,
     inv: tukey.inv,
   });
   jStat.tukey = ctor;

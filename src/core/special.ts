@@ -1,4 +1,12 @@
-export { gammafn, gammaln, gammap, gammapinv, loggam, lowRegGamma } from './special/gamma.ts';
+export {
+  gammafn,
+  gammaln,
+  gammap,
+  gammapinv,
+  loggam,
+  lowRegGamma,
+  uppRegGamma,
+} from './special/gamma.ts';
 export {
   combination,
   combinationln,

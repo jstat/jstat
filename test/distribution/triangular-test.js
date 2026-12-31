@@ -6,6 +6,7 @@ const {
   jStat,
   assertApproxEqual,
   assertApproxDeepEqual,
+  assertRelativeEqual,
   withSeededRandom,
 } = require('../helpers.js');
 
@@ -91,6 +92,71 @@ describe('jStat.triangular', () => {
       assert.ok(Number.isNaN(jStat.triangular.cdf(-10, -10, -10, -10)));
       assert.ok(Number.isNaN(jStat.triangular.cdf(3, 5, 2, 3)));
     });
+  });
+
+  test('sf is cancellation-free, scale-safe (FA-d41c80d84520), complements cdf, and validates params', () => {
+    assert.equal(jStat.triangular.sf(5e-201, 0, 1e-200, 5e-201), 0.5);
+    assert.equal(jStat.triangular.sf(5e200, 0, 1e201, 5e200), 0.5);
+    assertRelativeEqual(jStat.triangular.sf(-1e-18, -1, 0, 0), 2e-18, 1e-12);
+    assertRelativeEqual(
+      jStat.triangular.sf(8 - Math.pow(2, -30), 0, 8, 4),
+      Math.pow(2, -65),
+      1e-12
+    );
+
+    for (const [a, b, c] of [
+      [1, 11, 5],
+      [-5, 5, -5],
+      [0, 8, 8],
+    ]) {
+      assert.equal(jStat.triangular.sf(a - 1, a, b, c), 1);
+      assert.equal(jStat.triangular.sf(a, a, b, c), 1);
+      assert.equal(jStat.triangular.sf(b, a, b, c), 0);
+      assert.equal(jStat.triangular.sf(b + 1, a, b, c), 0);
+      for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+        const x = a + frac * (b - a);
+        assertApproxEqual(
+          jStat.triangular.cdf(x, a, b, c) + jStat.triangular.sf(x, a, b, c),
+          1,
+          1e-12
+        );
+      }
+    }
+
+    assert.ok(Number.isNaN(jStat.triangular.sf(6, 5, 10, 4)));
+    assert.ok(Number.isNaN(jStat.triangular.sf(30, 23, 47, 50)));
+    assert.ok(Number.isNaN(jStat.triangular.sf(-10, -10, -10, -10)));
+    assert.ok(Number.isNaN(jStat.triangular.sf(NaN, 1, 11, 5)));
+  });
+
+  test('logpdf matches log(pdf) across interior and degenerate modes and validates params', () => {
+    for (const [a, b, c] of [
+      [1, 11, 5],
+      [-5, 5, -5],
+      [0, 8, 8],
+    ]) {
+      assert.equal(jStat.triangular.logpdf(a - 1, a, b, c), -Infinity);
+      assert.equal(jStat.triangular.logpdf(b + 1, a, b, c), -Infinity);
+      assertApproxEqual(jStat.triangular.logpdf(c, a, b, c), Math.log(2) - Math.log(b - a), 1e-12);
+      for (const frac of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+        const x = a + frac * (b - a);
+        assertRelativeEqual(
+          Math.exp(jStat.triangular.logpdf(x, a, b, c)),
+          jStat.triangular.pdf(x, a, b, c),
+          1e-12
+        );
+      }
+    }
+
+    assert.equal(jStat.triangular.logpdf(1, 1, 11, 5), -Infinity);
+    assert.equal(jStat.triangular.logpdf(11, 1, 11, 5), -Infinity);
+    assert.equal(jStat.triangular.logpdf(5, -5, 5, -5), -Infinity);
+    assert.equal(jStat.triangular.logpdf(0, 0, 8, 8), -Infinity);
+
+    assert.ok(Number.isNaN(jStat.triangular.logpdf(6, 5, 10, 4)));
+    assert.ok(Number.isNaN(jStat.triangular.logpdf(30, 23, 47, 50)));
+    assert.ok(Number.isNaN(jStat.triangular.logpdf(-10, -10, -10, -10)));
+    assert.ok(Number.isNaN(jStat.triangular.logpdf(NaN, 1, 11, 5)));
   });
 
   describe('inv', () => {
@@ -200,7 +266,9 @@ describe('jStat.triangular', () => {
       assert.ok(instNew instanceof jStat.triangular);
 
       assertApproxEqual(inst.pdf(5), jStat.triangular.pdf(5, 1, 11, 5), TOL);
+      assertApproxEqual(inst.logpdf(5), jStat.triangular.logpdf(5, 1, 11, 5), TOL);
       assertApproxEqual(instNew.cdf(5), jStat.triangular.cdf(5, 1, 11, 5), TOL);
+      assertApproxEqual(instNew.sf(5), jStat.triangular.sf(5, 1, 11, 5), TOL);
       assertApproxEqual(inst.inv(0.5), jStat.triangular.inv(0.5, 1, 11, 5), TOL);
 
       const vec = [2.5, 5, 7];
@@ -219,8 +287,12 @@ describe('jStat.triangular', () => {
 
       const expectedVecPdf = vec.map((x) => jStat.triangular.pdf(x, 1, 11, 5));
       const expectedMatPdf = mat.map((row) => row.map((x) => jStat.triangular.pdf(x, 1, 11, 5)));
+      const expectedVecLogpdf = vec.map((x) => jStat.triangular.logpdf(x, 1, 11, 5));
+      const expectedMatLogpdf = mat.map((row) => row.map((x) => jStat.triangular.logpdf(x, 1, 11, 5)));
       const expectedVecCdf = vec.map((x) => jStat.triangular.cdf(x, 1, 11, 5));
       const expectedMatCdf = mat.map((row) => row.map((x) => jStat.triangular.cdf(x, 1, 11, 5)));
+      const expectedVecSf = vec.map((x) => jStat.triangular.sf(x, 1, 11, 5));
+      const expectedMatSf = mat.map((row) => row.map((x) => jStat.triangular.sf(x, 1, 11, 5)));
       const expectedVecInv = probs.map((p) => jStat.triangular.inv(p, 1, 11, 5));
       const expectedMatInv = probMat.map((row) => row.map((p) => jStat.triangular.inv(p, 1, 11, 5)));
 
@@ -232,6 +304,14 @@ describe('jStat.triangular', () => {
       assert.ok(matPdf instanceof jStat);
       assertApproxDeepEqual(matPdf.toArray(), expectedMatPdf, TOL);
 
+      const vecLogpdf = inst.logpdf(vec);
+      assert.ok(vecLogpdf instanceof jStat);
+      assertApproxDeepEqual(vecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const matLogpdf = inst.logpdf(mat);
+      assert.ok(matLogpdf instanceof jStat);
+      assertApproxDeepEqual(matLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const vecCdf = inst.cdf(vec);
       assert.ok(vecCdf instanceof jStat);
       assertApproxDeepEqual(vecCdf.toArray(), expectedVecCdf, TOL);
@@ -239,6 +319,14 @@ describe('jStat.triangular', () => {
       const matCdf = inst.cdf(mat);
       assert.ok(matCdf instanceof jStat);
       assertApproxDeepEqual(matCdf.toArray(), expectedMatCdf, TOL);
+
+      const vecSf = inst.sf(vec);
+      assert.ok(vecSf instanceof jStat);
+      assertApproxDeepEqual(vecSf.toArray(), expectedVecSf, TOL);
+
+      const matSf = inst.sf(mat);
+      assert.ok(matSf instanceof jStat);
+      assertApproxDeepEqual(matSf.toArray(), expectedMatSf, TOL);
 
       const vecInv = inst.inv(probs);
       assert.ok(vecInv instanceof jStat);
@@ -256,6 +344,14 @@ describe('jStat.triangular', () => {
       assert.ok(boundMatPdf instanceof jStat);
       assertApproxDeepEqual(boundMatPdf.toArray(), expectedMatPdf, TOL);
 
+      const boundVecLogpdf = boundVec.logpdf();
+      assert.ok(boundVecLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundVecLogpdf.toArray(), expectedVecLogpdf, TOL);
+
+      const boundMatLogpdf = boundMat.logpdf();
+      assert.ok(boundMatLogpdf instanceof jStat);
+      assertApproxDeepEqual(boundMatLogpdf.toArray(), expectedMatLogpdf, TOL);
+
       const boundVecCdf = boundVec.cdf();
       assert.ok(boundVecCdf instanceof jStat);
       assertApproxDeepEqual(boundVecCdf.toArray(), expectedVecCdf, TOL);
@@ -263,6 +359,14 @@ describe('jStat.triangular', () => {
       const boundMatCdf = boundMat.cdf();
       assert.ok(boundMatCdf instanceof jStat);
       assertApproxDeepEqual(boundMatCdf.toArray(), expectedMatCdf, TOL);
+
+      const boundVecSf = boundVec.sf();
+      assert.ok(boundVecSf instanceof jStat);
+      assertApproxDeepEqual(boundVecSf.toArray(), expectedVecSf, TOL);
+
+      const boundMatSf = boundMat.sf();
+      assert.ok(boundMatSf instanceof jStat);
+      assertApproxDeepEqual(boundMatSf.toArray(), expectedMatSf, TOL);
 
       const boundVecInv = boundProbs.inv();
       assert.ok(boundVecInv instanceof jStat);
@@ -275,7 +379,9 @@ describe('jStat.triangular', () => {
       // Explicit 0 evaluates at scalar 0 rather than mapping bound data
       const boundZero = jStat([3, 7]).triangular(0, 8, 8);
       assert.equal(boundZero.pdf(0), jStat.triangular.pdf(0, 0, 8, 8));
+      assert.equal(boundZero.logpdf(0), jStat.triangular.logpdf(0, 0, 8, 8));
       assert.equal(boundZero.cdf(0), jStat.triangular.cdf(0, 0, 8, 8));
+      assert.equal(boundZero.sf(0), jStat.triangular.sf(0, 0, 8, 8));
       assert.equal(boundZero.inv(0), jStat.triangular.inv(0, 0, 8, 8));
 
       assertApproxEqual(inst.mean(), jStat.triangular.mean(1, 11, 5), TOL);

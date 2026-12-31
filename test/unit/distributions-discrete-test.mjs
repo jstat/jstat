@@ -83,7 +83,41 @@ describe('src/core/distributions/discrete.ts export inventory and shard identity
     assert.deepEqual(exportedKeys, ['binomial', 'hypgeom', 'negbin', 'poisson']);
 
     // Internal helpers and cross-shard leaf exports must not leak on the spec barrel.
-    for (const hiddenName of ['binomialPdf', 'betinc', 'poissonPdf', 'hypgeomPdf', 'negbinPdf']) {
+    for (const hiddenName of [
+      'bd0Exact',
+      'betinc',
+      'binomialInv',
+      'binomialInvMeetsTarget',
+      'binomialLogpdf',
+      'binomialPdf',
+      'binomialSf',
+      'evalPoly',
+      'exactBetaCf',
+      'exactBinomialCdf',
+      'exactBinomialSf',
+      'exactIbetaIntComplement',
+      'exactIbetaPair',
+      'exactIbetaSmallBComplement',
+      'hypgeomLogMass',
+      'hypgeomLogpdf',
+      'hypgeomPdf',
+      'hypgeomSf',
+      'isInvalidHypgeomParams',
+      'logBinomMass',
+      'logGamma1p',
+      'logGammaRatioSmallB',
+      'lowRegGammaLargeStable',
+      'lowRegGammaTemme',
+      'negbinLogpdf',
+      'negbinPdf',
+      'negbinSf',
+      'poissonBd0',
+      'poissonLogpdf',
+      'poissonPdf',
+      'poissonSf',
+      'poissonStirlerr',
+      'stirlerr',
+    ]) {
       assert.equal(Object.hasOwn(discreteModule, hiddenName), false);
     }
 
