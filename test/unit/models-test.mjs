@@ -426,6 +426,22 @@ describe('src/core/models.ts ols() — column-permutation invariance', () => {
 });
 
 describe('src/core/models.ts ols() — edge cases and degenerate designs', () => {
+  test('keeps standard errors finite when an auxiliary R2 rounds to one', () => {
+    const m = 2 ** 28;
+    const exog = [
+      [1, 1, m + 1],
+      [1, 1, m - 1],
+      [1, -1, -m + 1],
+      [1, -1, -m - 1],
+    ];
+    // Removing m times the second column from the third leaves [1, -1, 1, -1].
+    // Its squared norm is 4, even though adding 4 to 4*m^2 rounds back to 4*m^2.
+    // The response adds the orthogonal residual [1, -1, -1, 1], so sigmaHat = 2.
+    const model = ols([2, -2, 0, 0], exog);
+    assertApproxEqual(model.t.se[2], 1, 1e-10, 'standard error');
+    assertApproxEqual(model.t.p[2], 0.5, 1e-8, 'two-sided p-value with one residual df');
+  });
+
   test('handles single-column intercept-only design without throwing and computes exact se/t', () => {
     const exog = [[1], [1], [1], [1]];
     const endog = [2, 4, 6, 8];

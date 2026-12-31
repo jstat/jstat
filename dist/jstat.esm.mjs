@@ -7305,7 +7305,6 @@ function fitOlsCore(endog, exog) {
         ssrTerms.push(residual * residual);
     }
     // Lock 1.x convention: SSE = explained SS, SSR = residual SS, SST = SSE + SSR.
-    // Defining SST = SSE + SSR is also required by subRegress for constant intercept columns.
     const SSE = sum(sseTerms);
     const SSR = sum(ssrTerms);
     const SST = SSE + SSR;
@@ -7350,7 +7349,8 @@ function computeTTest(exog, core) {
     const interval95 = [];
     for (let j = 0; j < core.coef.length; j += 1) {
         const sub = subModels[j];
-        const seVal = sigmaHat / Math.sqrt(sub.SST * (1 - sub.R2));
+        // Reconstructing the residual sum from 1 - R2 loses it when R2 rounds to one.
+        const seVal = sigmaHat / Math.sqrt(sub.SSR);
         const coefVal = core.coef[j];
         const tVal = coefVal / seVal;
         const left = studenttCdf(tVal, core.df_resid);
