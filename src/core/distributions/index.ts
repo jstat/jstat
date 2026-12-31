@@ -4,6 +4,7 @@ export {
   lognormal,
   noncentralt,
   normal,
+  skewnormal,
   studentt,
 } from './continuous-location.ts';
 export type {
@@ -12,15 +13,25 @@ export type {
   LognormalDistribution,
   NoncentraltDistribution,
   NormalDistribution,
+  SkewnormalDistribution,
   StudenttDistribution,
 } from './continuous-location.ts';
-export { centralF, chisquare, exponential, gamma, invgamma, weibull } from './continuous-gamma.ts';
+export {
+  centralF,
+  chisquare,
+  exponential,
+  gamma,
+  invgamma,
+  noncentralF,
+  weibull,
+} from './continuous-gamma.ts';
 export type {
   CentralFDistribution,
   ChisquareDistribution,
   ExponentialDistribution,
   GammaDistribution,
   InvgammaDistribution,
+  NoncentralFDistribution,
   WeibullDistribution,
 } from './continuous-gamma.ts';
 export {

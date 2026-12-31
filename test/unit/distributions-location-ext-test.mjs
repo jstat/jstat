@@ -5,6 +5,7 @@ import * as continuousLocationModule from '../../src/core/distributions/continuo
 import {
   laplace,
   noncentralt,
+  skewnormal,
   studentt,
 } from '../../src/core/distributions/continuous-location.ts';
 import * as lsnShard from '../../src/core/distributions/continuous-location/laplace-studentt-noncentralt.ts';
@@ -15,6 +16,7 @@ import {
   studenttSf,
 } from '../../src/core/distributions/continuous-location/laplace-studentt-noncentralt.ts';
 import * as nlcShard from '../../src/core/distributions/continuous-location/normal-lognormal-cauchy.ts';
+import * as skewnormalShard from '../../src/core/distributions/continuous-location/skewnormal.ts';
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
@@ -54,7 +56,7 @@ function assertObjectIsParity(actual, expected, label) {
 }
 
 describe('src/core/distributions/continuous-location.ts export inventory and shard identity', () => {
-  test('exports strictly the 6 location-family namespaces matching 1.x method inventory', () => {
+  test('exports strictly the 7 location-family namespaces matching method inventory', () => {
     const exportedKeys = Object.keys(continuousLocationModule).sort();
     assert.deepEqual(exportedKeys, [
       'cauchy',
@@ -62,6 +64,7 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       'lognormal',
       'noncentralt',
       'normal',
+      'skewnormal',
       'studentt',
     ]);
 
@@ -89,6 +92,20 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       'noncentraltSfCore',
       'noncentraltLogpdfCore',
       'noncentraltInvCore',
+      'owensT',
+      'logNormalCdf',
+      'skewnormalLowerTail',
+      'skewnormalPdf',
+      'skewnormalCdf',
+      'skewnormalSf',
+      'skewnormalLogpdf',
+      'skewnormalInv',
+      'skewnormalMean',
+      'skewnormalMedian',
+      'skewnormalMode',
+      'skewnormalSample',
+      'skewnormalVariance',
+      'skewnormalModeZ',
     ]) {
       assert.equal(
         Object.hasOwn(continuousLocationModule, hiddenName),
@@ -114,7 +131,7 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       }
       totalMethods += methodKeys.length;
     }
-    assert.equal(totalMethods, 52);
+    assert.equal(totalMethods, 62);
     assert.equal(Object.hasOwn(laplace, 'inv'), false);
     assert.deepEqual(Object.keys(noncentralt).sort(), ['cdf', 'inv', 'logpdf', 'pdf', 'sf']);
   });
@@ -126,6 +143,9 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
     assert.strictEqual(continuousLocationModule.laplace, lsnShard.laplace);
     assert.strictEqual(continuousLocationModule.studentt, lsnShard.studentt);
     assert.strictEqual(continuousLocationModule.noncentralt, lsnShard.noncentralt);
+    assert.strictEqual(continuousLocationModule.skewnormal, skewnormalShard.skewnormal);
+
+    assert.deepEqual(Object.keys(skewnormalShard), ['skewnormal']);
 
     assert.deepEqual(Object.keys(lsnShard).sort(), [
       'laplace',
@@ -196,6 +216,33 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
         inv: noncentralt.inv.length,
       },
       { pdf: 3, cdf: 3, sf: 3, logpdf: 3, inv: 3 }
+    );
+
+    assert.deepEqual(
+      {
+        pdf: skewnormal.pdf.length,
+        cdf: skewnormal.cdf.length,
+        sf: skewnormal.sf.length,
+        logpdf: skewnormal.logpdf.length,
+        inv: skewnormal.inv.length,
+        mean: skewnormal.mean.length,
+        median: skewnormal.median.length,
+        mode: skewnormal.mode.length,
+        sample: skewnormal.sample.length,
+        variance: skewnormal.variance.length,
+      },
+      {
+        pdf: 4,
+        cdf: 4,
+        sf: 4,
+        logpdf: 4,
+        inv: 4,
+        mean: 3,
+        median: 3,
+        mode: 3,
+        sample: 4,
+        variance: 3,
+      }
     );
 
     assert.strictEqual(studentt.pdf, studenttPdf);

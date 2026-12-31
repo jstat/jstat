@@ -22,8 +22,11 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'tci',
   'tscore',
   'ttest',
+  'ttest2',
   'tukeyhsd',
   'twoSidedDifferenceOfProportions',
+  'welchDof',
+  'welchttest',
   'zscore',
   'ztest',
 ];
@@ -38,10 +41,13 @@ const FORBIDDEN_PRIVATE_HELPERS = [
   'isSingleMatrixArg',
   'isTTestArrayArgs',
   'isVector',
+  'isWelchDofArrayArgs',
   'isZScoreArrayArgs',
   'isZTestArrayArgs',
   'normalizeAnovaGroups',
   'qScoreFromStats',
+  'twoSampleStats',
+  'welchDofFromRatios',
 ];
 
 const EXPECTED_IMPORTS = [
@@ -105,10 +111,10 @@ function typecheckVirtualCaller(sourceText) {
 }
 
 describe('src/core/hypothesis.ts export surface, AST single-declaration contract, and pure-leaf DAG', () => {
-  test('exports exact 15 runtime functions and leaks zero private helpers', () => {
+  test('exports exact 18 runtime functions and leaks zero private helpers', () => {
     const actualExports = Object.keys(hypothesisModule).sort();
     assert.deepStrictEqual(actualExports, EXPECTED_RUNTIME_EXPORTS);
-    assert.strictEqual(actualExports.length, 15);
+    assert.strictEqual(actualExports.length, 18);
 
     for (const name of EXPECTED_RUNTIME_EXPORTS) {
       assert.strictEqual(typeof hypothesisModule[name], 'function', `${name} must be a function`);
@@ -218,8 +224,11 @@ import {
   tci,
   tscore,
   ttest,
+  ttest2,
   tukeyhsd,
   twoSidedDifferenceOfProportions,
+  welchDof,
+  welchttest,
   zscore,
   ztest,
 } from './hypothesis.ts';
@@ -342,6 +351,27 @@ export function verifyHypothesisSignatures(
   expectType<Exact<typeof dop1, number>>(true);
   expectType<Exact<typeof dop2, number>>(true);
 
+  const wd1 = welchDof(vec, vec2);
+  const wd2 = welchDof(2.5, 10, 1.5, 12);
+  expectType<Exact<typeof wd1, number>>(true);
+  expectType<Exact<typeof wd2, number>>(true);
+
+  const wt1 = welchttest(vec, vec2);
+  const wt2 = welchttest(vec, vec2, 1);
+  const wt3 = welchttest(vec, vec2, maybeSides);
+  expectType<Exact<typeof wt1, number>>(true);
+  expectType<Exact<typeof wt2, number>>(true);
+  expectType<Exact<typeof wt3, number>>(true);
+
+  const t2a = ttest2(vec, vec2);
+  const t2b = ttest2(vec, vec2, 1);
+  const t2c = ttest2(vec, vec2, 2, true);
+  const t2d = ttest2(vec, vec2, maybeSides, maybeFlag);
+  expectType<Exact<typeof t2a, number>>(true);
+  expectType<Exact<typeof t2b, number>>(true);
+  expectType<Exact<typeof t2c, number>>(true);
+  expectType<Exact<typeof t2d, number>>(true);
+
   // @ts-expect-error zscore requires arguments
   zscore();
   // @ts-expect-error zscore array flag must be boolean
@@ -378,6 +408,20 @@ export function verifyHypothesisSignatures(
   oneSidedDifferenceOfProportions(0.12, 500, 0.14);
   // @ts-expect-error twoSidedDifferenceOfProportions requires 4 arguments
   twoSidedDifferenceOfProportions(0.12, 500, 0.14);
+  // @ts-expect-error welchDof rejects single argument
+  welchDof(vec);
+  // @ts-expect-error welchDof rejects 3 arguments
+  welchDof(1, 5, 2);
+  // @ts-expect-error welchDof rejects mixed vector and scalar
+  welchDof(vec, 5);
+  // @ts-expect-error welchttest requires 2 vectors
+  welchttest(vec);
+  // @ts-expect-error welchttest sides must be numeric
+  welchttest(vec, vec2, true);
+  // @ts-expect-error ttest2 requires 2 vectors
+  ttest2(vec);
+  // @ts-expect-error ttest2 equalVar must be boolean
+  ttest2(vec, vec2, 2, 1);
 
   return (
     zs1 +
@@ -424,7 +468,16 @@ export function verifyHypothesisSignatures(
     tci2[1] +
     (sig ? 1 : 0) +
     dop1 +
-    dop2
+    dop2 +
+    wd1 +
+    wd2 +
+    wt1 +
+    wt2 +
+    wt3 +
+    t2a +
+    t2b +
+    t2c +
+    t2d
   );
 }
 `;

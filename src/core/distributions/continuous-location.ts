@@ -14,3 +14,5 @@ export type {
   NoncentraltDistribution,
   StudenttDistribution,
 } from './continuous-location/laplace-studentt-noncentralt.ts';
+export { skewnormal } from './continuous-location/skewnormal.ts';
+export type { SkewnormalDistribution } from './continuous-location/skewnormal.ts';

@@ -9,33 +9,46 @@ import jStat, {
   kumaraswamy,
   mean,
   negbin,
+  noncentralF,
   noncentralt,
   normal,
   ols,
+  optimize,
   rand,
   randg,
   randn,
   regresst,
   rungekutta,
+  skewnormal,
   stdev,
+  ttest2,
   tukey,
   tukeyhsd,
   uppRegGamma,
+  welchDof,
+  welchttest,
   type Dimensions,
   type JStatCallback,
   type JStatInstance,
   type JStatModels,
+  type JStatNoncentralFConstructor,
+  type JStatNoncentralFInstance,
   type JStatNormalConstructor,
   type JStatNormalInstance,
+  type JStatSkewnormalConstructor,
+  type JStatSkewnormalInstance,
   type JStatStatic,
   type JStatUtils,
   type Matrix,
+  type NoncentralFDistribution,
   type NormalDistribution,
   type NumericData,
   type OdeDerivative,
   type OlsFTestResult,
   type OlsResult,
   type OlsTTestResult,
+  type OptimizeOptions,
+  type OptimizeResult,
   type ReadonlyMatrix,
   type ReadonlyVector,
   type RegressTResult,
@@ -43,6 +56,7 @@ import jStat, {
   type Rng,
   type RungeKuttaOptions,
   type ScalarIntegrand,
+  type SkewnormalDistribution,
   type TukeyHsdPairResult,
   type Vector,
 } from '../../src/index.ts';
@@ -151,6 +165,14 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   const facadeRandgMat = jStat.randg(2, 2, 3);
   const facadeNormalSample = jStat.normal.sample(0, 1);
   const facadeUppRegGamma = jStat.uppRegGamma(2, 1);
+  const facadeWelchDofArr = jStat.welchDof([1, 2, 3], [4, 5, 6]);
+  const facadeWelchDofStats = jStat.welchDof(1.5, 5, 2.5, 10);
+  const facadeWelchTTest = jStat.welchttest([1, 2, 3], [4, 5, 6], 2);
+  const facadeTTest2 = jStat.ttest2([1, 2, 3], [4, 5, 6], 2, true);
+  const facadeOptDefault = jStat.optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+  const facadeOptTol = jStat.optimize((x) => (x - 1 / 3) ** 2, 0, 1, 1e-8);
+  const facadeOptOpts: OptimizeOptions = { tol: 1e-8, maximum: true, maxIter: 200 };
+  const facadeOptMax = jStat.optimize((x) => jStat.normal.pdf(x, 2.5, 1.2), -5, 10, facadeOptOpts);
 
   expectType<Exact<typeof facadeRk, number>>(true, facadeRk);
   expectType<Exact<typeof facadeRand, Matrix>>(true, facadeRand);
@@ -160,6 +182,13 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   expectType<Exact<typeof facadeRandgMat, Matrix>>(true, facadeRandgMat);
   expectType<Exact<typeof facadeNormalSample, number>>(true, facadeNormalSample);
   expectType<Exact<typeof facadeUppRegGamma, number>>(true, facadeUppRegGamma);
+  expectType<Exact<typeof facadeWelchDofArr, number>>(true, facadeWelchDofArr);
+  expectType<Exact<typeof facadeWelchDofStats, number>>(true, facadeWelchDofStats);
+  expectType<Exact<typeof facadeWelchTTest, number>>(true, facadeWelchTTest);
+  expectType<Exact<typeof facadeTTest2, number>>(true, facadeTTest2);
+  expectType<Exact<typeof facadeOptDefault, OptimizeResult>>(true, facadeOptDefault);
+  expectType<Exact<typeof facadeOptTol, OptimizeResult>>(true, facadeOptTol);
+  expectType<Exact<typeof facadeOptMax, OptimizeResult>>(true, facadeOptMax);
 
   // Distribution constructors & instances (including ADR-001, ADR-011, and M08 sf/logpdf/inv).
   const normalCtor: JStatNormalConstructor = jStat.normal;
@@ -190,6 +219,30 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   const facadeNegbinInstLogpdf = jStat.negbin(5, 0.4).logpdf(3);
   const boundSf = jStat([0, 1]).normal(0, 1).sf();
   const boundLogpdf = jStat([0, 1]).normal(0, 1).logpdf();
+  const skewnormalCtor: JStatSkewnormalConstructor = jStat.skewnormal;
+  const skewnormalDist: JStatSkewnormalInstance = skewnormalCtor(0, 1, 4);
+  const facadeSnPdf = jStat.skewnormal.pdf(1, 0, 1, 4);
+  const facadeSnCdf = jStat.skewnormal.cdf(1, 0, 1, 4);
+  const facadeSnSf = jStat.skewnormal.sf(1, 0, 1, 4);
+  const facadeSnLogpdf = jStat.skewnormal.logpdf(1, 0, 1, 4);
+  const facadeSnInv = skewnormalDist.inv(0.75);
+  const facadeSnMean = skewnormalDist.mean();
+  const facadeSnMedian = skewnormalDist.median();
+  const facadeSnMode = skewnormalDist.mode();
+  const facadeSnVar = skewnormalDist.variance();
+  const facadeSnSample = skewnormalDist.sample();
+  const boundSnPdf = jStat([1]).skewnormal(0, 1, 4).pdf();
+  const noncentralFCtor: JStatNoncentralFConstructor = jStat.noncentralF;
+  const noncentralFDist: JStatNoncentralFInstance = noncentralFCtor(5, 10, 4);
+  const facadeNcfPdf = jStat.noncentralF.pdf(2, 5, 10, 4);
+  const facadeNcfCdf = jStat.noncentralF.cdf(2, 5, 10, 4);
+  const facadeNcfSf = jStat.noncentralF.sf(1e308, 4, 2, 4);
+  const facadeNcfLogpdf = jStat.noncentralF.logpdf(2, 5, 10, 4);
+  const facadeNcfInv = noncentralFDist.inv(0.95);
+  const facadeNcfMean = noncentralFDist.mean();
+  const facadeNcfVar = noncentralFDist.variance();
+  const facadeNcfSample = noncentralFDist.sample();
+  const boundNcfPdf = jStat([2]).noncentralF(5, 10, 4).pdf();
 
   expectType<Exact<typeof cdfScalar, number>>(true, cdfScalar);
   expectType<Exact<typeof cdfVector, JStatInstance>>(true, cdfVector);
@@ -217,6 +270,26 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   expectType<Exact<typeof facadeNegbinInstLogpdf, number>>(true, facadeNegbinInstLogpdf);
   expectType<Exact<typeof boundSf, JStatInstance>>(true, boundSf);
   expectType<Exact<typeof boundLogpdf, JStatInstance>>(true, boundLogpdf);
+  expectType<Exact<typeof facadeSnPdf, number>>(true, facadeSnPdf);
+  expectType<Exact<typeof facadeSnCdf, number>>(true, facadeSnCdf);
+  expectType<Exact<typeof facadeSnSf, number>>(true, facadeSnSf);
+  expectType<Exact<typeof facadeSnLogpdf, number>>(true, facadeSnLogpdf);
+  expectType<Exact<typeof facadeSnInv, number>>(true, facadeSnInv);
+  expectType<Exact<typeof facadeSnMean, number>>(true, facadeSnMean);
+  expectType<Exact<typeof facadeSnMedian, number>>(true, facadeSnMedian);
+  expectType<Exact<typeof facadeSnMode, number>>(true, facadeSnMode);
+  expectType<Exact<typeof facadeSnVar, number>>(true, facadeSnVar);
+  expectType<Exact<typeof facadeSnSample, number>>(true, facadeSnSample);
+  expectType<Exact<typeof boundSnPdf, JStatInstance>>(true, boundSnPdf);
+  expectType<Exact<typeof facadeNcfPdf, number>>(true, facadeNcfPdf);
+  expectType<Exact<typeof facadeNcfCdf, number>>(true, facadeNcfCdf);
+  expectType<Exact<typeof facadeNcfSf, number>>(true, facadeNcfSf);
+  expectType<Exact<typeof facadeNcfLogpdf, number>>(true, facadeNcfLogpdf);
+  expectType<Exact<typeof facadeNcfInv, number>>(true, facadeNcfInv);
+  expectType<Exact<typeof facadeNcfMean, number | undefined>>(true, facadeNcfMean);
+  expectType<Exact<typeof facadeNcfVar, number | undefined>>(true, facadeNcfVar);
+  expectType<Exact<typeof facadeNcfSample, number>>(true, facadeNcfSample);
+  expectType<Exact<typeof boundNcfPdf, JStatInstance>>(true, boundNcfPdf);
 
   // Instance stats, hypothesis methods, and deferred callback chaining.
   const vecInst = jStat([1, 2, 3]);
@@ -306,6 +379,26 @@ export function verifyNamedCoreExportsAndTypes(): void {
   const coreNormalMode = coreNormal.mode(0, 1);
   const coreNormalVar = coreNormal.variance(0, 1);
   const coreNormalSample = coreNormal.sample(0, 1, rng);
+  const coreSkewnormal: SkewnormalDistribution = skewnormal;
+  const coreSnPdf = coreSkewnormal.pdf(1, 0, 1, 4);
+  const coreSnLogpdf = coreSkewnormal.logpdf(1, 0, 1, 4);
+  const coreSnCdf = coreSkewnormal.cdf(1, 0, 1, 4);
+  const coreSnSf = coreSkewnormal.sf(1, 0, 1, 4);
+  const coreSnInv = coreSkewnormal.inv(0.75, 0, 1, 4);
+  const coreSnMean = coreSkewnormal.mean(0, 1, 4);
+  const coreSnMedian = coreSkewnormal.median(0, 1, 4);
+  const coreSnMode = coreSkewnormal.mode(0, 1, 4);
+  const coreSnVar = coreSkewnormal.variance(0, 1, 4);
+  const coreSnSample = coreSkewnormal.sample(0, 1, 4, rng);
+  const coreNoncentralF: NoncentralFDistribution = noncentralF;
+  const coreNcfPdf = coreNoncentralF.pdf(2, 5, 10, 4);
+  const coreNcfLogpdf = coreNoncentralF.logpdf(2, 5, 10, 4);
+  const coreNcfCdf = coreNoncentralF.cdf(2, 5, 10, 4);
+  const coreNcfSf = coreNoncentralF.sf(1e308, 4, 2, 4);
+  const coreNcfInv = coreNoncentralF.inv(0.95, 5, 10, 4);
+  const coreNcfMean = coreNoncentralF.mean(5, 10, 4);
+  const coreNcfVar = coreNoncentralF.variance(5, 10, 4);
+  const coreNcfSample = coreNoncentralF.sample(5, 10, 4, rng);
   const coreArcsineMode = arcsine.mode(0, 1);
   const coreKumaraswamyVar = kumaraswamy.variance(2, 3);
   const coreOls = ols(vec, roMat);
@@ -313,6 +406,10 @@ export function verifyNamedCoreExportsAndTypes(): void {
     [1, 2, 3],
     [4, 5, 6],
   ]);
+  const coreWelchDofArr = welchDof(roVec, vec);
+  const coreWelchDofStats = welchDof(1.5, 5, 2.5, 10);
+  const coreWelchTTest = welchttest(roVec, vec, 1);
+  const coreTTest2 = ttest2(roVec, vec, 2, true);
   const coreReg = regresst(roMat, mat);
   const coreAnova: RegressionAnovaResult<Matrix> = coreReg.anova;
 
@@ -344,10 +441,32 @@ export function verifyNamedCoreExportsAndTypes(): void {
   expectType<Exact<typeof coreNormalMode, number>>(true, coreNormalMode);
   expectType<Exact<typeof coreNormalVar, number>>(true, coreNormalVar);
   expectType<Exact<typeof coreNormalSample, number>>(true, coreNormalSample);
+  expectType<Exact<typeof coreSnPdf, number>>(true, coreSnPdf);
+  expectType<Exact<typeof coreSnLogpdf, number>>(true, coreSnLogpdf);
+  expectType<Exact<typeof coreSnCdf, number>>(true, coreSnCdf);
+  expectType<Exact<typeof coreSnSf, number>>(true, coreSnSf);
+  expectType<Exact<typeof coreSnInv, number>>(true, coreSnInv);
+  expectType<Exact<typeof coreSnMean, number>>(true, coreSnMean);
+  expectType<Exact<typeof coreSnMedian, number>>(true, coreSnMedian);
+  expectType<Exact<typeof coreSnMode, number>>(true, coreSnMode);
+  expectType<Exact<typeof coreSnVar, number>>(true, coreSnVar);
+  expectType<Exact<typeof coreSnSample, number>>(true, coreSnSample);
+  expectType<Exact<typeof coreNcfPdf, number>>(true, coreNcfPdf);
+  expectType<Exact<typeof coreNcfLogpdf, number>>(true, coreNcfLogpdf);
+  expectType<Exact<typeof coreNcfCdf, number>>(true, coreNcfCdf);
+  expectType<Exact<typeof coreNcfSf, number>>(true, coreNcfSf);
+  expectType<Exact<typeof coreNcfInv, number>>(true, coreNcfInv);
+  expectType<Exact<typeof coreNcfMean, number | undefined>>(true, coreNcfMean);
+  expectType<Exact<typeof coreNcfVar, number | undefined>>(true, coreNcfVar);
+  expectType<Exact<typeof coreNcfSample, number>>(true, coreNcfSample);
   expectType<Exact<typeof coreArcsineMode, undefined>>(true, coreArcsineMode);
   expectType<Exact<typeof coreKumaraswamyVar, number>>(true, coreKumaraswamyVar);
   expectType<Exact<typeof coreOls, OlsResult>>(true, coreOls);
   expectType<Exact<typeof coreTukey, TukeyHsdPairResult[]>>(true, coreTukey);
+  expectType<Exact<typeof coreWelchDofArr, number>>(true, coreWelchDofArr);
+  expectType<Exact<typeof coreWelchDofStats, number>>(true, coreWelchDofStats);
+  expectType<Exact<typeof coreWelchTTest, number>>(true, coreWelchTTest);
+  expectType<Exact<typeof coreTTest2, number>>(true, coreTTest2);
   expectType<Exact<typeof coreReg, RegressTResult<Matrix>>>(true, coreReg);
   expectType<Exact<typeof coreAnova, RegressionAnovaResult<Matrix>>>(true, coreAnova);
 
@@ -361,6 +480,14 @@ export function verifyNamedCoreExportsAndTypes(): void {
   };
   const coreRk = rungekutta(rkOptions);
   expectType<Exact<typeof coreRk, number>>(true, coreRk);
+
+  const coreOptOpts: OptimizeOptions = { tol: 1e-8, maximum: false, maxIter: 500 };
+  const coreOptDefault = optimize(integrand, 0, 1);
+  const coreOptTol = optimize(integrand, 0, 1, 1e-8);
+  const coreOptObj = optimize(integrand, 0, 1, coreOptOpts);
+  expectType<Exact<typeof coreOptDefault, OptimizeResult>>(true, coreOptDefault);
+  expectType<Exact<typeof coreOptTol, OptimizeResult>>(true, coreOptTol);
+  expectType<Exact<typeof coreOptObj, OptimizeResult>>(true, coreOptObj);
 
   // Pure-core explicit-RNG samplers (ADR-006).
   const rSq = rand(2, rng);
@@ -393,6 +520,45 @@ export function verifyNegativeTypeErrors(): void {
 
   // @ts-expect-error pure-core normal.sample requires an explicit rng argument
   normal.sample(0, 1);
+
+  // @ts-expect-error pure-core skewnormal.sample requires an explicit rng argument
+  skewnormal.sample(0, 1, 4);
+
+  // @ts-expect-error pure-core skewnormal.cdf requires all 4 arguments (x, location, scale, alpha)
+  skewnormal.cdf(1, 0, 1);
+
+  // @ts-expect-error facade jStat.skewnormal requires all 3 parameters (location, scale, alpha)
+  jStat.skewnormal(0, 1);
+
+  // @ts-expect-error facade skewnormal instance logpdf rejects non-numeric scalar arguments
+  jStat.skewnormal(0, 1, 4).logpdf('1');
+
+  // @ts-expect-error facade skewnormal instance sf rejects non-numeric scalar arguments
+  jStat.skewnormal(0, 1, 4).sf('1');
+
+  // @ts-expect-error pure-core noncentralF.sample requires an explicit rng argument
+  noncentralF.sample(5, 10, 4);
+
+  // @ts-expect-error pure-core noncentralF intentionally omits median
+  void noncentralF.median;
+
+  // @ts-expect-error pure-core noncentralF intentionally omits mode
+  void noncentralF.mode;
+
+  // @ts-expect-error facade jStat.noncentralF intentionally omits static median
+  void jStat.noncentralF.median;
+
+  // @ts-expect-error facade jStat.noncentralF intentionally omits static mode
+  void jStat.noncentralF.mode;
+
+  // @ts-expect-error facade jStat.noncentralF requires all 3 parameters (df1, df2, ncp)
+  jStat.noncentralF(5, 10);
+
+  // @ts-expect-error facade noncentralF instance sf rejects non-numeric scalar arguments
+  jStat.noncentralF(5, 10, 4).sf('2');
+
+  // @ts-expect-error facade noncentralF instance logpdf rejects non-numeric scalar arguments
+  jStat.noncentralF(5, 10, 4).logpdf('2');
 
   // @ts-expect-error pure-core rungekutta accepts a RungeKuttaOptions object, not 6 positional args
   rungekutta((t: number, u: number) => t + u, 0.1, 1, 0, 1, 4);
@@ -478,6 +644,54 @@ export function verifyNegativeTypeErrors(): void {
 
   // @ts-expect-error facade instance logpdf rejects non-numeric scalar arguments
   jStat.normal(0, 1).logpdf('0');
+
+  // @ts-expect-error pure-core welchDof rejects 3 arguments
+  welchDof(1, 5, 2);
+
+  // @ts-expect-error pure-core welchDof rejects mixed vector and number
+  welchDof([1, 2, 3], 5);
+
+  // @ts-expect-error pure-core welchttest sides must be numeric
+  welchttest([1, 2, 3], [4, 5, 6], true);
+
+  // @ts-expect-error pure-core ttest2 equalVar must be boolean
+  ttest2([1, 2, 3], [4, 5, 6], 2, 1);
+
+  // @ts-expect-error facade jStat.welchDof rejects 3 arguments
+  jStat.welchDof(1, 5, 2);
+
+  // @ts-expect-error facade jStat.welchDof rejects mixed vector and number
+  jStat.welchDof([1, 2, 3], 5);
+
+  // @ts-expect-error facade jStat.welchttest sides must be numeric
+  jStat.welchttest([1, 2, 3], [4, 5, 6], true);
+
+  // @ts-expect-error facade jStat.ttest2 equalVar must be boolean
+  jStat.ttest2([1, 2, 3], [4, 5, 6], 2, 1);
+
+  // @ts-expect-error pure-core optimize requires a ScalarIntegrand callback
+  optimize('not-a-fn', 0, 1);
+
+  // @ts-expect-error pure-core optimize requires numeric bounds
+  optimize((x) => x * x, '0', 1);
+
+  // @ts-expect-error pure-core optimize options.tol must be numeric
+  optimize((x) => x * x, 0, 1, { tol: '1e-8' });
+
+  // @ts-expect-error pure-core optimize options.maximum must be boolean
+  optimize((x) => x * x, 0, 1, { maximum: 1 });
+
+  // @ts-expect-error pure-core optimize options.maxIter must be numeric
+  optimize((x) => x * x, 0, 1, { maxIter: '10' });
+
+  // @ts-expect-error facade jStat.optimize requires a ScalarIntegrand callback
+  jStat.optimize('not-a-fn', 0, 1);
+
+  // @ts-expect-error facade jStat.optimize requires lower and upper bounds
+  jStat.optimize((x) => x * x, 0);
+
+  // @ts-expect-error facade jStat.optimize options.maxIter must be numeric
+  jStat.optimize((x) => x * x, 0, 1, { maxIter: '10' });
 
   jStat([
     [1, 2],

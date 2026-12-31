@@ -491,10 +491,12 @@ type KumaraswamyDistributionInstance<TInstance> = DistributionInstance<TInstance
 type LaplaceDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type LognormalDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type NegbinDistributionInstance<TInstance> = DistributionInstance<TInstance, number | false>;
+type NoncentralFDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number | undefined, number | undefined, number | undefined>;
 type NoncentraltDistributionInstance<TInstance> = DistributionInstance<TInstance>;
 type NormalDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type ParetoDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number | undefined, number, number | undefined>;
 type PoissonDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number | undefined, number>;
+type SkewnormalDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type StudenttDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number | undefined, number, number | undefined>;
 type TriangularDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type TukeyDistributionInstance<TInstance> = DistributionInstance<TInstance>;
@@ -700,6 +702,20 @@ interface NegbinDistributionConstructor<TInstance> {
     sf(x: number, r: number, p: number): number;
     logpdf(k: number, r: number, p: number): number;
 }
+/** `jStat.noncentralF` constructor and 8 static methods (omits `median` and `mode`). */
+interface NoncentralFDistributionConstructor<TInstance> {
+    (df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
+    new (df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
+    readonly prototype: NoncentralFDistributionInstance<TInstance>;
+    pdf(x: number, df1: number, df2: number, ncp: number): number;
+    cdf(x: number, df1: number, df2: number, ncp: number): number;
+    sf(x: number, df1: number, df2: number, ncp: number): number;
+    logpdf(x: number, df1: number, df2: number, ncp: number): number;
+    inv(p: number, df1: number, df2: number, ncp: number): number;
+    mean(df1: number, df2: number, ncp: number): number | undefined;
+    sample(df1: number, df2: number, ncp: number): number;
+    variance(df1: number, df2: number, ncp: number): number | undefined;
+}
 /** `jStat.noncentralt` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 interface NoncentraltDistributionConstructor<TInstance> {
     (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
@@ -756,6 +772,22 @@ interface PoissonDistributionConstructor<TInstance> {
     sampleLarge(l: number): number;
     sampleSmall(l: number): number;
     variance(l: number): number;
+}
+/** `jStat.skewnormal` constructor and 10 static methods. */
+interface SkewnormalDistributionConstructor<TInstance> {
+    (location: number, scale: number, alpha: number): SkewnormalDistributionInstance<TInstance>;
+    new (location: number, scale: number, alpha: number): SkewnormalDistributionInstance<TInstance>;
+    readonly prototype: SkewnormalDistributionInstance<TInstance>;
+    pdf(x: number, location: number, scale: number, alpha: number): number;
+    cdf(x: number, location: number, scale: number, alpha: number): number;
+    sf(x: number, location: number, scale: number, alpha: number): number;
+    logpdf(x: number, location: number, scale: number, alpha: number): number;
+    inv(p: number, location: number, scale: number, alpha: number): number;
+    mean(location: number, scale: number, alpha: number): number;
+    median(location: number, scale: number, alpha: number): number;
+    mode(location: number, scale: number, alpha: number): number;
+    sample(location: number, scale: number, alpha: number): number;
+    variance(location: number, scale: number, alpha: number): number;
 }
 /** `jStat.studentt` constructor and 10 static methods. */
 interface StudenttDistributionConstructor<TInstance> {
@@ -830,7 +862,7 @@ interface WeibullDistributionConstructor<TInstance> {
     sample(scale: number, shape: number): number;
     variance(scale: number, shape: number): number;
 }
-/** Static distribution constructors attached to `jStat` (all 23 distributions). */
+/** Static distribution constructors attached to `jStat` (all 25 distributions). */
 interface JStatDistributionStatics<TInstance> {
     arcsine: ArcsineDistributionConstructor<TInstance>;
     beta: BetaDistributionConstructor<TInstance>;
@@ -846,17 +878,19 @@ interface JStatDistributionStatics<TInstance> {
     laplace: LaplaceDistributionConstructor<TInstance>;
     lognormal: LognormalDistributionConstructor<TInstance>;
     negbin: NegbinDistributionConstructor<TInstance>;
+    noncentralF: NoncentralFDistributionConstructor<TInstance>;
     noncentralt: NoncentraltDistributionConstructor<TInstance>;
     normal: NormalDistributionConstructor<TInstance>;
     pareto: ParetoDistributionConstructor<TInstance>;
     poisson: PoissonDistributionConstructor<TInstance>;
+    skewnormal: SkewnormalDistributionConstructor<TInstance>;
     studentt: StudenttDistributionConstructor<TInstance>;
     triangular: TriangularDistributionConstructor<TInstance>;
     tukey: TukeyDistributionConstructor<TInstance>;
     uniform: UniformDistributionConstructor<TInstance>;
     weibull: WeibullDistributionConstructor<TInstance>;
 }
-/** Bound distribution factory methods attached to `jStat.prototype` (all 23 distributions). */
+/** Bound distribution factory methods attached to `jStat.prototype` (all 25 distributions). */
 interface JStatDistributionPrototype<TInstance> {
     arcsine(a: number, b: number): ArcsineDistributionInstance<TInstance>;
     beta(alpha: number, beta: number): BetaDistributionInstance<TInstance>;
@@ -872,10 +906,12 @@ interface JStatDistributionPrototype<TInstance> {
     laplace(mu: number, b: number): LaplaceDistributionInstance<TInstance>;
     lognormal(mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
     negbin(r: number, p: number): NegbinDistributionInstance<TInstance>;
+    noncentralF(df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
     noncentralt(dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
     normal(mean: number, std: number): NormalDistributionInstance<TInstance>;
     pareto(scale: number, shape: number): ParetoDistributionInstance<TInstance>;
     poisson(l: number): PoissonDistributionInstance<TInstance>;
+    skewnormal(location: number, scale: number, alpha: number): SkewnormalDistributionInstance<TInstance>;
     studentt(dof: number): StudenttDistributionInstance<TInstance>;
     triangular(a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
     tukey(nmeans: number, df: number): TukeyDistributionInstance<TInstance>;
@@ -888,10 +924,26 @@ type ScalarIntegrand = (x: number) => number;
 /** Pure binary ODE derivative `f(t, u) = du/dt` used by `rungekutta()`. */
 type OdeDerivative = (t: number, u: number) => number;
 
+/** Options accepted by `optimize()`. */
+interface OptimizeOptions {
+    readonly tol?: number;
+    readonly maximum?: boolean;
+    readonly maxIter?: number;
+}
+/** Result returned by `optimize()`. */
+interface OptimizeResult {
+    readonly x: number;
+    readonly objective: number;
+    readonly minimum?: number;
+    readonly maximum?: number;
+    readonly iterations: number;
+    readonly converged: boolean;
+}
+
 /** Pairwise comparison result `[[groupIndexA, groupIndexB], pValue]` from `tukeyhsd()`. */
 type TukeyHsdPairResult = [[number, number], number];
 
-/** Static linear algebra, iterative solver, and numerical analysis methods attached to `jStat` (37 keys). */
+/** Static linear algebra, iterative solver, and numerical analysis methods attached to `jStat` (38 keys). */
 interface JStatLinalgStatics<TInstance> {
     abs(arr: ReadonlyNumericData | TInstance): NumericData;
     add(arr: ReadonlyNumericData | TInstance, arg: number | ReadonlyNumericData | TInstance): NumericData;
@@ -932,6 +984,7 @@ interface JStatLinalgStatics<TInstance> {
     gauss_quadrature(f: ScalarIntegrand, a: number, b: number, n: number): number;
     hermite(X: ReadonlyVector, F: ReadonlyVector, dF: ReadonlyVector, value: number): number;
     lagrange(X: ReadonlyVector, F: ReadonlyVector, value: number): number;
+    optimize(f: ScalarIntegrand, lower: number, upper: number, options?: number | OptimizeOptions): OptimizeResult;
     richardson(X: ReadonlyVector, f: ReadonlyVector, x: number, h: number): Vector;
     romberg(f: ScalarIntegrand, a: number, b: number, order: number): Vector;
     rungekutta(f: OdeDerivative, h: number, p: number, t_j: number, u_j: number, order: 2 | 4): number;
@@ -962,7 +1015,7 @@ interface JStatLinalgPrototype<TInstance> {
     angle(arg: ReadonlyNumericData | TInstance): number;
     angle(arg: ReadonlyNumericData | TInstance, cb: BaseJStatCallback<number, TInstance>): TInstance;
 }
-/** Static hypothesis testing and confidence interval functions attached to `jStat` (13 keys). */
+/** Static hypothesis testing and confidence interval functions attached to `jStat` (16 keys). */
 interface JStatHypothesisStatics {
     anovafscore(groups: ReadonlyMatrix): number;
     anovafscore(...groups: readonly ReadonlyVector[]): number;
@@ -985,7 +1038,11 @@ interface JStatHypothesisStatics {
     ttest(tscore: number, n: number, sides?: number): number;
     ttest(value: number, array: ReadonlyVector, sides?: number): number;
     ttest(value: number, mean: number, sd: number, n: number, sides?: number): number;
+    ttest2(array1: ReadonlyVector, array2: ReadonlyVector, sides?: number, equalVar?: boolean): number;
     tukeyhsd(arrays: ReadonlyMatrix): TukeyHsdPairResult[];
+    welchDof(array1: ReadonlyVector, array2: ReadonlyVector): number;
+    welchDof(s1: number, n1: number, s2: number, n2: number): number;
+    welchttest(array1: ReadonlyVector, array2: ReadonlyVector, sides?: number): number;
     zscore(value: number, mean: number, sd: number): number;
     zscore(value: number, array: ReadonlyVector, flag?: boolean): number;
     ztest(zscore: number, sides?: number): number;
@@ -1026,11 +1083,11 @@ interface JStatRegressionStatics<TInstance> {
     sst(jMatY: ReadonlyMatrix | ReadonlyVector | TInstance, yAverage: number | ReadonlyVector): number;
 }
 
-/** Complete `jStat` instance contract (exact 104 v2 prototype keys + numeric row index signature). */
+/** Complete `jStat` instance contract (exact 106 v2 prototype keys + numeric row index signature). */
 interface JStatInstance extends JStatCorePrototype<JStatInstance>, JStatMatrixPrototype<JStatInstance>, JStatSpecialPrototype<JStatInstance>, JStatVectorPrototype<JStatInstance>, JStatDistributionPrototype<JStatInstance>, JStatLinalgPrototype<JStatInstance>, JStatHypothesisPrototype {
     [index: number]: Vector;
 }
-/** Complete callable & constructable `jStat` facade contract (exact 181 static keys). */
+/** Complete callable & constructable `jStat` facade contract (exact 188 static keys). */
 interface JStatStatic extends JStatConstructorSignature<JStatInstance>, JStatCoreStatics<JStatInstance, JStatStatic, JStatInstance>, JStatMatrixStatics<JStatInstance>, JStatSpecialStatics, JStatVectorStatics, JStatDistributionStatics<JStatInstance>, JStatLinalgStatics<JStatInstance>, JStatHypothesisStatics, JStatRegressionStatics<JStatInstance> {
     models: JStatModels;
 }

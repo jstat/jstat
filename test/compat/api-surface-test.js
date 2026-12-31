@@ -159,7 +159,7 @@ describe('jStat core identities and static/prototype surface', () => {
     assert.equal(global.jStat, undefined);
   });
 
-  test('jStat exposes exact 182 enumerable own static keys and expected types', () => {
+  test('jStat exposes exact 188 enumerable own static keys and expected types', () => {
     assertExactSurface(jStat, EXPECTED_STATIC_KEYS, 'jStat', EXPECTED_STATIC_TYPE_OVERRIDES);
   });
 
@@ -175,7 +175,7 @@ describe('jStat core identities and static/prototype surface', () => {
 
   v2Test({
     id: 'COMPAT-PROTO-ANOVAFTEST',
-    title: 'jStat.prototype exposes exact 104 enumerable own keys (including anovaftest) and types on v2',
+    title: 'jStat.prototype exposes exact 106 enumerable own keys (including anovaftest, noncentralF, and skewnormal) and types on v2',
     on1x: 'expect-failure',
     failsWith: 'assertion',
     run(api) {
@@ -195,7 +195,7 @@ describe('jStat core identities and static/prototype surface', () => {
   });
 });
 
-describe('jStat distributions surface (23 distributions)', () => {
+describe('jStat distributions surface (25 distributions)', () => {
   for (const name of EXPECTED_DISTRIBUTION_NAMES) {
     test(`jStat.${name} exposes exact static and 10 prototype methods`, () => {
       assert.equal(typeof jStat[name], 'function', `jStat.${name} must be a function`);

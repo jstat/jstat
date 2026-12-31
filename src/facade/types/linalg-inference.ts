@@ -8,10 +8,11 @@ import type {
   Vector,
 } from '../../core/types.ts';
 import type { OdeDerivative, ScalarIntegrand } from '../../core/linalg/numerical.ts';
+import type { OptimizeOptions, OptimizeResult } from '../../core/linalg/optimize.ts';
 import type { TukeyHsdPairResult } from '../../core/hypothesis.ts';
 import type { BaseJStatCallback } from './base.ts';
 
-/** Static linear algebra, iterative solver, and numerical analysis methods attached to `jStat` (37 keys). */
+/** Static linear algebra, iterative solver, and numerical analysis methods attached to `jStat` (38 keys). */
 export interface JStatLinalgStatics<TInstance> {
   abs(arr: ReadonlyNumericData | TInstance): NumericData;
   add(
@@ -89,6 +90,12 @@ export interface JStatLinalgStatics<TInstance> {
   gauss_quadrature(f: ScalarIntegrand, a: number, b: number, n: number): number;
   hermite(X: ReadonlyVector, F: ReadonlyVector, dF: ReadonlyVector, value: number): number;
   lagrange(X: ReadonlyVector, F: ReadonlyVector, value: number): number;
+  optimize(
+    f: ScalarIntegrand,
+    lower: number,
+    upper: number,
+    options?: number | OptimizeOptions
+  ): OptimizeResult;
   richardson(X: ReadonlyVector, f: ReadonlyVector, x: number, h: number): Vector;
   romberg(f: ScalarIntegrand, a: number, b: number, order: number): Vector;
   rungekutta(
@@ -143,7 +150,7 @@ export interface JStatLinalgPrototype<TInstance> {
   angle(arg: ReadonlyNumericData | TInstance, cb: BaseJStatCallback<number, TInstance>): TInstance;
 }
 
-/** Static hypothesis testing and confidence interval functions attached to `jStat` (13 keys). */
+/** Static hypothesis testing and confidence interval functions attached to `jStat` (16 keys). */
 export interface JStatHypothesisStatics {
   anovafscore(groups: ReadonlyMatrix): number;
   anovafscore(...groups: readonly ReadonlyVector[]): number;
@@ -174,7 +181,16 @@ export interface JStatHypothesisStatics {
   ttest(tscore: number, n: number, sides?: number): number;
   ttest(value: number, array: ReadonlyVector, sides?: number): number;
   ttest(value: number, mean: number, sd: number, n: number, sides?: number): number;
+  ttest2(
+    array1: ReadonlyVector,
+    array2: ReadonlyVector,
+    sides?: number,
+    equalVar?: boolean
+  ): number;
   tukeyhsd(arrays: ReadonlyMatrix): TukeyHsdPairResult[];
+  welchDof(array1: ReadonlyVector, array2: ReadonlyVector): number;
+  welchDof(s1: number, n1: number, s2: number, n2: number): number;
+  welchttest(array1: ReadonlyVector, array2: ReadonlyVector, sides?: number): number;
   zscore(value: number, mean: number, sd: number): number;
   zscore(value: number, array: ReadonlyVector, flag?: boolean): number;
   ztest(zscore: number, sides?: number): number;

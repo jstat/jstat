@@ -114,6 +114,12 @@ describe('unbacked distribution prototype wrappers throw TypeError', () => {
     assert.throws(() => jStat.negbin(5, 0.25).variance(), TypeError);
   });
 
+  test('noncentralF unbacked prototype wrappers throw TypeError', () => {
+    assert.ok(jStat.noncentralF(5, 10, 4) instanceof jStat.noncentralF);
+    assert.throws(() => jStat.noncentralF(5, 10, 4).median(), TypeError);
+    assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), TypeError);
+  });
+
   test('noncentralt unbacked prototype wrappers throw TypeError', () => {
     assert.ok(jStat.noncentralt(5, 1) instanceof jStat.noncentralt);
     assert.throws(() => jStat.noncentralt(5, 1).mean(), TypeError);

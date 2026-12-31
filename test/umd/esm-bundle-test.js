@@ -33,10 +33,12 @@ const DISTRIBUTION_SAMPLER_CASES = [
   ['invgamma', 'sample', [3, 2]],
   ['laplace', 'sample', [1, 2]],
   ['lognormal', 'sample', [0.5, 0.75]],
+  ['noncentralF', 'sample', [5, 10, 4]],
   ['normal', 'sample', [1, 2]],
   ['poisson', 'sample', [4]],
   ['poisson', 'sampleLarge', [25]],
   ['poisson', 'sampleSmall', [4]],
+  ['skewnormal', 'sample', [0, 1, 4]],
   ['studentt', 'sample', [6]],
   ['triangular', 'sample', [1, 11, 5]],
   ['uniform', 'sample', [2, 6]],
@@ -80,7 +82,7 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assert.strictEqual(globalThis.jStat, undefined, 'globalThis.jStat must remain undefined');
   });
 
-  test('default jStat facade is callable with/without new and exposes exact 182/104 v2 surface', () => {
+  test('default jStat facade is callable with/without new and exposes exact 188/106 v2 surface', () => {
     const jStat = esm.default;
 
     assert.strictEqual(typeof jStat, 'function');
@@ -158,15 +160,15 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 192);
-    assert.strictEqual(totalProtoDistMethods, 230);
+    assert.strictEqual(totalStaticDistMethods, 210);
+    assert.strictEqual(totalProtoDistMethods, 250);
   });
 
-  test('exports exact 185 namespace symbols (default, jStat, and all 183 pure-core exports)', () => {
+  test('exports exact 191 namespace symbols (default, jStat, and all 189 pure-core exports)', () => {
     const actualKeys = Object.keys(esm).sort(compareLex);
     const expectedKeys = Object.keys(srcEntry).sort(compareLex);
 
-    assert.strictEqual(actualKeys.length, 185);
+    assert.strictEqual(actualKeys.length, 191);
     assert.deepStrictEqual(actualKeys, expectedKeys);
     assert.strictEqual(esm.JSTAT_V2_VERSION, '2.0.0');
     assert.strictEqual('JSTAT_V2_VERSION' in esm.default, false);
@@ -246,6 +248,27 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assertApproxEqual(esm.noncentralt.logpdf(1e6, 2, 1e6), -14.122363377406328, 1e-10);
     assertRelativeEqual(esm.noncentralt.inv(0.99, 10, 40), 79.2432286178877, 1e-10);
     assertRelativeEqual(esm.default.noncentralt(10, 2).inv(0.5), 2.05369115111849, 1e-10);
+    assertRelativeEqual(esm.skewnormal.cdf(1, 0, 1, 4), 0.68269031010612, 1e-12);
+    assertRelativeEqual(esm.skewnormal.cdf(0, 0, 1, 1e16), 3.183098861837907e-17, 1e-12);
+    assertRelativeEqual(esm.skewnormal.sf(0, 0, 1, -1e16), 3.183098861837907e-17, 1e-12);
+    assertRelativeEqual(esm.skewnormal.mode(0, 1, 4), 0.4169729949738886, 1e-12);
+    assertRelativeEqual(esm.default.skewnormal(2, 3, -2.5).inv(0.75), 1.21605301670095, 1e-12);
+    assertRelativeEqual(
+      esm.default([1]).skewnormal(0, 1, 4).pdf().toArray()[0],
+      0.483926122011621,
+      1e-12
+    );
+    assertRelativeEqual(esm.noncentralF.cdf(2, 5, 10, 4), 0.576412027886179, 1e-11);
+    assertRelativeEqual(esm.noncentralF.sf(1e308, 4, 2, 4), 2e-308, 1e-11);
+    assertRelativeEqual(esm.noncentralF.logpdf(1e308, 4, 2, 4), -1417.6992701037723, 1e-11);
+    assertRelativeEqual(esm.default.noncentralF(3, 20, 12).inv(0.95), 12.1132375364087, 1e-11);
+    assertRelativeEqual(
+      esm.default([2]).noncentralF(5, 10, 4).pdf().toArray()[0],
+      0.263462910821591,
+      1e-11
+    );
+    assert.throws(() => esm.default.noncentralF(5, 10, 4).median(), TypeError);
+    assert.throws(() => esm.default.noncentralF(5, 10, 4).mode(), TypeError);
     assertRelativeEqual(
       esm.default.chisquare(4).sf(161.1336015828745),
       8.352114133839941e-34,
@@ -272,9 +295,32 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assertApproxEqual(fit.coef[0], 1, 1e-12);
     assertApproxEqual(fit.coef[1], 2, 1e-12);
     assertApproxEqual(fit.R2, 1, 1e-12);
+
+    const welchA = [0, 5, 29, 3, 4];
+    const welchB = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+    assertApproxEqual(esm.welchDof(welchA, welchB), 4.154605213705262, 1e-12);
+    assertApproxEqual(esm.welchttest(welchA, welchB), 0.47224236678397613, 1e-12);
+    assertApproxEqual(esm.welchttest(welchA, welchB, 1), 0.23612118339198807, 1e-12);
+    assertApproxEqual(esm.ttest2(welchA, welchB), 0.47224236678397613, 1e-12);
+    assertApproxEqual(esm.ttest2(welchA, welchB, 2, true), 0.28048607510982404, 1e-12);
+    assertApproxEqual(esm.default.welchDof(welchA, welchB), 4.154605213705262, 1e-12);
+    assertApproxEqual(esm.default.welchttest(welchA, welchB), 0.47224236678397613, 1e-12);
+    assertApproxEqual(esm.default.ttest2(welchA, welchB, 2, true), 0.28048607510982404, 1e-12);
+
+    const optCore = esm.optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+    assert.strictEqual(optCore.converged, true);
+    assertApproxEqual(optCore.minimum, 1 / 3, 1e-8);
+    assertApproxEqual(optCore.objective, 0, 1e-15);
+
+    const optFacadeMax = esm.default.optimize((x) => esm.normal.pdf(x, 2.5, 1.2), -5, 10, {
+      maximum: true,
+    });
+    assert.strictEqual(optFacadeMax.converged, true);
+    assertApproxEqual(optFacadeMax.maximum, 2.5, 1e-7);
+    assertApproxEqual(optFacadeMax.objective, esm.normal.pdf(2.5, 2.5, 1.2), 1e-12);
   });
 
-  test('preserves ADR-006 pure-core vs. facade signatures for rungekutta and all 21 samplers', () => {
+  test('preserves ADR-006 pure-core vs. facade signatures for rungekutta and all 23 samplers', () => {
     const jStat = esm.default;
     const deriv = (t, u) => -2 * t * u;
 
@@ -303,6 +349,8 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     assert.throws(() => esm.randn(), TypeError);
     assert.throws(() => esm.randg(2), TypeError);
     assert.throws(() => esm.normal.sample(0, 1), TypeError);
+    assert.throws(() => esm.skewnormal.sample(0, 1, 4), TypeError);
+    assert.throws(() => esm.noncentralF.sample(5, 10, 4), TypeError);
 
     withPoisonedMathRandom(jStat, originalFacadeRandom, () => {
       const randSeed = 'esm-bundle-rand';
@@ -317,7 +365,7 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
       jStat.setRandom(createSeededRandom(randgSeed));
       assert.strictEqual(esm.randg(2.5, createSeededRandom(randgSeed)), jStat.randg(2.5));
 
-      assert.strictEqual(DISTRIBUTION_SAMPLER_CASES.length, 18);
+      assert.strictEqual(DISTRIBUTION_SAMPLER_CASES.length, 20);
       for (const [distName, methodName, params] of DISTRIBUTION_SAMPLER_CASES) {
         const coreFn = esm[distName][methodName];
         const facadeFn = jStat[distName][methodName];

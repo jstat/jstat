@@ -124,6 +124,47 @@ Returns the p-value of `value` given the data in `array`.
 t-test. If `sides` is not specified the test defaults to a two
 sided t-test.
 
+### jStat.welchDof( array1, array2 )
+
+Returns the exact unrounded Welch-Satterthwaite degrees of freedom for two independent samples `array1` and `array2` (never floored or rounded to an integer). Accepts plain arrays or `jStat` instances on the facade, and is also exported as the tree-shakeable pure-core function `welchDof`. Uses shift- and scale-invariant variance evaluation to avoid intermediate overflow and underflow.
+
+If exactly one sample has zero variance and the other has positive variance, returns `n_other - 1`. Returns `NaN` if either sample has length `< 2`, contains non-finite values (`NaN`, `Infinity`, `-Infinity`), overflows variance, or if both samples have zero variance.
+
+### jStat.welchDof( s1, n1, s2, n2 )
+
+Returns the exact unrounded Welch-Satterthwaite degrees of freedom directly from sample standard deviations `s1`, `s2` (`>= 0`, finite, not both `0`) and sample sizes `n1`, `n2` (`>= 2`, finite). Scale-invariant via `max(s1, s2)` normalization. Returns `NaN` if `s1 < 0`, `s2 < 0`, `n1 < 2`, `n2 < 2`, any argument is non-finite, or `s1 === 0 && s2 === 0`.
+
+### jStat.welchttest( array1, array2, sides )
+
+Returns the p-value of Welch's unequal-variance two-sample t-test for independent samples `array1` and `array2`, computed using exact unrounded Welch-Satterthwaite degrees of freedom and cancellation-free Student's t survival tails (`studentt.sf`). Matches R `t.test(a, b, var.equal = FALSE)$p.value` and SciPy `scipy.stats.ttest_ind(a, b, equal_var=False)`.
+
+`sides` defaults to `2` (two-sided p-value `2 * P(T > |t|)`); pass `sides = 1` for a one-sided tail p-value (`P(T > |t|)`). When both samples have zero variance (constant arrays), returns `mean1 === mean2 ? 1 : 0` (for both `sides = 1` and `sides = 2`). Returns `NaN` if either array has length `< 2`, contains non-finite elements, or overflows variance.
+
+### jStat.ttest2( array1, array2, sides, equalVar )
+
+Returns the p-value of an independent two-sample t-test for `array1` and `array2`. Defaults to `sides = 2` and `equalVar = false`, performing Welch's unequal-variance t-test identically to `jStat.welchttest( array1, array2, sides )`. Pass `equalVar === true` to perform Student's pooled equal-variance two-sample t-test with `df = n1 + n2 - 2` (whose two-sided p-value matches `jStat.anovaftest( array1, array2 )`).
+
+Shares the same zero-variance degenerate behavior (`mean1 === mean2 ? 1 : 0` for both `sides = 1` and `sides = 2`) and invalid-input `NaN` guards (length `< 2`, non-finite elements, or variance overflow).
+
+    // Two-sample Welch and pooled Student t-test examples (#256 dataset)
+    var a = [0, 5, 29, 3, 4],
+        b = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+
+    jStat.welchDof( a, b ); // 4.154605213705262
+    jStat.welchDof( jStat.stdev( a, true ), a.length, jStat.stdev( b, true ), b.length );
+    // 4.154605213705262
+    jStat.welchttest( a, b ); // 0.4722423667839748
+    jStat.welchttest( a, b, 1 ); // 0.2361211833919874
+    jStat.ttest2( a, b ); // 0.4722423667839748 (Welch default, equalVar = false)
+    jStat.ttest2( a, b, 2, true ); // 0.28048607510982426 (pooled Student t-test)
+
+    // Pure-core ESM named exports
+    import { welchDof, welchttest, ttest2 } from 'jstat';
+
+    welchDof( a, b ); // 4.154605213705262
+    welchttest( a, b ); // 0.4722423667839748
+    ttest2( a, b, 2, true ); // 0.28048607510982426
+
 ## F Statistics
 
 ### jStat.anovafscore( array1, array2, ..., arrayn )

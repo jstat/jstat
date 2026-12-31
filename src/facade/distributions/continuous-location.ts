@@ -4,10 +4,11 @@ import {
   lognormal,
   noncentralt,
   normal,
+  skewnormal,
   studentt,
 } from '../../core/distributions/index.ts';
 import type { JStatBuilderTarget } from '../types.ts';
-import { bindSampler1, bindSampler2, createDistribution } from './factory.ts';
+import { bindSampler1, bindSampler2, bindSampler3, createDistribution } from './factory.ts';
 
 function attachNormal(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'normal'>(jStat, {
@@ -103,9 +104,27 @@ function attachNoncentralt(jStat: JStatBuilderTarget): void {
   jStat.fn.noncentralt = boundFactory;
 }
 
+function attachSkewnormal(jStat: JStatBuilderTarget): void {
+  const { ctor, boundFactory } = createDistribution<'skewnormal'>(jStat, {
+    pdf: skewnormal.pdf,
+    cdf: skewnormal.cdf,
+    sf: skewnormal.sf,
+    logpdf: skewnormal.logpdf,
+    inv: skewnormal.inv,
+    mean: skewnormal.mean,
+    median: skewnormal.median,
+    mode: skewnormal.mode,
+    sample: bindSampler3(jStat, skewnormal.sample),
+    variance: skewnormal.variance,
+  });
+  jStat.skewnormal = ctor;
+  jStat.fn.skewnormal = boundFactory;
+}
+
 /**
- * Attaches the 6 continuous location-scale family distributions
- * (`normal`, `lognormal`, `cauchy`, `laplace`, `studentt`, `noncentralt`) onto `jStat` and `jStat.fn`.
+ * Attaches the 7 continuous location-scale family distributions
+ * (`normal`, `lognormal`, `cauchy`, `laplace`, `studentt`, `noncentralt`, `skewnormal`)
+ * onto `jStat` and `jStat.fn`.
  */
 export function attachContinuousLocationDistributions(jStat: JStatBuilderTarget): void {
   attachNormal(jStat);
@@ -114,4 +133,5 @@ export function attachContinuousLocationDistributions(jStat: JStatBuilderTarget)
   attachLaplace(jStat);
   attachStudentt(jStat);
   attachNoncentralt(jStat);
+  attachSkewnormal(jStat);
 }

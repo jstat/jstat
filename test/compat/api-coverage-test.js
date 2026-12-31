@@ -78,10 +78,12 @@ const DISTRIBUTION_TEST_FILES = Object.freeze(
     laplace: 'test/distribution/laplace-test.js',
     lognormal: 'test/distribution/lognormal-test.js',
     negbin: 'test/distribution/neg-bin-test.js',
+    noncentralF: 'test/distribution/noncentral-f-test.js',
     noncentralt: 'test/distribution/noncentralt-test.js',
     normal: 'test/distribution/normal-test.js',
     pareto: 'test/distribution/pareto-test.js',
     poisson: 'test/distribution/poisson-test.js',
+    skewnormal: 'test/distribution/skewnormal-test.js',
     studentt: 'test/distribution/student-t-test.js',
     triangular: 'test/distribution/triangular-test.js',
     tukey: 'test/distribution/tukey-test.js',
@@ -670,12 +672,12 @@ describe('public API coverage audit', () => {
     assert.deepEqual(Object.keys(DISTRIBUTION_TEST_FILES).sort(compareLex), EXPECTED_DISTRIBUTION_NAMES);
   });
 
-  test('all 179 callable static functions are covered in the behavioral suite', () => {
-    assert.equal(CALLABLE_STATIC_KEYS.length, 179);
+  test('all 185 callable static functions are covered in the behavioral suite', () => {
+    assert.equal(CALLABLE_STATIC_KEYS.length, 185);
     const result = auditStaticFunctions(SUITE_FILES);
     assert.deepEqual(result.invalidAliases, [], `Invalid static aliases: ${result.invalidAliases.join(', ')}`);
     assert.deepEqual(result.uncovered, [], `Uncovered static functions: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 179);
+    assert.equal(result.covered.size, 185);
   });
 
   test('all 5 utils functions and 1 models function are covered in the behavioral suite', () => {
@@ -685,21 +687,21 @@ describe('public API coverage audit', () => {
     assert.equal(result.covered.size, 6);
   });
 
-  test('all 103 callable V2 prototype methods are covered with strict receiver binding', () => {
-    assert.equal(CALLABLE_PROTOTYPE_KEYS.length, 103);
+  test('all 105 callable V2 prototype methods are covered with strict receiver binding', () => {
+    assert.equal(CALLABLE_PROTOTYPE_KEYS.length, 105);
     const result = auditPrototypeMethods(SUITE_FILES);
     assert.deepEqual(result.invalidAliases, [], `Invalid prototype table aliases: ${result.invalidAliases.join(', ')}`);
     assert.deepEqual(result.uncovered, [], `Uncovered prototype methods: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 103);
+    assert.equal(result.covered.size, 105);
   });
 
-  test('all 192 distribution static methods are covered in the behavioral suite', () => {
+  test('all 210 distribution static methods are covered in the behavioral suite', () => {
     const result = auditDistributionStaticMethods(SUITE_FILES);
     assert.deepEqual(result.uncovered, [], `Uncovered distribution statics: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 192);
+    assert.equal(result.covered.size, 210);
   });
 
-  test('all 230 distribution prototype methods (23 x 10) are covered in the behavioral suite', () => {
+  test('all 250 distribution prototype methods (25 x 10) are covered in the behavioral suite', () => {
     const result = auditDistributionProtoMethods(SUITE_FILES);
     assert.deepEqual(
       result.invalidAliases,
@@ -707,7 +709,7 @@ describe('public API coverage audit', () => {
       `Invalid distribution prototype table entries: ${result.invalidAliases.join(', ')}`
     );
     assert.deepEqual(result.uncovered, [], `Uncovered distribution prototype methods: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 230);
+    assert.equal(result.covered.size, 250);
   });
 });
 

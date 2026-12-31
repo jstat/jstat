@@ -10,3 +10,5 @@ export type {
   ExponentialDistribution,
   WeibullDistribution,
 } from './continuous-gamma/exponential-weibull-centralf.ts';
+export { noncentralF } from './continuous-gamma/noncentralf.ts';
+export type { NoncentralFDistribution } from './continuous-gamma/noncentralf.ts';

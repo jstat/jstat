@@ -4,10 +4,11 @@ import {
   exponential,
   gamma,
   invgamma,
+  noncentralF,
   weibull,
 } from '../../core/distributions/index.ts';
 import type { JStatBuilderTarget } from '../types.ts';
-import { bindSampler1, bindSampler2, createDistribution } from './factory.ts';
+import { bindSampler1, bindSampler2, bindSampler3, createDistribution } from './factory.ts';
 
 function attachGamma(jStat: JStatBuilderTarget): void {
   const { ctor, boundFactory } = createDistribution<'gamma'>(jStat, {
@@ -108,9 +109,25 @@ function attachCentralF(jStat: JStatBuilderTarget): void {
   jStat.fn.centralF = boundFactory;
 }
 
+function attachNoncentralF(jStat: JStatBuilderTarget): void {
+  const { ctor, boundFactory } = createDistribution<'noncentralF'>(jStat, {
+    pdf: noncentralF.pdf,
+    cdf: noncentralF.cdf,
+    sf: noncentralF.sf,
+    logpdf: noncentralF.logpdf,
+    inv: noncentralF.inv,
+    mean: noncentralF.mean,
+    sample: bindSampler3(jStat, noncentralF.sample),
+    variance: noncentralF.variance,
+  });
+  jStat.noncentralF = ctor;
+  jStat.fn.noncentralF = boundFactory;
+}
+
 /**
- * Attaches the 6 continuous gamma-family distributions
- * (`gamma`, `invgamma`, `chisquare`, `exponential`, `weibull`, `centralF`) onto `jStat` and `jStat.fn`.
+ * Attaches the 7 continuous gamma-family distributions
+ * (`gamma`, `invgamma`, `chisquare`, `exponential`, `weibull`, `centralF`, `noncentralF`)
+ * onto `jStat` and `jStat.fn`.
  */
 export function attachContinuousGammaDistributions(jStat: JStatBuilderTarget): void {
   attachGamma(jStat);
@@ -119,4 +136,5 @@ export function attachContinuousGammaDistributions(jStat: JStatBuilderTarget): v
   attachExponential(jStat);
   attachWeibull(jStat);
   attachCentralF(jStat);
+  attachNoncentralF(jStat);
 }

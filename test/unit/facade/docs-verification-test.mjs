@@ -17,8 +17,8 @@ const PKG_VERSION = JSON.parse(
 
 const ALL_DISTRIBUTIONS = (
   'arcsine beta binomial cauchy centralF chisquare exponential gamma hypgeom invgamma ' +
-  'kumaraswamy laplace lognormal negbin noncentralt normal pareto poisson studentt ' +
-  'triangular tukey uniform weibull'
+  'kumaraswamy laplace lognormal negbin noncentralF noncentralt normal pareto poisson ' +
+  'skewnormal studentt triangular tukey uniform weibull'
 ).split(' ');
 
 const M08_DISTRIBUTION_ANCHORS = [
@@ -30,6 +30,33 @@ const M08_DISTRIBUTION_ANCHORS = [
   'jStat.laplace.sf',
   'jStat.tukey.sf',
 ];
+
+const M09_DISTRIBUTION_ANCHORS = [
+  'jStat.skewnormal',
+  'jStat.skewnormal.pdf',
+  'jStat.skewnormal.logpdf',
+  'jStat.skewnormal.cdf',
+  'jStat.skewnormal.sf',
+  'jStat.skewnormal.inv',
+  'jStat.skewnormal.mean',
+  'jStat.skewnormal.median',
+  'jStat.skewnormal.mode',
+  'jStat.skewnormal.sample',
+  'jStat.skewnormal.variance',
+  'jStat.noncentralF',
+  'jStat.noncentralF.pdf',
+  'jStat.noncentralF.logpdf',
+  'jStat.noncentralF.cdf',
+  'jStat.noncentralF.sf',
+  'jStat.noncentralF.inv',
+  'jStat.noncentralF.mean',
+  'jStat.noncentralF.sample',
+  'jStat.noncentralF.variance',
+];
+
+const M09_TEST_ANCHORS = ['jStat.welchDof', 'jStat.welchttest', 'jStat.ttest2'];
+
+const M09_LINALG_ANCHORS = ['optimize'];
 
 function assertAnchorPair(html, fileName, anchor) {
   assert.equal(html.includes(`id="${anchor}"`), true, `${fileName} must render id="${anchor}"`);
@@ -54,6 +81,17 @@ const STALE_DOC_RULES = [
 
 function readDoc(relPath) {
   return fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+}
+
+function sliceSection(doc, startHeading, endHeading) {
+  const start = doc.indexOf(startHeading);
+  assert.ok(start >= 0, `expected section heading "${startHeading}"`);
+  const end = endHeading ? doc.indexOf(endHeading, start + startHeading.length) : doc.length;
+  assert.ok(
+    end > start,
+    `expected closing heading "${String(endHeading)}" after "${startHeading}"`
+  );
+  return doc.slice(start, end);
 }
 
 function findStaleMatches(filePath, content, rules) {
@@ -175,9 +213,16 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
     }
   });
 
-  test('documents M08 additive APIs, updated export counts, and ADR-009 supersession', () => {
-    assert.match(readme, /\b182 static keys\b/);
-    assert.match(readme, /\b183 pure-core\b/);
+  test('documents M08 and M09 additive APIs, updated export counts, and ADR-009 supersession', () => {
+    assert.match(readme, /\b188 static keys\b/);
+    assert.match(readme, /\b106 enumerable prototype keys\b/);
+    assert.match(readme, /\b25 probability distributions\b/);
+    assert.match(readme, /\b189 pure-core\b/);
+    assert.match(readme, /\b23 samplers\b/);
+    assert.match(readme, /\b20 methods across 18 distributions\b/);
+    assert.match(readme, /\b210 static distribution methods\b/);
+
+    // M08 APIs and contracts
     assert.match(readme, /\buppRegGamma\b/);
     assert.match(readme, /\bbinomial\.inv\b/);
     assert.match(readme, /1e-12[\s\S]*lower integer count/i);
@@ -189,8 +234,29 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
     assert.match(readme, /tukey[\s\S]*omits[\s\S]*logpdf/i);
     assert.match(readme, /supersed(?:es|ing)\s+`ADR-009`/i);
 
+    // M09 APIs and contracts
+    assert.match(readme, /\bskewnormal\b/);
+    assert.match(readme, /\bskewnormal\.sample\b/);
+    assert.match(readme, /\bnoncentralF\b/);
+    assert.match(readme, /\bnoncentralF\.sample\b/);
+    assert.match(readme, /noncentralF[\s\S]*omitt(?:ing|s)[\s\S]*median[\s\S]*mode/i);
+    assert.match(readme, /\bwelchDof\b/);
+    assert.match(readme, /\bwelchttest\b/);
+    assert.match(readme, /\bttest2\b/);
+    assert.match(readme, /\boptimize\b/);
+    assert.match(readme, /\bOptimizeOptions\b/);
+    assert.match(readme, /\bOptimizeResult\b/);
+
+    // Reject stale M07 and M08 counts
     assert.doesNotMatch(readme, /\b181 static keys\b/);
+    assert.doesNotMatch(readme, /\b182 static keys\b/);
     assert.doesNotMatch(readme, /\b182 pure-core\b/);
+    assert.doesNotMatch(readme, /\b183 pure-core\b/);
+    assert.doesNotMatch(readme, /\b104 enumerable prototype keys\b/);
+    assert.doesNotMatch(readme, /\b23 probability distributions\b/);
+    assert.doesNotMatch(readme, /\b21 samplers\b/);
+    assert.doesNotMatch(readme, /\b18 methods across 16 distributions\b/);
+    assert.doesNotMatch(readme, /\b192 static distribution methods\b/);
   });
 });
 
@@ -290,6 +356,180 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
     assert.match(distributions, /normal\(\s*0,\s*1\s*\)\.logpdf\(\)/);
     assert.match(distributions, /1 - (?:jStat\.)?tukey\.cdf/);
     assert.match(distributions, /tukey[\s\S]*omits[\s\S]*logpdf/i);
+  });
+
+  test('documents M09 distributions, Welch two-sample t-tests, and optimize APIs', () => {
+    assert.equal(ALL_DISTRIBUTIONS.length, 25);
+
+    const distributions = readDoc('doc/md/distributions.md');
+    assert.match(distributions, /\b25 distributions\b/);
+    assert.match(
+      distributions,
+      /\b24 continuous and discrete distributions with direct tail evaluators\b/
+    );
+    assert.match(distributions, /\bAll 24 distributions that define `pdf` also define `logpdf`/);
+    assert.match(distributions, /\bother 24 distributions\b/);
+    assert.doesNotMatch(distributions, /\b23 distributions\b/);
+    assert.doesNotMatch(distributions, /\b22 continuous and discrete distributions\b/);
+    assert.doesNotMatch(distributions, /\bAll 22 distributions\b/);
+    assert.doesNotMatch(distributions, /\bother 22 distributions\b/);
+
+    // skewnormal: section + all 10 method headings + qualified alpha === 0 reduction + rng note
+    const skewnormalSection = sliceSection(
+      distributions,
+      '### jStat.skewnormal( location, scale, alpha )',
+      '### jStat.pareto( scale, shape )'
+    );
+    const skewnormalInvSection = sliceSection(
+      skewnormalSection,
+      '#### jStat.skewnormal.inv( p, location, scale, alpha )',
+      '#### jStat.skewnormal.mean( location, scale, alpha )'
+    );
+    assert.match(skewnormalSection, /^### jStat\.skewnormal\( location, scale, alpha \)$/m);
+    for (const method of [
+      'pdf',
+      'logpdf',
+      'cdf',
+      'sf',
+      'inv',
+      'mean',
+      'median',
+      'mode',
+      'sample',
+      'variance',
+    ]) {
+      assert.match(
+        skewnormalSection,
+        new RegExp(`^#### jStat\\.skewnormal\\.${method}\\(`, 'm'),
+        `distributions.md must document jStat.skewnormal.${method}`
+      );
+    }
+    assert.match(skewnormalSection, /alpha === 0[\s\S]*jStat\.normal/);
+    assert.match(skewnormalSection, /0 < p < 1[\s\S]*-Infinity[\s\S]*Infinity/);
+    assert.doesNotMatch(skewnormalSection, /all methods reduce to `jStat\.normal/);
+    assert.match(
+      skewnormalInvSection,
+      /`-Infinity` at `p === 0`, `Infinity` at `p === 1`[\s\S]*normal\.inv` for `0 < p < 1` when `alpha === 0`/
+    );
+    assert.doesNotMatch(skewnormalInvSection, /reduces to `normal\.inv` when `alpha === 0`/);
+    assert.match(skewnormalSection, /skewnormal\.sample\(\s*0,\s*1,\s*4,\s*Math\.random\s*\)/);
+    assert.match(skewnormalSection, /skewnormal\(\s*0,\s*1,\s*4\s*\)\.logpdf\(\)/);
+
+    // noncentralF: section + all 8 method headings + omitted median/mode + reduction + rng note
+    const noncentralFSection = sliceSection(
+      distributions,
+      '### jStat.noncentralF( df1, df2, ncp )',
+      '### jStat.cauchy( local, scale )'
+    );
+    assert.match(noncentralFSection, /^### jStat\.noncentralF\( df1, df2, ncp \)$/m);
+    for (const method of ['pdf', 'logpdf', 'cdf', 'sf', 'inv', 'mean', 'sample', 'variance']) {
+      assert.match(
+        noncentralFSection,
+        new RegExp(`^#### jStat\\.noncentralF\\.${method}\\(`, 'm'),
+        `distributions.md must document jStat.noncentralF.${method}`
+      );
+    }
+    assert.doesNotMatch(noncentralFSection, /^#### jStat\.noncentralF\.median/m);
+    assert.doesNotMatch(noncentralFSection, /^#### jStat\.noncentralF\.mode/m);
+    assert.match(noncentralFSection, /ncp === 0[\s\S]*jStat\.centralF/);
+    assert.match(noncentralFSection, /noncentralF[\s\S]*omits[\s\S]*median[\s\S]*mode/i);
+    assert.match(noncentralFSection, /noncentralF\.sample\(\s*5,\s*10,\s*4,\s*Math\.random\s*\)/);
+
+    // test.md: Welch / ttest2 under ## T Statistics with per-section NaN & degenerate contracts
+    const testDoc = readDoc('doc/md/test.md');
+    const tStatsSection = sliceSection(testDoc, '## T Statistics', '## F Statistics');
+    const welchArrSection = sliceSection(
+      tStatsSection,
+      '### jStat.welchDof( array1, array2 )',
+      '### jStat.welchDof( s1, n1, s2, n2 )'
+    );
+    const welchSummarySection = sliceSection(
+      tStatsSection,
+      '### jStat.welchDof( s1, n1, s2, n2 )',
+      '### jStat.welchttest( array1, array2, sides )'
+    );
+    const welchTSection = sliceSection(
+      tStatsSection,
+      '### jStat.welchttest( array1, array2, sides )',
+      '### jStat.ttest2( array1, array2, sides, equalVar )'
+    );
+    const ttest2Section = sliceSection(
+      tStatsSection,
+      '### jStat.ttest2( array1, array2, sides, equalVar )',
+      null
+    );
+
+    assert.match(welchArrSection, /unrounded Welch-Satterthwaite/i);
+    assert.match(welchArrSection, /Returns `NaN`[\s\S]*length `< 2`/);
+    assert.match(welchArrSection, /non-finite[\s\S]*both samples have zero variance/i);
+
+    assert.match(welchSummarySection, /unrounded Welch-Satterthwaite/i);
+    assert.match(
+      welchSummarySection,
+      /Returns `NaN` if `s1 < 0`, `s2 < 0`, `n1 < 2`, `n2 < 2`[\s\S]*non-finite[\s\S]*`s1 === 0 && s2 === 0`/
+    );
+
+    assert.match(welchTSection, /unrounded Welch-Satterthwaite/i);
+    assert.match(welchTSection, /`sides` defaults to `2`/);
+    assert.match(welchTSection, /mean1 === mean2 \? 1 : 0/);
+    assert.match(welchTSection, /Returns `NaN`[\s\S]*length `< 2`[\s\S]*non-finite/i);
+
+    assert.match(ttest2Section, /sides = 2[\s\S]*equalVar = false/);
+    assert.match(ttest2Section, /equalVar === true[\s\S]*pooled/i);
+    assert.match(ttest2Section, /mean1 === mean2 \? 1 : 0/);
+    assert.match(ttest2Section, /invalid-input `NaN` guards[\s\S]*length `< 2`[\s\S]*non-finite/i);
+    assert.match(ttest2Section, /\[0, 5, 29, 3, 4\]/);
+    assert.match(ttest2Section, /4\.154605213705262/);
+
+    // linear-algebra.md: scoped optimize section, options/result fields, NaN contract, all examples
+    const linearAlgebra = readDoc('doc/md/linear-algebra.md');
+    const optimizeSection = sliceSection(
+      linearAlgebra,
+      '### optimize( f, lower, upper, options )',
+      '### PCA()'
+    );
+    assert.match(optimizeSection, /^### optimize\( f, lower, upper, options \)$/m);
+    assert.match(optimizeSection, /Brent/i);
+    assert.match(optimizeSection, /stats::optimize/);
+    assert.match(optimizeSection, /number shorthand for `\{ tol: number \}`/);
+    assert.match(optimizeSection, /\bOptimizeOptions\b/);
+    for (const optField of ['tol', 'maximum', 'maxIter']) {
+      assert.match(
+        optimizeSection,
+        new RegExp(`^\\* \`${optField}\``, 'm'),
+        `optimize section must document OptimizeOptions.${optField}`
+      );
+    }
+    assert.match(
+      optimizeSection,
+      /`OptimizeResult`[\s\S]*`\{ x, objective, minimum, maximum, iterations, converged \}`/
+    );
+    for (const resField of ['x', 'objective', 'minimum', 'maximum', 'iterations', 'converged']) {
+      assert.match(
+        optimizeSection,
+        new RegExp(`^\\* \`${resField}\`:`, 'm'),
+        `optimize section must document OptimizeResult.${resField}`
+      );
+    }
+    assert.match(optimizeSection, /\bRangeError\b/);
+    assert.match(optimizeSection, /lower === upper/);
+    assert.match(
+      optimizeSection,
+      /If `f` returns `NaN`[\s\S]*terminates immediately with `converged: false`[\s\S]*best prior iterate[\s\S]*`objective` can be infinite/
+    );
+    assert.doesNotMatch(optimizeSection, /best prior finite iterate/);
+    assert.match(
+      optimizeSection,
+      /jStat\.optimize\(\s*function\(\s*x\s*\)\s*\{\s*return Math\.pow\(\s*x - 1 \/ 3,\s*2\s*\);\s*\},\s*0,\s*1\s*\);/
+    );
+    assert.match(
+      optimizeSection,
+      /jStat\.optimize\(\s*function\(\s*x\s*\)\s*\{\s*return jStat\.normal\.pdf\(\s*x,\s*2\.5,\s*1\.2\s*\);\s*\},\s*-5,\s*10,\s*\{\s*maximum:\s*true\s*\}\s*\);/
+    );
+    assert.match(
+      optimizeSection,
+      /optimize\(\s*\(\s*x\s*\)\s*=>\s*Math\.cos\(\s*x\s*\),\s*0,\s*2 \* Math\.PI,\s*1e-10\s*\);/
+    );
   });
 
   test('README.md and doc/md/*.md contain zero stale references or fences in doc/md', () => {
@@ -393,9 +633,85 @@ describe('build/doctool.js isolated HTML rendering verification', () => {
         }
 
         if (baseName === 'distributions' || baseName === 'all') {
-          for (const anchor of M08_DISTRIBUTION_ANCHORS) {
+          for (const anchor of [...M08_DISTRIBUTION_ANCHORS, ...M09_DISTRIBUTION_ANCHORS]) {
             assertAnchorPair(html, fileName, anchor);
           }
+          assert.equal(
+            html.includes('id="jStat.noncentralF.median"'),
+            false,
+            `${fileName} must not render id="jStat.noncentralF.median"`
+          );
+          assert.equal(
+            html.includes('id="jStat.noncentralF.mode"'),
+            false,
+            `${fileName} must not render id="jStat.noncentralF.mode"`
+          );
+          const codeBlocks = Array.from(
+            html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+            (m) => m[1]
+          );
+          assert.equal(
+            codeBlocks.some((block) => block.includes('skewnormal')),
+            true,
+            `${fileName} must render skewnormal inside a <pre><code> block`
+          );
+          assert.equal(
+            codeBlocks.some((block) => block.includes('noncentralF')),
+            true,
+            `${fileName} must render noncentralF inside a <pre><code> block`
+          );
+        }
+
+        if (baseName === 'test' || baseName === 'all') {
+          for (const anchor of M09_TEST_ANCHORS) {
+            assertAnchorPair(html, fileName, anchor);
+          }
+          const codeBlocks = Array.from(
+            html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+            (m) => m[1]
+          );
+          for (const sym of ['welchDof', 'welchttest', 'ttest2']) {
+            assert.equal(
+              codeBlocks.some((block) => block.includes(sym)),
+              true,
+              `${fileName} must render ${sym} inside a <pre><code> block`
+            );
+          }
+        }
+
+        if (baseName === 'linear-algebra' || baseName === 'all') {
+          for (const anchor of M09_LINALG_ANCHORS) {
+            assertAnchorPair(html, fileName, anchor);
+          }
+          const codeBlocks = Array.from(
+            html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+            (m) => m[1]
+          );
+          assert.equal(
+            codeBlocks.some((block) =>
+              block.includes(
+                'jStat.optimize( function( x ) { return Math.pow( x - 1 / 3, 2 ); }, 0, 1 );'
+              )
+            ),
+            true,
+            `${fileName} must render optimize minimization example inside a <pre><code> block`
+          );
+          assert.equal(
+            codeBlocks.some((block) =>
+              /jStat\.optimize\(\s*function\(\s*x\s*\)\s*\{\s*return jStat\.normal\.pdf\(\s*x,\s*2\.5,\s*1\.2\s*\);\s*\},\s*-5,\s*10,\s*\{\s*maximum:\s*true\s*\}\s*\);/.test(
+                block
+              )
+            ),
+            true,
+            `${fileName} must render optimize maximization example inside a <pre><code> block`
+          );
+          assert.equal(
+            codeBlocks.some((block) =>
+              block.includes('optimize( ( x ) =&gt; Math.cos( x ), 0, 2 * Math.PI, 1e-10 );')
+            ),
+            true,
+            `${fileName} must render optimize numeric tolerance shorthand example inside a <pre><code> block`
+          );
         }
 
         if (baseName === 'overview' || baseName === 'all') {

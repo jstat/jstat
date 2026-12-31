@@ -81,9 +81,9 @@ jStat 2.0 ships ES2020 bundles (modern browsers and Node.js 14+ runtime floor) w
 
 ### Pure Core Named Exports
 
-The 182 pure-core named exports in `src/index.ts` never mutate global state or read `Math.random` implicitly (`ADR-006`):
+The 189 pure-core named exports in `src/index.ts` never mutate global state or read `Math.random` implicitly (`ADR-006`):
 
-* **Explicit `rng` on samplers:** All 21 pure-core samplers (`rand`, `randn`, `randg`, and all 18 distribution sampler methods including `normal.sample`, `poisson.sample`, `poisson.sampleSmall`, and `poisson.sampleLarge`) accept an explicit `rng: () => number` parameter and throw `TypeError` if omitted. The `jStat` facade keeps exact 1.x signatures and reads `jStat._random_fn` (configurable via `jStat.setRandom(fn)`).
+* **Explicit `rng` on samplers:** All 23 pure-core samplers (`rand`, `randn`, `randg`, and all 20 distribution sampler methods across 18 distributions including `normal.sample`, `skewnormal.sample`, `noncentralF.sample`, `poisson.sample`, `poisson.sampleSmall`, and `poisson.sampleLarge`) accept an explicit `rng: () => number` parameter and throw `TypeError` if omitted. The `jStat` facade keeps exact 1.x signatures and reads `jStat._random_fn` (configurable via `jStat.setRandom(fn)`).
 * **Options object on `rungekutta`:** Named `rungekutta` takes `{ f, h, p, t0, u0, order }` (`RungeKuttaOptions`, with `order` equal to `2` or `4`), while `jStat.rungekutta( f, h, p, t_j, u_j, order )` keeps the 1.x 6-argument signature.
 
 Example using pure-core named exports:

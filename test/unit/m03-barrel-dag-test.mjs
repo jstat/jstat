@@ -30,14 +30,14 @@ const EXPECTED_GROUP_EXPORTS = [
   {
     file: 'continuous-location.ts',
     mod: locationBarrel,
-    names: ['cauchy', 'laplace', 'lognormal', 'noncentralt', 'normal', 'studentt'],
-    expectedMethodCount: 52,
+    names: ['cauchy', 'laplace', 'lognormal', 'noncentralt', 'normal', 'skewnormal', 'studentt'],
+    expectedMethodCount: 62,
   },
   {
     file: 'continuous-gamma.ts',
     mod: gammaBarrel,
-    names: ['centralF', 'chisquare', 'exponential', 'gamma', 'invgamma', 'weibull'],
-    expectedMethodCount: 57,
+    names: ['centralF', 'chisquare', 'exponential', 'gamma', 'invgamma', 'noncentralF', 'weibull'],
+    expectedMethodCount: 65,
   },
   {
     file: 'continuous-bounded.ts',
@@ -68,16 +68,20 @@ const EXPECTED_DISTRIBUTION_TYPE_NAMES = [
   'LaplaceDistribution',
   'LognormalDistribution',
   'NegbinDistribution',
+  'NoncentralFDistribution',
   'NoncentraltDistribution',
   'NormalDistribution',
   'ParetoDistribution',
   'PoissonDistribution',
+  'SkewnormalDistribution',
   'StudenttDistribution',
   'TriangularDistribution',
   'TukeyDistribution',
   'UniformDistribution',
   'WeibullDistribution',
 ];
+
+const V2_ONLY_DISTRIBUTIONS = new Set(['noncentralF', 'skewnormal']);
 
 const V2_ADDED_DISTRIBUTION_STATIC_METHODS = {
   arcsine: ['logpdf', 'sf'],
@@ -94,10 +98,12 @@ const V2_ADDED_DISTRIBUTION_STATIC_METHODS = {
   laplace: ['logpdf', 'sf'],
   lognormal: ['logpdf', 'sf'],
   negbin: ['logpdf', 'sf'],
+  noncentralF: ['cdf', 'inv', 'logpdf', 'mean', 'pdf', 'sample', 'sf', 'variance'],
   noncentralt: ['inv', 'logpdf', 'sf'],
   normal: ['logpdf', 'sf'],
   pareto: ['logpdf', 'sf'],
   poisson: ['logpdf', 'sf'],
+  skewnormal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   studentt: ['logpdf', 'sf'],
   triangular: ['logpdf', 'sf'],
   tukey: ['sf'],
@@ -121,10 +127,17 @@ const FORBIDDEN_LEAKED_HELPERS = [
   'cauchyLogpdf',
   'cauchySf',
   'centralFCdf',
+  'centralFInvDirect',
   'centralFLogpdf',
+  'centralFLogpdfDirect',
+  'centralFPdfDirect',
+  'centralFSampleDirect',
   'centralFSf',
+  'centralFSfDirect',
   'chisquareLogpdf',
   'chisquareSf',
+  'computeBetaArgs',
+  'evalBetaCdf',
   'evalPoly',
   'exactBetaCf',
   'exactBinomialCdf',
@@ -134,6 +147,7 @@ const FORBIDDEN_LEAKED_HELPERS = [
   'exactIbetaSmallBComplement',
   'exponentialLogpdf',
   'exponentialSf',
+  'findSeriesPeak',
   'gammaLogpdf',
   'gammaSf',
   'hypgeomLogMass',
@@ -142,20 +156,37 @@ const FORBIDDEN_LEAKED_HELPERS = [
   'invgammaLogpdf',
   'invgammaSf',
   'isInvalidHypgeomParams',
+  'klTerm',
   'kumaraswamyLogpdf',
   'kumaraswamySf',
   'laplaceLogpdf',
   'laplaceSf',
   'laplaceSign',
+  'logBetaDensityTerm',
   'logBinomMass',
   'logGamma1p',
   'logGammaRatioSmallB',
+  'logNormalCdf',
+  'logPoissonWeight',
   'lognormalLogpdf',
   'lognormalSf',
   'lowRegGammaLargeStable',
   'lowRegGammaTemme',
   'negbinLogpdf',
   'negbinSf',
+  'noncentralFCdf',
+  'noncentralFCdfSfPositive',
+  'noncentralFCdfSfQuad',
+  'noncentralFInv',
+  'noncentralFInvPositive',
+  'noncentralFLogpdf',
+  'noncentralFLogpdfPositive',
+  'noncentralFLogpdfQuad',
+  'noncentralFMean',
+  'noncentralFPdf',
+  'noncentralFSample',
+  'noncentralFSf',
+  'noncentralFVariance',
   'noncentraltCdfCore',
   'noncentraltInv',
   'noncentraltInvCore',
@@ -167,12 +198,28 @@ const FORBIDDEN_LEAKED_HELPERS = [
   'normalInv',
   'normalLogpdf',
   'normalSf',
+  'owensT',
   'paretoLogpdf',
   'paretoSf',
   'poissonBd0',
   'poissonLogpdf',
+  'poissonSampleDirect',
   'poissonSf',
   'poissonStirlerr',
+  'regGammaTail',
+  'skewnormalCdf',
+  'skewnormalInv',
+  'skewnormalLogpdf',
+  'skewnormalLowerTail',
+  'skewnormalMean',
+  'skewnormalMedian',
+  'skewnormalMode',
+  'skewnormalModeZ',
+  'skewnormalPdf',
+  'skewnormalSample',
+  'skewnormalSf',
+  'skewnormalVariance',
+  'stableBetaln',
   'stirlerr',
   'studenttCdf',
   'studenttInv',
@@ -201,10 +248,16 @@ const EXPECTED_DISTRIBUTION_FILES = [
   'distributions/continuous-gamma.ts',
   'distributions/continuous-gamma/exponential-weibull-centralf.ts',
   'distributions/continuous-gamma/gamma-invgamma-chisquare.ts',
+  'distributions/continuous-gamma/noncentralf-beta.ts',
+  'distributions/continuous-gamma/noncentralf-helpers.ts',
+  'distributions/continuous-gamma/noncentralf-quad.ts',
+  'distributions/continuous-gamma/noncentralf.ts',
   'distributions/continuous-location.ts',
   'distributions/continuous-location/laplace-studentt-noncentralt.ts',
   'distributions/continuous-location/noncentralt-helpers.ts',
   'distributions/continuous-location/normal-lognormal-cauchy.ts',
+  'distributions/continuous-location/owens-t.ts',
+  'distributions/continuous-location/skewnormal.ts',
   'distributions/discrete.ts',
   'distributions/discrete/binomial-negbin-hypgeom.ts',
   'distributions/discrete/poisson.ts',
@@ -222,10 +275,12 @@ const EXPECTED_SAMPLER_ARITIES = [
   ['invgamma', 'sample', 3],
   ['laplace', 'sample', 3],
   ['lognormal', 'sample', 3],
+  ['noncentralF', 'sample', 4],
   ['normal', 'sample', 3],
   ['poisson', 'sample', 2],
   ['poisson', 'sampleLarge', 2],
   ['poisson', 'sampleSmall', 2],
+  ['skewnormal', 'sample', 4],
   ['studentt', 'sample', 2],
   ['triangular', 'sample', 4],
   ['uniform', 'sample', 3],
@@ -655,7 +710,7 @@ function parseBarrelReexports(source) {
 }
 
 describe('M03 distributions 5-barrel export inventory and method surface', () => {
-  test('exports exact 23 distributions and 192 static methods (145 v1 + 47 v2) across all 5 barrels with zero helper leakage', () => {
+  test('exports exact 25 distributions and 210 static methods (145 v1 + 65 v2) across all 5 barrels with zero helper leakage', () => {
     const unionNames = [];
     let totalMethods = 0;
     let totalV1Methods = 0;
@@ -686,10 +741,8 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
         const v2AddedSet = new Set(v2Added);
         const expectedV1Methods = expectedMethods.filter((m) => !v2AddedSet.has(m));
         const actualMethods = Object.keys(distributionsIndex[distName]).sort(compareLex);
-        const v1Methods = Object.keys(jStat[distName]).sort(compareLex);
 
         assert.deepStrictEqual(actualMethods, expectedMethods, `core ${distName} method set`);
-        assert.deepStrictEqual(v1Methods, expectedV1Methods, `1.x ${distName} method set`);
         for (const methodName of expectedMethods) {
           assert.strictEqual(
             typeof distributionsIndex[distName][methodName],
@@ -697,19 +750,35 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
             `core ${distName}.${methodName}`
           );
         }
-        for (const methodName of expectedV1Methods) {
-          assert.strictEqual(
-            typeof jStat[distName][methodName],
-            'function',
-            `1.x ${distName}.${methodName}`
+
+        if (V2_ONLY_DISTRIBUTIONS.has(distName)) {
+          assert.deepStrictEqual(
+            expectedV1Methods,
+            [],
+            `v2-only ${distName} must have 0 v1 methods`
           );
-        }
-        for (const methodName of v2Added) {
           assert.strictEqual(
-            jStat[distName][methodName],
+            jStat[distName],
             undefined,
-            `1.x oracle must omit v2-added ${distName}.${methodName}`
+            `1.x oracle must omit v2-only distribution ${distName}`
           );
+        } else {
+          const v1Methods = Object.keys(jStat[distName]).sort(compareLex);
+          assert.deepStrictEqual(v1Methods, expectedV1Methods, `1.x ${distName} method set`);
+          for (const methodName of expectedV1Methods) {
+            assert.strictEqual(
+              typeof jStat[distName][methodName],
+              'function',
+              `1.x ${distName}.${methodName}`
+            );
+          }
+          for (const methodName of v2Added) {
+            assert.strictEqual(
+              jStat[distName][methodName],
+              undefined,
+              `1.x oracle must omit v2-added ${distName}.${methodName}`
+            );
+          }
         }
         groupMethodCount += expectedMethods.length;
         totalV1Methods += expectedV1Methods.length;
@@ -726,13 +795,13 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
 
     const indexKeys = Object.keys(distributionsIndex).sort(compareLex);
     assert.strictEqual(indexKeys.length, EXPECTED_DISTRIBUTION_COUNT);
-    assert.strictEqual(indexKeys.length, 23);
+    assert.strictEqual(indexKeys.length, 25);
     assert.deepStrictEqual(indexKeys, [...EXPECTED_DISTRIBUTION_NAMES]);
     assert.deepStrictEqual([...unionNames].sort(compareLex), [...EXPECTED_DISTRIBUTION_NAMES]);
-    assert.strictEqual(new Set(unionNames).size, 23);
-    assert.strictEqual(totalMethods, 192);
+    assert.strictEqual(new Set(unionNames).size, 25);
+    assert.strictEqual(totalMethods, 210);
     assert.strictEqual(totalV1Methods, 145);
-    assert.strictEqual(totalV2AddedMethods, 47);
+    assert.strictEqual(totalV2AddedMethods, 65);
     assert.strictEqual(distributionsIndex.tukey.logpdf, undefined);
 
     for (const helper of FORBIDDEN_LEAKED_HELPERS) {
@@ -745,17 +814,25 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
 
     for (const [distName, methodName, expectedCoreArity] of EXPECTED_SAMPLER_ARITIES) {
       const coreFn = distributionsIndex[distName][methodName];
-      const v1Fn = jStat[distName][methodName];
       assert.strictEqual(
         coreFn.length,
         expectedCoreArity,
         `${distName}.${methodName} core arity (ADR-006)`
       );
-      assert.strictEqual(
-        coreFn.length,
-        v1Fn.length + 1,
-        `${distName}.${methodName} core arity must equal v1 arity + 1 (explicit rng)`
-      );
+      if (V2_ONLY_DISTRIBUTIONS.has(distName)) {
+        assert.strictEqual(
+          jStat[distName],
+          undefined,
+          `1.x oracle must omit v2-only distribution ${distName}`
+        );
+      } else {
+        const v1Fn = jStat[distName][methodName];
+        assert.strictEqual(
+          coreFn.length,
+          v1Fn.length + 1,
+          `${distName}.${methodName} core arity must equal v1 arity + 1 (explicit rng)`
+        );
+      }
     }
 
     for (const distName of NON_SAMPLER_DISTRIBUTIONS) {
@@ -767,7 +844,7 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
     }
   });
 
-  test('src/core/distributions/index.ts uses strictly static named value and type re-exports for all 23 distributions', () => {
+  test('src/core/distributions/index.ts uses strictly static named value and type re-exports for all 25 distributions', () => {
     const source = fs.readFileSync(INDEX_PATH, 'utf8');
     const parsed = parseBarrelReexports(source);
 
@@ -825,6 +902,42 @@ describe('M03 pure-leaf DAG isolation and frozen 1.x oracle integrity', () => {
         .includes('distributions/continuous-location/normal-lognormal-cauchy.ts'),
       true
     );
+    assert.deepStrictEqual(graph.get('distributions/continuous-gamma/noncentralf.ts'), [
+      'distributions/continuous-gamma/exponential-weibull-centralf.ts',
+      'distributions/continuous-gamma/noncentralf-beta.ts',
+      'distributions/continuous-gamma/noncentralf-helpers.ts',
+      'distributions/continuous-gamma/noncentralf-quad.ts',
+      'special/samplers.ts',
+      'types.ts',
+    ]);
+    assert.deepStrictEqual(graph.get('distributions/continuous-gamma/noncentralf-beta.ts'), [
+      'special/beta.ts',
+      'special/erf.ts',
+      'special/gamma.ts',
+    ]);
+    assert.deepStrictEqual(graph.get('distributions/continuous-gamma/noncentralf-quad.ts'), [
+      'distributions/continuous-gamma/noncentralf-beta.ts',
+      'special/gamma.ts',
+    ]);
+    assert.deepStrictEqual(graph.get('distributions/continuous-gamma/noncentralf-helpers.ts'), [
+      'distributions/discrete/binomial-negbin-hypgeom.ts',
+      'internal/invoke.ts',
+      'special/beta.ts',
+      'special/gamma.ts',
+      'special/samplers.ts',
+      'types.ts',
+    ]);
+    assert.deepStrictEqual(graph.get('distributions/continuous-location/owens-t.ts'), [
+      'distributions/continuous-location/normal-lognormal-cauchy.ts',
+      'special/erf.ts',
+    ]);
+    assert.deepStrictEqual(graph.get('distributions/continuous-location/skewnormal.ts'), [
+      'distributions/continuous-location/normal-lognormal-cauchy.ts',
+      'distributions/continuous-location/owens-t.ts',
+      'special/erf.ts',
+      'special/samplers.ts',
+      'types.ts',
+    ]);
     assert.deepStrictEqual(graph.get('distributions/index.ts'), [
       'distributions/continuous-bounded.ts',
       'distributions/continuous-gamma.ts',

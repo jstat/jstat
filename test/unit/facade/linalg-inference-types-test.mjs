@@ -30,6 +30,7 @@ const TEST_FILES = [
 
 const PROBE_SOURCE = `
 import type { Matrix, OlsResult, RegressTResult, Vector } from '../core/types.ts';
+import type { OptimizeOptions, OptimizeResult } from '../core/linalg/index.ts';
 import type { JStatInstance, JStatStatic } from './types.ts';
 import { createBaseJStat } from './jstat.ts';
 import { attachLinalgMethods } from './linalg-methods.ts';
@@ -49,32 +50,53 @@ export function verifyBuilderAttachment(): void {
 
   if (
     builder.rungekutta &&
+    builder.optimize &&
     builder.lstsq &&
     builder.models &&
     builder.regresst &&
     builder.matrixmult &&
-    builder.xtranspxinv
+    builder.xtranspxinv &&
+    builder.welchDof &&
+    builder.welchttest &&
+    builder.ttest2
   ) {
     const rk = builder.rungekutta((t, u) => -2 * t * u, 0.0625, 0.9375, 0, 1, 4);
+    const opt = builder.optimize((x) => x * x, 0, 1, { tol: 1e-8, maximum: false, maxIter: 100 });
     const solVec = builder.lstsq([[1, 0], [1, 1]], [1, 2]);
     const solMat = builder.lstsq([[1, 0], [1, 1]], [[1], [2]]);
     const fit = builder.models.ols([1, 2, 3], [[1, 0], [1, 1], [1, 2]]);
     const reg = builder.regresst([[1, 0], [1, 1], [1, 2]], [[1], [2], [3]], 2);
     const prod = builder.matrixmult([[1, 2]], [[3], [4]]);
     const inv = builder.xtranspxinv([[1, 0], [1, 1]]);
+    const wdArr = builder.welchDof([1, 2, 3], [4, 5, 6]);
+    const wdStat = builder.welchDof(1.5, 5, 2.5, 10);
+    const wt = builder.welchttest([1, 2, 3], [4, 5, 6], 2);
+    const t2 = builder.ttest2([1, 2, 3], [4, 5, 6], 2, true);
     expectType<Exact<typeof rk, number>>(true);
+    expectType<Exact<typeof opt, OptimizeResult>>(true);
     expectType<Exact<typeof solVec, Vector>>(true);
     expectType<Exact<typeof solMat, Matrix>>(true);
     expectType<Exact<typeof fit, OlsResult>>(true);
     expectType<Exact<typeof reg, RegressTResult<JStatInstance>>>(true);
     expectType<Exact<typeof prod, JStatInstance | undefined>>(true);
     expectType<Exact<typeof inv, Matrix>>(true);
+    expectType<Exact<typeof wdArr, number>>(true);
+    expectType<Exact<typeof wdStat, number>>(true);
+    expectType<Exact<typeof wt, number>>(true);
+    expectType<Exact<typeof t2, number>>(true);
   }
 }
 
 export function verifyDomainContracts(jStat: JStatStatic, inst: JStatInstance): void {
   const rk = jStat.rungekutta((t, u) => t + u, 0.1, 1, 0, 1, 2);
+  const optDefault = jStat.optimize((x) => x * x, 0, 1);
+  const optNum = jStat.optimize((x) => x * x, 0, 1, 1e-8);
+  const optOpts: OptimizeOptions = { tol: 1e-8, maximum: true, maxIter: 200 };
+  const optObj = jStat.optimize((x) => x * x, 0, 1, optOpts);
   expectType<Exact<typeof rk, number>>(true);
+  expectType<Exact<typeof optDefault, OptimizeResult>>(true);
+  expectType<Exact<typeof optNum, OptimizeResult>>(true);
+  expectType<Exact<typeof optObj, OptimizeResult>>(true);
 
   const upVec = jStat.triaUpSolve([[1, 2], [0, 3]], [1, 2]);
   const upMat = jStat.triaUpSolve([[1, 2], [0, 3]], inst);
@@ -131,15 +153,45 @@ export function verifyDomainContracts(jStat: JStatStatic, inst: JStatInstance): 
   const reg = jStat.regresst(inst, inst, 2);
   const prod = jStat.matrixmult(inst, inst);
   const inv = jStat.xtranspxinv(inst);
+  const wd1 = jStat.welchDof([1, 2, 3], [4, 5, 6]);
+  const wd2 = jStat.welchDof(1.5, 5, 2.5, 10);
+  const wt1 = jStat.welchttest([1, 2, 3], [4, 5, 6]);
+  const wt2 = jStat.welchttest([1, 2, 3], [4, 5, 6], 1);
+  const t2a = jStat.ttest2([1, 2, 3], [4, 5, 6]);
+  const t2b = jStat.ttest2([1, 2, 3], [4, 5, 6], 1);
+  const t2c = jStat.ttest2([1, 2, 3], [4, 5, 6], 2, true);
   expectType<Exact<typeof fit, OlsResult>>(true);
   expectType<Exact<typeof reg, RegressTResult<JStatInstance>>>(true);
   expectType<Exact<typeof prod, JStatInstance | undefined>>(true);
   expectType<Exact<typeof inv, Matrix>>(true);
+  expectType<Exact<typeof wd1, number>>(true);
+  expectType<Exact<typeof wd2, number>>(true);
+  expectType<Exact<typeof wt1, number>>(true);
+  expectType<Exact<typeof wt2, number>>(true);
+  expectType<Exact<typeof t2a, number>>(true);
+  expectType<Exact<typeof t2b, number>>(true);
+  expectType<Exact<typeof t2c, number>>(true);
 
   // @ts-expect-error facade rungekutta requires 6 positional arguments, not an options object
   jStat.rungekutta({ f: (t: number, u: number) => t + u, h: 0.1, p: 1, t0: 0, u0: 1, order: 4 });
   // @ts-expect-error facade rungekutta only accepts order 2 | 4
   jStat.rungekutta((t, u) => t + u, 0.1, 1, 0, 1, 3);
+  // @ts-expect-error facade welchDof rejects 3 arguments
+  jStat.welchDof(1, 5, 2);
+  // @ts-expect-error facade welchDof rejects mixed array and number
+  jStat.welchDof([1, 2, 3], 5);
+  // @ts-expect-error facade welchttest sides must be numeric
+  jStat.welchttest([1, 2, 3], [4, 5, 6], true);
+  // @ts-expect-error facade ttest2 equalVar must be boolean
+  jStat.ttest2([1, 2, 3], [4, 5, 6], 2, 1);
+  // @ts-expect-error facade optimize requires lower and upper bounds
+  jStat.optimize((x) => x * x, 0);
+  // @ts-expect-error facade optimize tol must be numeric
+  jStat.optimize((x) => x * x, 0, 1, { tol: '1e-8' });
+  // @ts-expect-error facade optimize maximum must be boolean
+  jStat.optimize((x) => x * x, 0, 1, { maximum: 1 });
+  // @ts-expect-error facade optimize maxIter must be numeric
+  jStat.optimize((x) => x * x, 0, 1, { maxIter: '10' });
 }
 `;
 

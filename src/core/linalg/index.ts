@@ -38,3 +38,5 @@ export {
   simpson,
 } from './numerical.ts';
 export type { OdeDerivative, RungeKuttaOptions, ScalarIntegrand } from './numerical.ts';
+export { optimize } from './optimize.ts';
+export type { OptimizeOptions, OptimizeResult } from './optimize.ts';

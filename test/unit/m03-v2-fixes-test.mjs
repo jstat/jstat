@@ -36,10 +36,16 @@ const EXPECTED_DISTRIBUTION_FILES = [
   'continuous-gamma.ts',
   'continuous-gamma/exponential-weibull-centralf.ts',
   'continuous-gamma/gamma-invgamma-chisquare.ts',
+  'continuous-gamma/noncentralf-beta.ts',
+  'continuous-gamma/noncentralf-helpers.ts',
+  'continuous-gamma/noncentralf-quad.ts',
+  'continuous-gamma/noncentralf.ts',
   'continuous-location.ts',
   'continuous-location/laplace-studentt-noncentralt.ts',
   'continuous-location/noncentralt-helpers.ts',
   'continuous-location/normal-lognormal-cauchy.ts',
+  'continuous-location/owens-t.ts',
+  'continuous-location/skewnormal.ts',
   'discrete.ts',
   'discrete/binomial-negbin-hypgeom.ts',
   'discrete/poisson.ts',
@@ -57,11 +63,14 @@ const PURE_CORE_SAMPLER_CASES = [
   ['invgamma', 'sample', [3, 2]],
   ['laplace', 'sample', [0, 1]],
   ['lognormal', 'sample', [0, 1]],
+  ['noncentralF', 'sample', [5, 10, 4]],
+  ['noncentralF', 'sample', [0.5, 10, 4]],
   ['normal', 'sample', [0, 1]],
   ['poisson', 'sample', [4]],
   ['poisson', 'sample', [25]],
   ['poisson', 'sampleLarge', [25]],
   ['poisson', 'sampleSmall', [4]],
+  ['skewnormal', 'sample', [0, 1, 4]],
   ['studentt', 'sample', [5]],
   ['triangular', 'sample', [0, 4, 1]],
   ['uniform', 'sample', [0, 1]],
@@ -549,9 +558,9 @@ describe('M03 thin RNG adapter and zero Math.random enforcement', () => {
     assert.strictEqual(adapter.getCurrentRng(), initialRng);
   });
 
-  test('binds setRandom(fn) cleanly to all 18 pure-core distribution sampler functions under poisoned Math.random', async () => {
+  test('binds setRandom(fn) cleanly to all 20 pure-core distribution sampler functions under poisoned Math.random', async () => {
     const distinctSamplers = new Set(PURE_CORE_SAMPLER_CASES.map(([d, m]) => `${d}.${m}`));
-    assert.strictEqual(distinctSamplers.size, 18);
+    assert.strictEqual(distinctSamplers.size, 20);
 
     await withPoisonedMathRandom(() => {
       const adapter = createM03CoreAdapter();

@@ -266,4 +266,54 @@ Integrates scalar integrand `f(x)` over `[a, b]` using `n`-point Gauss-Legendre 
 
     jStat.gauss_quadrature( function( x ) { return x * x; }, 0, 1, 3 ) // ≈ 1 / 3
 
+### optimize( f, lower, upper, options )
+
+Finds a local minimum (or maximum when `options.maximum === true`) of a univariate scalar function `f(x)` on the bounded interval `[lower, upper]` using Richard Brent's (1973) golden-section and safeguarded inverse parabolic interpolation method (equivalent to R `stats::optimize`). Exposed identically on `jStat.optimize` and as the tree-shakeable pure-core ESM named export `optimize`.
+
+`options` may be omitted, passed as a positive finite number shorthand for `{ tol: number }`, or passed as an `OptimizeOptions` object:
+
+* `tol` (number, default `Math.sqrt(Number.EPSILON)`, approx. `1.49e-8`): finite positive convergence tolerance (`tol > 0`).
+* `maximum` (boolean, default `false`): when `true`, maximizes `f(x)` instead of minimizing.
+* `maxIter` (number, default `500`): integer maximum iteration count (`maxIter >= 1`).
+
+Returns an `OptimizeResult` object with fields `{ x, objective, minimum, maximum, iterations, converged }`:
+
+* `x`: best argument found in `[lower, upper]`.
+* `objective`: `f(x)` evaluated at `x` (preserving `+0` under maximization).
+* `minimum`: equal to `x` when minimizing (`maximum` is omitted).
+* `maximum`: equal to `x` when `options.maximum === true` (`minimum` is omitted).
+* `iterations`: number of loop iterations executed (`0` on degenerate intervals or initial `NaN`).
+* `converged`: `true` if Brent's stopping criterion was met within `maxIter`, `false` if `maxIter` was exhausted or `f` returned `NaN`.
+
+Validation and boundary behavior:
+
+* Throws `RangeError` before invoking `f` if `lower` or `upper` is non-finite, `lower > upper`, `tol` is non-finite or `<= 0`, or `maxIter` is not an integer `>= 1`.
+* When `lower === upper`, evaluates `f(lower)` once and returns `{ x: lower, objective: f(lower), minimum|maximum: lower, iterations: 0, converged: !Number.isNaN(f(lower)) }`.
+* If `f` returns `NaN` at initialization or during iteration, terminates immediately with `converged: false` and zero extra callback evaluations (returning `objective: NaN` on initial or degenerate `NaN`, or the best prior iterate on mid-loop `NaN`, whose `objective` can be infinite if no finite value has been observed).
+
+Examples demonstrating minimization, maximization, numeric tolerance shorthand, and ESM named exports:
+
+    // Minimization on [0, 1]
+    jStat.optimize( function( x ) { return Math.pow( x - 1 / 3, 2 ); }, 0, 1 );
+    // { x: 0.3333333333333333, objective: 0, minimum: 0.3333333333333333,
+    //   iterations: 5, converged: true }
+
+    // Maximization with { maximum: true }
+    jStat.optimize(
+        function( x ) { return jStat.normal.pdf( x, 2.5, 1.2 ); },
+        -5,
+        10,
+        { maximum: true }
+    );
+    // { x: 2.500000000000003, objective: 0.3324519003345272,
+    //   maximum: 2.500000000000003, iterations: 5, converged: true }
+
+    // Numeric tolerance shorthand and pure-core ESM named export
+    import { optimize, normal } from 'jstat';
+
+    optimize( ( x ) => Math.cos( x ), 0, 2 * Math.PI, 1e-10 );
+    // { x: 3.141592653589793, objective: -1, minimum: 3.141592653589793,
+    //   iterations: 5, converged: true }
+    optimize( ( x ) => normal.pdf( x, 2.5, 1.2 ), -5, 10, { maximum: true, tol: 1e-8 } );
+
 ### PCA()

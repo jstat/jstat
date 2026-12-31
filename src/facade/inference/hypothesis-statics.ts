@@ -11,7 +11,10 @@ import {
   tci as coreTci,
   tscore as coreTscore,
   ttest as coreTtest,
+  ttest2 as coreTtest2,
   tukeyhsd as coreTukeyhsd,
+  welchDof as coreWelchDof,
+  welchttest as coreWelchttest,
   zscore as coreZscore,
   ztest as coreZtest,
 } from '../../core/hypothesis.ts';
@@ -220,12 +223,45 @@ function attachIntervalStatics(jStat: JStatBuilderTarget): void {
   jStat.significant = significant;
 }
 
+function attachTwoSampleTStatics(jStat: JStatBuilderTarget): void {
+  function welchDof(array1: ReadonlyVector, array2: ReadonlyVector): number;
+  function welchDof(s1: number, n1: number, s2: number, n2: number): number;
+  function welchDof(...args: readonly unknown[]): number {
+    if (
+      args.length === 2 &&
+      isVectorOrInstance(args[0], jStat) &&
+      isVectorOrInstance(args[1], jStat)
+    ) {
+      return coreWelchDof(toPlainVector(args[0], jStat), toPlainVector(args[1], jStat));
+    }
+    return coreWelchDof(args[0] as number, args[1] as number, args[2] as number, args[3] as number);
+  }
+
+  function welchttest(array1: ReadonlyVector, array2: ReadonlyVector, sides?: number): number {
+    return coreWelchttest(toPlainVector(array1, jStat), toPlainVector(array2, jStat), sides);
+  }
+
+  function ttest2(
+    array1: ReadonlyVector,
+    array2: ReadonlyVector,
+    sides?: number,
+    equalVar?: boolean
+  ): number {
+    return coreTtest2(toPlainVector(array1, jStat), toPlainVector(array2, jStat), sides, equalVar);
+  }
+
+  jStat.welchDof = welchDof;
+  jStat.welchttest = welchttest;
+  jStat.ttest2 = ttest2;
+}
+
 /**
- * Attaches all 13 static hypothesis-testing and confidence-interval functions to `jStat`
- * (`REQ-016`).
+ * Attaches all 16 static hypothesis-testing and confidence-interval functions to `jStat`
+ * (`REQ-016`, M09 `#256`/`#265`).
  */
 export function attachHypothesisStatics(jStat: JStatBuilderTarget): void {
   attachZAndTStatics(jStat);
+  attachTwoSampleTStatics(jStat);
   attachAnovaAndTukeyStatics(jStat);
   attachIntervalStatics(jStat);
 }

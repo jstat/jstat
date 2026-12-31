@@ -117,6 +117,13 @@ export type LognormalDistributionInstance<TInstance> = DistributionInstance<
   number
 >;
 export type NegbinDistributionInstance<TInstance> = DistributionInstance<TInstance, number | false>;
+export type NoncentralFDistributionInstance<TInstance> = DistributionInstance<
+  TInstance,
+  number,
+  number | undefined,
+  number | undefined,
+  number | undefined
+>;
 export type NoncentraltDistributionInstance<TInstance> = DistributionInstance<TInstance>;
 export type NormalDistributionInstance<TInstance> = DistributionInstance<
   TInstance,
@@ -137,6 +144,13 @@ export type PoissonDistributionInstance<TInstance> = DistributionInstance<
   number,
   number,
   number | undefined,
+  number
+>;
+export type SkewnormalDistributionInstance<TInstance> = DistributionInstance<
+  TInstance,
+  number,
+  number,
+  number,
   number
 >;
 export type StudenttDistributionInstance<TInstance> = DistributionInstance<
@@ -383,6 +397,21 @@ export interface NegbinDistributionConstructor<TInstance> {
   logpdf(k: number, r: number, p: number): number;
 }
 
+/** `jStat.noncentralF` constructor and 8 static methods (omits `median` and `mode`). */
+export interface NoncentralFDistributionConstructor<TInstance> {
+  (df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
+  new (df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
+  readonly prototype: NoncentralFDistributionInstance<TInstance>;
+  pdf(x: number, df1: number, df2: number, ncp: number): number;
+  cdf(x: number, df1: number, df2: number, ncp: number): number;
+  sf(x: number, df1: number, df2: number, ncp: number): number;
+  logpdf(x: number, df1: number, df2: number, ncp: number): number;
+  inv(p: number, df1: number, df2: number, ncp: number): number;
+  mean(df1: number, df2: number, ncp: number): number | undefined;
+  sample(df1: number, df2: number, ncp: number): number;
+  variance(df1: number, df2: number, ncp: number): number | undefined;
+}
+
 /** `jStat.noncentralt` constructor and 5 static methods (`pdf`, `cdf`, `sf`, `logpdf`, `inv`). */
 export interface NoncentraltDistributionConstructor<TInstance> {
   (dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
@@ -442,6 +471,23 @@ export interface PoissonDistributionConstructor<TInstance> {
   sampleLarge(l: number): number;
   sampleSmall(l: number): number;
   variance(l: number): number;
+}
+
+/** `jStat.skewnormal` constructor and 10 static methods. */
+export interface SkewnormalDistributionConstructor<TInstance> {
+  (location: number, scale: number, alpha: number): SkewnormalDistributionInstance<TInstance>;
+  new (location: number, scale: number, alpha: number): SkewnormalDistributionInstance<TInstance>;
+  readonly prototype: SkewnormalDistributionInstance<TInstance>;
+  pdf(x: number, location: number, scale: number, alpha: number): number;
+  cdf(x: number, location: number, scale: number, alpha: number): number;
+  sf(x: number, location: number, scale: number, alpha: number): number;
+  logpdf(x: number, location: number, scale: number, alpha: number): number;
+  inv(p: number, location: number, scale: number, alpha: number): number;
+  mean(location: number, scale: number, alpha: number): number;
+  median(location: number, scale: number, alpha: number): number;
+  mode(location: number, scale: number, alpha: number): number;
+  sample(location: number, scale: number, alpha: number): number;
+  variance(location: number, scale: number, alpha: number): number;
 }
 
 /** `jStat.studentt` constructor and 10 static methods. */
@@ -522,7 +568,7 @@ export interface WeibullDistributionConstructor<TInstance> {
   variance(scale: number, shape: number): number;
 }
 
-/** Static distribution constructors attached to `jStat` (all 23 distributions). */
+/** Static distribution constructors attached to `jStat` (all 25 distributions). */
 export interface JStatDistributionStatics<TInstance> {
   arcsine: ArcsineDistributionConstructor<TInstance>;
   beta: BetaDistributionConstructor<TInstance>;
@@ -538,10 +584,12 @@ export interface JStatDistributionStatics<TInstance> {
   laplace: LaplaceDistributionConstructor<TInstance>;
   lognormal: LognormalDistributionConstructor<TInstance>;
   negbin: NegbinDistributionConstructor<TInstance>;
+  noncentralF: NoncentralFDistributionConstructor<TInstance>;
   noncentralt: NoncentraltDistributionConstructor<TInstance>;
   normal: NormalDistributionConstructor<TInstance>;
   pareto: ParetoDistributionConstructor<TInstance>;
   poisson: PoissonDistributionConstructor<TInstance>;
+  skewnormal: SkewnormalDistributionConstructor<TInstance>;
   studentt: StudenttDistributionConstructor<TInstance>;
   triangular: TriangularDistributionConstructor<TInstance>;
   tukey: TukeyDistributionConstructor<TInstance>;
@@ -549,7 +597,7 @@ export interface JStatDistributionStatics<TInstance> {
   weibull: WeibullDistributionConstructor<TInstance>;
 }
 
-/** Bound distribution factory methods attached to `jStat.prototype` (all 23 distributions). */
+/** Bound distribution factory methods attached to `jStat.prototype` (all 25 distributions). */
 export interface JStatDistributionPrototype<TInstance> {
   arcsine(a: number, b: number): ArcsineDistributionInstance<TInstance>;
   beta(alpha: number, beta: number): BetaDistributionInstance<TInstance>;
@@ -565,10 +613,16 @@ export interface JStatDistributionPrototype<TInstance> {
   laplace(mu: number, b: number): LaplaceDistributionInstance<TInstance>;
   lognormal(mu: number, sigma: number): LognormalDistributionInstance<TInstance>;
   negbin(r: number, p: number): NegbinDistributionInstance<TInstance>;
+  noncentralF(df1: number, df2: number, ncp: number): NoncentralFDistributionInstance<TInstance>;
   noncentralt(dof: number, ncp: number): NoncentraltDistributionInstance<TInstance>;
   normal(mean: number, std: number): NormalDistributionInstance<TInstance>;
   pareto(scale: number, shape: number): ParetoDistributionInstance<TInstance>;
   poisson(l: number): PoissonDistributionInstance<TInstance>;
+  skewnormal(
+    location: number,
+    scale: number,
+    alpha: number
+  ): SkewnormalDistributionInstance<TInstance>;
   studentt(dof: number): StudenttDistributionInstance<TInstance>;
   triangular(a: number, b: number, c: number): TriangularDistributionInstance<TInstance>;
   tukey(nmeans: number, df: number): TukeyDistributionInstance<TInstance>;

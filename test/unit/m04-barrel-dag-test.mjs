@@ -12,6 +12,7 @@ import * as arithmeticModule from '../../src/core/linalg/arithmetic.ts';
 import * as decompositionModule from '../../src/core/linalg/decomposition.ts';
 import * as linalgIndex from '../../src/core/linalg/index.ts';
 import * as numericalModule from '../../src/core/linalg/numerical.ts';
+import * as optimizeModule from '../../src/core/linalg/optimize.ts';
 import * as solversModule from '../../src/core/linalg/solvers.ts';
 import * as modelsModule from '../../src/core/models.ts';
 import * as regressionModule from '../../src/core/regression.ts';
@@ -54,13 +55,25 @@ const EXPECTED_LINALG_GROUPS = [
         ' '
       ),
   },
+  {
+    file: 'optimize.ts',
+    mod: optimizeModule,
+    names: ['optimize'],
+  },
 ];
 
-const EXPECTED_LINALG_TYPE_EXPORTS = ['OdeDerivative', 'RungeKuttaOptions', 'ScalarIntegrand'];
+const EXPECTED_LINALG_TYPE_EXPORTS = [
+  'OdeDerivative',
+  'OptimizeOptions',
+  'OptimizeResult',
+  'RungeKuttaOptions',
+  'ScalarIntegrand',
+];
 
 const EXPECTED_HYPOTHESIS_EXPORTS = (
   'anovafscore anovaftest ftest normalci oneSidedDifferenceOfProportions qscore qtest ' +
-  'significant tci tscore ttest tukeyhsd twoSidedDifferenceOfProportions zscore ztest'
+  'significant tci tscore ttest ttest2 tukeyhsd twoSidedDifferenceOfProportions ' +
+  'welchDof welchttest zscore ztest'
 ).split(' ');
 
 const EXPECTED_MODELS_EXPORTS = ['ols'];
@@ -71,19 +84,21 @@ const EXPECTED_REGRESSION_EXPORTS = (
 ).split(' ');
 
 const FORBIDDEN_LINALG_HELPERS = (
-  'applyJacobiRotation asMatrix compareEigenPairsDesc copyMatrix dotRow dotVectors ' +
-  'euclideanDiffNorm evalLegendre extractColumn extractColumnVector extractFirstRow ' +
-  'findGridIndex findMaxOffDiagonal findOrthonormalCompletion findPivotRow hasEmptySolverInput ' +
-  'householderStep isColumnMatrix isMatrixValue isReadonlyData isReadonlyMatrix ' +
-  'iterateLinearSystem matAdd matMul matScale multiplyMatrices normalizeDotMatrix normalizeZero ' +
-  'orthogonalizeAgainst readCell reorthogonalizeColumn richardsonExtrapolate scalarDot ' +
-  'scaleVector setCell solveUpperRankAware splitLdu subtractScaledVector swapRows ' +
-  'toColumnMatrix toReadonlyMatrix unitVector'
+  'applyJacobiRotation asMatrix buildOptimizeResult compareEigenPairsDesc computeGoldenStep ' +
+  'computeParabolicStep copyMatrix dotRow dotVectors euclideanDiffNorm evalLegendre ' +
+  'extractColumn extractColumnVector extractFirstRow findGridIndex findMaxOffDiagonal ' +
+  'findOrthonormalCompletion findPivotRow hasEmptySolverInput householderStep isColumnMatrix ' +
+  'isMatrixValue isReadonlyData isReadonlyMatrix iterateLinearSystem matAdd matMul matScale ' +
+  'multiplyMatrices normalizeDotMatrix normalizeZero orthogonalizeAgainst readCell ' +
+  'reorthogonalizeColumn resolveOptimizeOptions richardsonExtrapolate scalarDot scaleVector ' +
+  'setCell solveUpperRankAware splitLdu subtractScaledVector swapRows toColumnMatrix ' +
+  'toReadonlyMatrix unitVector validateOptimizeInputs'
 ).split(' ');
 
 const FORBIDDEN_HYPOTHESIS_HELPERS = (
   'anovaFScoreFromGroups constantGroupValue differenceOfProportionsZ isAnovaFTestScoreArgs ' +
-  'isSingleMatrixArg isTTestArrayArgs isZScoreArrayArgs isZTestArrayArgs normalizeAnovaGroups'
+  'isSingleMatrixArg isTTestArrayArgs isWelchDofArrayArgs isZScoreArrayArgs isZTestArrayArgs ' +
+  'normalizeAnovaGroups twoSampleStats welchDofFromRatios'
 ).split(' ');
 
 const FORBIDDEN_MODELS_HELPERS =
@@ -103,6 +118,7 @@ const EXPECTED_LINALG_FILES = [
   'linalg/decomposition/triangular.ts',
   'linalg/index.ts',
   'linalg/numerical.ts',
+  'linalg/optimize.ts',
   'linalg/solvers.ts',
 ];
 
@@ -125,6 +141,7 @@ const EXPECTED_EXACT_ARITIES = [
   ['linalg.hermite', linalgIndex.hermite, 4],
   ['linalg.lagrange', linalgIndex.lagrange, 3],
   ['linalg.cubic_spline', linalgIndex.cubic_spline, 3],
+  ['linalg.optimize', linalgIndex.optimize, 4],
   ['hypothesis.ftest', hypothesisModule.ftest, 3],
   ['hypothesis.tukeyhsd', hypothesisModule.tukeyhsd, 1],
   ['hypothesis.significant', hypothesisModule.significant, 2],
@@ -138,6 +155,8 @@ const EXPECTED_EXACT_ARITIES = [
     hypothesisModule.twoSidedDifferenceOfProportions,
     4,
   ],
+  ['hypothesis.welchttest', hypothesisModule.welchttest, 3],
+  ['hypothesis.ttest2', hypothesisModule.ttest2, 4],
   ['models.ols', modelsModule.ols, 2],
   ['regression.regresst', regressionModule.regresst, 3],
 ];
@@ -678,7 +697,7 @@ function typecheckVirtualCaller(sourceText) {
 }
 
 describe('M04 export inventory, barrel referential identity, and zero leaked helpers', () => {
-  test('exports exact 37 linalg, 15 hypothesis, 1 models, and 16 regression functions with zero leaks', () => {
+  test('exports exact 38 linalg, 18 hypothesis, 1 models, and 16 regression functions with zero leaks', () => {
     const expectedStaticSet = new Set(EXPECTED_STATIC_KEYS);
     const unionLinalgNames = [];
 
@@ -703,8 +722,8 @@ describe('M04 export inventory, barrel referential identity, and zero leaked hel
     }
 
     const indexKeys = Object.keys(linalgIndex).sort(compareLex);
-    assert.strictEqual(indexKeys.length, 37);
-    assert.strictEqual(new Set(unionLinalgNames).size, 37);
+    assert.strictEqual(indexKeys.length, 38);
+    assert.strictEqual(new Set(unionLinalgNames).size, 38);
     assert.deepStrictEqual(indexKeys, [...unionLinalgNames].sort(compareLex));
     for (const helper of FORBIDDEN_LINALG_HELPERS) {
       assert.strictEqual(Object.hasOwn(linalgIndex, helper), false, `index.ts leak ${helper}`);
@@ -728,7 +747,7 @@ describe('M04 export inventory, barrel referential identity, and zero leaked hel
       extraCount += keys.length;
     }
 
-    assert.strictEqual(indexKeys.length + extraCount, 69);
+    assert.strictEqual(indexKeys.length + extraCount, 73);
   });
 
   test('linalg/index.ts and decomposition.ts use strictly static named value/type re-exports', () => {
@@ -741,6 +760,7 @@ describe('M04 export inventory, barrel referential identity, and zero leaked hel
       './arithmetic.ts',
       './decomposition.ts',
       './numerical.ts',
+      './optimize.ts',
       './solvers.ts',
     ]);
 
@@ -768,10 +788,10 @@ describe('M04 export inventory, barrel referential identity, and zero leaked hel
     );
   });
 
-  test('linalg/index.ts re-exports all 37 runtime symbols and 3 public types cleanly in TS', () => {
+  test('linalg/index.ts re-exports all 38 runtime symbols and 5 public types cleanly in TS', () => {
     const allNames = EXPECTED_LINALG_GROUPS.flatMap((g) => g.names).sort(compareLex);
     const callerSource = [
-      "import type { OdeDerivative, RungeKuttaOptions, ScalarIntegrand } from './linalg/index.ts';",
+      "import type { OdeDerivative, OptimizeOptions, OptimizeResult, RungeKuttaOptions, ScalarIntegrand } from './linalg/index.ts';",
       `import { ${allNames.join(', ')} } from './linalg/index.ts';`,
       'export function verifyLinalgBarrelTypes(): number {',
       '  const integrand: ScalarIntegrand = (x) => x * x;',
@@ -780,11 +800,17 @@ describe('M04 export inventory, barrel referential identity, and zero leaked hel
       '  const rkOut: number = rungekutta(rkOpts);',
       '  const quadOut: number = gauss_quadrature(integrand, 0, 1, 3);',
       '  const spOut: number = cubic_spline([0, 1, 2], [0, 1, 0], 0.5);',
+      '  const optOpts: OptimizeOptions = { tol: 1e-8, maximum: false, maxIter: 100 };',
+      '  const optOut: OptimizeResult = optimize(integrand, 0, 1, optOpts);',
+      '  const optShort: OptimizeResult = optimize(integrand, 0, 1, 1e-8);',
       '  // @ts-expect-error order must be 2 | 4',
       '  const badOrder: RungeKuttaOptions = { f: deriv, h: 0.25, p: 0.5, t0: 0, u0: 1, order: 3 };',
+      '  // @ts-expect-error tol must be numeric',
+      "  const badOpt: OptimizeOptions = { tol: '1e-8' };",
       '  void badOrder;',
+      '  void badOpt;',
       `  const refs = [${allNames.join(', ')}];`,
-      '  return rkOut + quadOut + spOut + refs.length;',
+      '  return rkOut + quadOut + spOut + optOut.x + optShort.objective + refs.length;',
       '}',
     ].join('\n');
 
@@ -860,7 +886,7 @@ describe('M04 parameter-count ceiling (<= 5) and ADR-006 rungekutta contract', (
       astViolations.push(...report.violations);
     }
     assert.deepStrictEqual(astViolations, []);
-    assert.ok(inspectedFunctionCount >= 69, 'expected at least 69 M04 function declarations');
+    assert.ok(inspectedFunctionCount >= 73, 'expected at least 73 M04 function declarations');
 
     // In-memory self-tests confirming recursive AST checks catch each violation and pass valid 5-param functions.
     const validFiveParam = inspectM04SourceAst(
@@ -934,6 +960,7 @@ describe('M04 pure-leaf DAG isolation, cross-module edges, zero Math.random, and
       'linalg/arithmetic.ts',
       'linalg/decomposition.ts',
       'linalg/numerical.ts',
+      'linalg/optimize.ts',
       'linalg/solvers.ts',
     ]);
 
@@ -960,6 +987,7 @@ describe('M04 pure-leaf DAG isolation, cross-module edges, zero Math.random, and
     assert.strictEqual(solverEdges.includes('linalg/arithmetic.ts'), true);
     assert.strictEqual(solverEdges.includes('linalg/decomposition.ts'), true);
     assert.strictEqual(graph.get('linalg/numerical.ts').includes('internal/invoke.ts'), true);
+    assert.strictEqual(graph.get('linalg/optimize.ts').includes('internal/invoke.ts'), true);
 
     const modelsEdges = graph.get('models.ts');
     assert.strictEqual(modelsEdges.includes('linalg/decomposition.ts'), true);
@@ -1036,7 +1064,7 @@ describe('M04 pure-leaf DAG isolation, cross-module edges, zero Math.random, and
     assert.deepStrictEqual(findGraphCycles(acyclicDiamond), []);
   });
 
-  test('all 12 M04 TypeScript source files contain zero static Math.random references', () => {
+  test('all 13 M04 TypeScript source files contain zero static Math.random references', () => {
     const violations = [];
     for (const relPath of EXPECTED_M04_FILES) {
       const source = fs.readFileSync(path.join(CORE_DIR, relPath), 'utf8');

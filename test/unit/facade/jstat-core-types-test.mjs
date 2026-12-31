@@ -65,7 +65,7 @@ function compileVirtualFacadeCaller(sourceText, tsconfigName = 'tsconfig.json') 
 }
 
 describe('src/facade/types.ts TypeScript compile-time contract', () => {
-  test('exports bound constructor and instance aliases for all 23 distributions alongside generic declarations', () => {
+  test('exports bound constructor and instance aliases for all 25 distributions alongside generic declarations', () => {
     const callerSource = `
 import type {
   ArcsineDistributionConstructor,
@@ -104,6 +104,8 @@ import type {
   JStatLognormalInstance,
   JStatNegbinConstructor,
   JStatNegbinInstance,
+  JStatNoncentralFConstructor,
+  JStatNoncentralFInstance,
   JStatNoncentraltConstructor,
   JStatNoncentraltInstance,
   JStatNormalConstructor,
@@ -113,6 +115,8 @@ import type {
   JStatPoissonConstructor,
   JStatPoissonInstance,
   JStatPrototypeTarget,
+  JStatSkewnormalConstructor,
+  JStatSkewnormalInstance,
   JStatStatic,
   JStatStudenttConstructor,
   JStatStudenttInstance,
@@ -124,8 +128,12 @@ import type {
   JStatUniformInstance,
   JStatWeibullConstructor,
   JStatWeibullInstance,
+  NoncentralFDistributionConstructor,
+  NoncentralFDistributionInstance,
   NormalDistributionConstructor,
   NormalDistributionInstance,
+  SkewnormalDistributionConstructor,
+  SkewnormalDistributionInstance,
 } from './types.ts';
 
 type Exact<A, B> =
@@ -145,7 +153,7 @@ export function verifyBoundAndGenericDistributions(
   void builderTarget;
   void protoTarget;
 
-  // All 23 bound constructor aliases match JStatStatic[name] exactly.
+  // All 25 bound constructor aliases match JStatStatic[name] exactly.
   expectType<Exact<JStatStatic['arcsine'], JStatArcsineConstructor>>(true);
   expectType<Exact<JStatStatic['beta'], JStatBetaConstructor>>(true);
   expectType<Exact<JStatStatic['binomial'], JStatBinomialConstructor>>(true);
@@ -160,17 +168,19 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<JStatStatic['laplace'], JStatLaplaceConstructor>>(true);
   expectType<Exact<JStatStatic['lognormal'], JStatLognormalConstructor>>(true);
   expectType<Exact<JStatStatic['negbin'], JStatNegbinConstructor>>(true);
+  expectType<Exact<JStatStatic['noncentralF'], JStatNoncentralFConstructor>>(true);
   expectType<Exact<JStatStatic['noncentralt'], JStatNoncentraltConstructor>>(true);
   expectType<Exact<JStatStatic['normal'], JStatNormalConstructor>>(true);
   expectType<Exact<JStatStatic['pareto'], JStatParetoConstructor>>(true);
   expectType<Exact<JStatStatic['poisson'], JStatPoissonConstructor>>(true);
+  expectType<Exact<JStatStatic['skewnormal'], JStatSkewnormalConstructor>>(true);
   expectType<Exact<JStatStatic['studentt'], JStatStudenttConstructor>>(true);
   expectType<Exact<JStatStatic['triangular'], JStatTriangularConstructor>>(true);
   expectType<Exact<JStatStatic['tukey'], JStatTukeyConstructor>>(true);
   expectType<Exact<JStatStatic['uniform'], JStatUniformConstructor>>(true);
   expectType<Exact<JStatStatic['weibull'], JStatWeibullConstructor>>(true);
 
-  // All 23 bound instance aliases match constructor and prototype return types exactly.
+  // All 25 bound instance aliases match constructor and prototype return types exactly.
   expectType<Exact<ReturnType<JStatArcsineConstructor>, JStatArcsineInstance>>(true);
   expectType<Exact<ReturnType<JStatBetaConstructor>, JStatBetaInstance>>(true);
   expectType<Exact<ReturnType<JStatBinomialConstructor>, JStatBinomialInstance>>(true);
@@ -185,10 +195,12 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<ReturnType<JStatLaplaceConstructor>, JStatLaplaceInstance>>(true);
   expectType<Exact<ReturnType<JStatLognormalConstructor>, JStatLognormalInstance>>(true);
   expectType<Exact<ReturnType<JStatNegbinConstructor>, JStatNegbinInstance>>(true);
+  expectType<Exact<ReturnType<JStatNoncentralFConstructor>, JStatNoncentralFInstance>>(true);
   expectType<Exact<ReturnType<JStatNoncentraltConstructor>, JStatNoncentraltInstance>>(true);
   expectType<Exact<ReturnType<JStatNormalConstructor>, JStatNormalInstance>>(true);
   expectType<Exact<ReturnType<JStatParetoConstructor>, JStatParetoInstance>>(true);
   expectType<Exact<ReturnType<JStatPoissonConstructor>, JStatPoissonInstance>>(true);
+  expectType<Exact<ReturnType<JStatSkewnormalConstructor>, JStatSkewnormalInstance>>(true);
   expectType<Exact<ReturnType<JStatStudenttConstructor>, JStatStudenttInstance>>(true);
   expectType<Exact<ReturnType<JStatTriangularConstructor>, JStatTriangularInstance>>(true);
   expectType<Exact<ReturnType<JStatTukeyConstructor>, JStatTukeyInstance>>(true);
@@ -303,6 +315,19 @@ export function verifyBoundAndGenericDistributions(
   const invgammaLogpdfVal = jStat.invgamma.logpdf(1e300, 2, 1);
   const weibullSfVal = jStat.weibull.sf(10, 1, 2);
   const weibullLogpdfVal = jStat.weibull.logpdf(100, 1, 2);
+  const noncentralFCtor: JStatNoncentralFConstructor = jStat.noncentralF;
+  const noncentralFInst: JStatNoncentralFInstance = noncentralFCtor(5, 10, 4);
+  const noncentralFNewInst: JStatNoncentralFInstance = new jStat.noncentralF(3, 20, 12);
+  const noncentralFBoundInst: JStatNoncentralFInstance = inst.noncentralF(5, 10, 4);
+  const noncentralFPdfVal = jStat.noncentralF.pdf(2, 5, 10, 4);
+  const noncentralFCdfVal = jStat.noncentralF.cdf(2, 5, 10, 4);
+  const noncentralFSfVal = jStat.noncentralF.sf(1e308, 4, 2, 4);
+  const noncentralFLogpdfVal = jStat.noncentralF.logpdf(2, 5, 10, 4);
+  const noncentralFInvVal = jStat.noncentralF.inv(0.95, 5, 10, 4);
+  const noncentralFMeanVal = noncentralFInst.mean();
+  const noncentralFVarVal = noncentralFInst.variance();
+  const noncentralFSampleVal = noncentralFNewInst.sample();
+  const noncentralFBoundCdf = noncentralFBoundInst.cdf();
   expectType<Exact<typeof centralFSfVal, number>>(true);
   expectType<Exact<typeof centralFLogpdfVal, number>>(true);
   expectType<Exact<typeof chisquareSfVal, number>>(true);
@@ -315,6 +340,25 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<typeof invgammaLogpdfVal, number>>(true);
   expectType<Exact<typeof weibullSfVal, number>>(true);
   expectType<Exact<typeof weibullLogpdfVal, number>>(true);
+  expectType<Exact<typeof noncentralFPdfVal, number>>(true);
+  expectType<Exact<typeof noncentralFCdfVal, number>>(true);
+  expectType<Exact<typeof noncentralFSfVal, number>>(true);
+  expectType<Exact<typeof noncentralFLogpdfVal, number>>(true);
+  expectType<Exact<typeof noncentralFInvVal, number>>(true);
+  expectType<Exact<typeof noncentralFMeanVal, number | undefined>>(true);
+  expectType<Exact<typeof noncentralFVarVal, number | undefined>>(true);
+  expectType<Exact<typeof noncentralFSampleVal, number>>(true);
+  expectType<Exact<typeof noncentralFBoundCdf, JStatInstance>>(true);
+  // @ts-expect-error noncentralF intentionally omits static median
+  void jStat.noncentralF.median;
+  // @ts-expect-error noncentralF intentionally omits static mode
+  void jStat.noncentralF.mode;
+  // @ts-expect-error jStat.noncentralF requires all 3 parameters (df1, df2, ncp)
+  jStat.noncentralF(5, 10);
+  // @ts-expect-error jStat.noncentralF.cdf requires all 4 arguments (x, df1, df2, ncp)
+  jStat.noncentralF.cdf(2, 5, 10);
+  // @ts-expect-error noncentralF instance sf rejects non-numeric scalar arguments
+  noncentralFInst.sf('2');
 
   // Discrete static sf/logpdf/inv and binomial prototype inv contracts.
   const binomialSfVal = jStat.binomial.sf(50, 100, 0.5);
@@ -358,6 +402,21 @@ export function verifyBoundAndGenericDistributions(
   const noncentraltInst = jStat.noncentralt(10, 2);
   const noncentraltInstInvScalar = noncentraltInst.inv(0.5);
   const noncentraltInstInvVec = noncentraltInst.inv([0.2, 0.5, 0.8]);
+  const skewnormalCtor: JStatSkewnormalConstructor = jStat.skewnormal;
+  const skewnormalInst: JStatSkewnormalInstance = skewnormalCtor(0, 1, 4);
+  const skewnormalNewInst: JStatSkewnormalInstance = new jStat.skewnormal(2, 3, -2.5);
+  const skewnormalBoundInst: JStatSkewnormalInstance = inst.skewnormal(0, 1, 4);
+  const skewnormalPdfVal = jStat.skewnormal.pdf(1, 0, 1, 4);
+  const skewnormalCdfVal = jStat.skewnormal.cdf(1, 0, 1, 4);
+  const skewnormalSfVal = jStat.skewnormal.sf(1, 0, 1, 4);
+  const skewnormalLogpdfVal = jStat.skewnormal.logpdf(1, 0, 1, 4);
+  const skewnormalInvVal = jStat.skewnormal.inv(0.75, 0, 1, 4);
+  const skewnormalMeanVal = skewnormalInst.mean();
+  const skewnormalMedianVal = skewnormalInst.median();
+  const skewnormalModeVal = skewnormalInst.mode();
+  const skewnormalVarVal = skewnormalInst.variance();
+  const skewnormalSampleVal = skewnormalNewInst.sample();
+  const skewnormalBoundCdf = skewnormalBoundInst.cdf();
   expectType<Exact<typeof normalSfVal, number>>(true);
   expectType<Exact<typeof normalLogpdfVal, number>>(true);
   expectType<Exact<typeof lognormalSfVal, number>>(true);
@@ -373,6 +432,24 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<typeof noncentraltInvVal, number>>(true);
   expectType<Exact<typeof noncentraltInstInvScalar, number>>(true);
   expectType<Exact<typeof noncentraltInstInvVec, JStatInstance>>(true);
+  expectType<Exact<typeof skewnormalPdfVal, number>>(true);
+  expectType<Exact<typeof skewnormalCdfVal, number>>(true);
+  expectType<Exact<typeof skewnormalSfVal, number>>(true);
+  expectType<Exact<typeof skewnormalLogpdfVal, number>>(true);
+  expectType<Exact<typeof skewnormalInvVal, number>>(true);
+  expectType<Exact<typeof skewnormalMeanVal, number>>(true);
+  expectType<Exact<typeof skewnormalMedianVal, number>>(true);
+  expectType<Exact<typeof skewnormalModeVal, number>>(true);
+  expectType<Exact<typeof skewnormalVarVal, number>>(true);
+  expectType<Exact<typeof skewnormalSampleVal, number>>(true);
+  expectType<Exact<typeof skewnormalBoundCdf, JStatInstance>>(true);
+
+  // @ts-expect-error jStat.skewnormal requires all 3 parameters (location, scale, alpha)
+  jStat.skewnormal(0, 1);
+  // @ts-expect-error jStat.skewnormal.cdf requires all 4 arguments (x, location, scale, alpha)
+  jStat.skewnormal.cdf(1, 0, 1);
+  // @ts-expect-error skewnormal instance sf rejects non-numeric scalar arguments
+  skewnormalInst.sf('1');
 
   // Generic declarations remain accessible with custom receiver types.
   type CustomReceiver = { readonly tag: 'custom' };
@@ -388,8 +465,24 @@ export function verifyBoundAndGenericDistributions(
   expectType<
     Exact<ReturnType<NormalDistributionConstructor<CustomReceiver>>, NormalDistributionInstance<CustomReceiver>>
   >(true);
+  expectType<
+    Exact<
+      ReturnType<NoncentralFDistributionConstructor<CustomReceiver>>,
+      NoncentralFDistributionInstance<CustomReceiver>
+    >
+  >(true);
+  expectType<
+    Exact<
+      ReturnType<SkewnormalDistributionConstructor<CustomReceiver>>,
+      SkewnormalDistributionInstance<CustomReceiver>
+    >
+  >(true);
+  expectType<Exact<JStatDistributionStatics<CustomReceiver>['noncentralF'], NoncentralFDistributionConstructor<CustomReceiver>>>(true);
+  expectType<Exact<ReturnType<JStatDistributionPrototype<CustomReceiver>['noncentralF']>, NoncentralFDistributionInstance<CustomReceiver>>>(true);
   expectType<Exact<JStatDistributionStatics<CustomReceiver>['normal'], NormalDistributionConstructor<CustomReceiver>>>(true);
   expectType<Exact<ReturnType<JStatDistributionPrototype<CustomReceiver>['normal']>, NormalDistributionInstance<CustomReceiver>>>(true);
+  expectType<Exact<JStatDistributionStatics<CustomReceiver>['skewnormal'], SkewnormalDistributionConstructor<CustomReceiver>>>(true);
+  expectType<Exact<ReturnType<JStatDistributionPrototype<CustomReceiver>['skewnormal']>, SkewnormalDistributionInstance<CustomReceiver>>>(true);
   expectType<Exact<JStatDistributionInstance, DistributionInstance<JStatInstance>>>(true);
 }
 `;
@@ -530,6 +623,6 @@ export type SurfaceProbe = {
       assert.deepEqual(actual, [...apiSurfaceData.EXPECTED_DISTRIBUTION_STATIC_METHODS[dist]]);
       totalDistStatics += actual.length;
     }
-    assert.strictEqual(totalDistStatics, 192);
+    assert.strictEqual(totalDistStatics, 210);
   });
 });

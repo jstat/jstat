@@ -45,6 +45,8 @@ import type {
   LognormalDistributionInstance,
   NegbinDistributionConstructor,
   NegbinDistributionInstance,
+  NoncentralFDistributionConstructor,
+  NoncentralFDistributionInstance,
   NoncentraltDistributionConstructor,
   NoncentraltDistributionInstance,
   NormalDistributionConstructor,
@@ -53,6 +55,8 @@ import type {
   ParetoDistributionInstance,
   PoissonDistributionConstructor,
   PoissonDistributionInstance,
+  SkewnormalDistributionConstructor,
+  SkewnormalDistributionInstance,
   StudenttDistributionConstructor,
   StudenttDistributionInstance,
   TriangularDistributionConstructor,
@@ -136,6 +140,8 @@ export type {
   LognormalDistributionInstance,
   NegbinDistributionConstructor,
   NegbinDistributionInstance,
+  NoncentralFDistributionConstructor,
+  NoncentralFDistributionInstance,
   NoncentraltDistributionConstructor,
   NoncentraltDistributionInstance,
   NormalDistributionConstructor,
@@ -144,6 +150,8 @@ export type {
   ParetoDistributionInstance,
   PoissonDistributionConstructor,
   PoissonDistributionInstance,
+  SkewnormalDistributionConstructor,
+  SkewnormalDistributionInstance,
   StudenttDistributionConstructor,
   StudenttDistributionInstance,
   TriangularDistributionConstructor,
@@ -181,7 +189,7 @@ export type JStatDistributionInstance<
   TVarianceReturn = number | undefined,
 > = DistributionInstance<JStatInstance, TPdfReturn, TMeanReturn, TModeReturn, TVarianceReturn>;
 
-/** Bound per-distribution instance aliases (all 23 distributions bound to `JStatInstance`). */
+/** Bound per-distribution instance aliases (all 25 distributions bound to `JStatInstance`). */
 export type JStatArcsineInstance = ArcsineDistributionInstance<JStatInstance>;
 export type JStatBetaInstance = BetaDistributionInstance<JStatInstance>;
 export type JStatBinomialInstance = BinomialDistributionInstance<JStatInstance>;
@@ -196,17 +204,19 @@ export type JStatKumaraswamyInstance = KumaraswamyDistributionInstance<JStatInst
 export type JStatLaplaceInstance = LaplaceDistributionInstance<JStatInstance>;
 export type JStatLognormalInstance = LognormalDistributionInstance<JStatInstance>;
 export type JStatNegbinInstance = NegbinDistributionInstance<JStatInstance>;
+export type JStatNoncentralFInstance = NoncentralFDistributionInstance<JStatInstance>;
 export type JStatNoncentraltInstance = NoncentraltDistributionInstance<JStatInstance>;
 export type JStatNormalInstance = NormalDistributionInstance<JStatInstance>;
 export type JStatParetoInstance = ParetoDistributionInstance<JStatInstance>;
 export type JStatPoissonInstance = PoissonDistributionInstance<JStatInstance>;
+export type JStatSkewnormalInstance = SkewnormalDistributionInstance<JStatInstance>;
 export type JStatStudenttInstance = StudenttDistributionInstance<JStatInstance>;
 export type JStatTriangularInstance = TriangularDistributionInstance<JStatInstance>;
 export type JStatTukeyInstance = TukeyDistributionInstance<JStatInstance>;
 export type JStatUniformInstance = UniformDistributionInstance<JStatInstance>;
 export type JStatWeibullInstance = WeibullDistributionInstance<JStatInstance>;
 
-/** Bound per-distribution constructor aliases (all 23 distributions bound to `JStatInstance`). */
+/** Bound per-distribution constructor aliases (all 25 distributions bound to `JStatInstance`). */
 export type JStatArcsineConstructor = ArcsineDistributionConstructor<JStatInstance>;
 export type JStatBetaConstructor = BetaDistributionConstructor<JStatInstance>;
 export type JStatBinomialConstructor = BinomialDistributionConstructor<JStatInstance>;
@@ -221,17 +231,19 @@ export type JStatKumaraswamyConstructor = KumaraswamyDistributionConstructor<JSt
 export type JStatLaplaceConstructor = LaplaceDistributionConstructor<JStatInstance>;
 export type JStatLognormalConstructor = LognormalDistributionConstructor<JStatInstance>;
 export type JStatNegbinConstructor = NegbinDistributionConstructor<JStatInstance>;
+export type JStatNoncentralFConstructor = NoncentralFDistributionConstructor<JStatInstance>;
 export type JStatNoncentraltConstructor = NoncentraltDistributionConstructor<JStatInstance>;
 export type JStatNormalConstructor = NormalDistributionConstructor<JStatInstance>;
 export type JStatParetoConstructor = ParetoDistributionConstructor<JStatInstance>;
 export type JStatPoissonConstructor = PoissonDistributionConstructor<JStatInstance>;
+export type JStatSkewnormalConstructor = SkewnormalDistributionConstructor<JStatInstance>;
 export type JStatStudenttConstructor = StudenttDistributionConstructor<JStatInstance>;
 export type JStatTriangularConstructor = TriangularDistributionConstructor<JStatInstance>;
 export type JStatTukeyConstructor = TukeyDistributionConstructor<JStatInstance>;
 export type JStatUniformConstructor = UniformDistributionConstructor<JStatInstance>;
 export type JStatWeibullConstructor = WeibullDistributionConstructor<JStatInstance>;
 
-/** Complete `jStat` instance contract (exact 104 v2 prototype keys + numeric row index signature). */
+/** Complete `jStat` instance contract (exact 106 v2 prototype keys + numeric row index signature). */
 export interface JStatInstance
   extends
     JStatCorePrototype<JStatInstance>,
@@ -244,7 +256,7 @@ export interface JStatInstance
   [index: number]: Vector;
 }
 
-/** Complete callable & constructable `jStat` facade contract (exact 181 static keys). */
+/** Complete callable & constructable `jStat` facade contract (exact 188 static keys). */
 export interface JStatStatic
   extends
     JStatConstructorSignature<JStatInstance>,

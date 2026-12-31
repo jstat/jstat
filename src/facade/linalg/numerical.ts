@@ -1,10 +1,16 @@
 import type { ReadonlyVector, Vector } from '../../core/types.ts';
-import type { OdeDerivative, ScalarIntegrand } from '../../core/linalg/index.ts';
+import type {
+  OdeDerivative,
+  OptimizeOptions,
+  OptimizeResult,
+  ScalarIntegrand,
+} from '../../core/linalg/index.ts';
 import {
   cubic_spline as coreCubicSpline,
   gauss_quadrature as coreGaussQuadrature,
   hermite as coreHermite,
   lagrange as coreLagrange,
+  optimize as coreOptimize,
   richardson as coreRichardson,
   romberg as coreRomberg,
   rungekutta as coreRungekutta,
@@ -14,7 +20,7 @@ import type { JStatBuilderTarget } from '../types.ts';
 import { toPlainVector } from './helpers.ts';
 
 /**
- * Attaches all 8 numerical analysis statics to `jStat`, preserving 1.x's 6-positional-argument
+ * Attaches all 9 numerical analysis statics to `jStat`, preserving 1.x's 6-positional-argument
  * `rungekutta(f, h, p, t_j, u_j, order)` signature (`REQ-015`, `ADR-006`, `AC-04`).
  */
 export function attachLinalgNumericalStatics(jStat: JStatBuilderTarget): void {
@@ -44,6 +50,15 @@ export function attachLinalgNumericalStatics(jStat: JStatBuilderTarget): void {
     return coreLagrange(toPlainVector(X, jStat), toPlainVector(F, jStat), value);
   }
 
+  function optimize(
+    f: ScalarIntegrand,
+    lower: number,
+    upper: number,
+    options?: number | OptimizeOptions
+  ): OptimizeResult {
+    return coreOptimize(f, lower, upper, options);
+  }
+
   function richardson(X: ReadonlyVector, f: ReadonlyVector, x: number, h: number): Vector {
     return coreRichardson(toPlainVector(X, jStat), toPlainVector(f, jStat), x, h);
   }
@@ -71,6 +86,7 @@ export function attachLinalgNumericalStatics(jStat: JStatBuilderTarget): void {
   jStat.gauss_quadrature = gauss_quadrature;
   jStat.hermite = hermite;
   jStat.lagrange = lagrange;
+  jStat.optimize = optimize;
   jStat.richardson = richardson;
   jStat.romberg = romberg;
   jStat.rungekutta = rungekutta;

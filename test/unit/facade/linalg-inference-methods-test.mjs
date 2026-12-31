@@ -49,6 +49,7 @@ const EXPECTED_STATICS = [
   'lu',
   'multiply',
   'norm',
+  'optimize',
   'outer',
   'pow',
   'richardson',
@@ -68,7 +69,10 @@ const EXPECTED_STATICS = [
   'tci',
   'tscore',
   'ttest',
+  'ttest2',
   'tukeyhsd',
+  'welchDof',
+  'welchttest',
   'zscore',
   'ztest',
   'models',
@@ -231,12 +235,12 @@ function runMockDeferred(t, inst, methodName, arg, mutateFirstCell) {
 }
 
 describe('surface inventory and factory isolation', () => {
-  test('attaches exact 67 static keys and 22 prototype keys including enumerable anovaftest === anovaftes', () => {
+  test('attaches exact 78 static keys and 31 prototype keys including enumerable anovaftest === anovaftes', () => {
     const jStat = createFacade();
     const actualStatics = Object.keys(jStat).sort();
     const actualProto = Object.keys(jStat.prototype).sort();
 
-    assert.strictEqual(actualStatics.length, 74);
+    assert.strictEqual(actualStatics.length, 78);
     assert.strictEqual(actualProto.length, 31);
     assert.deepEqual(actualStatics, EXPECTED_STATICS);
     assert.deepEqual(actualProto, EXPECTED_PROTO);
@@ -500,8 +504,8 @@ describe('linear algebra decomposition, solver, and PCA statics (17 methods)', (
   });
 });
 
-describe('numerical analysis statics (8 methods)', () => {
-  test('covers all 8 numerical statics including 6-arg rungekutta and error boundaries', () => {
+describe('numerical analysis statics (9 methods)', () => {
+  test('covers all 9 numerical statics including 6-arg rungekutta, optimize, and error boundaries', () => {
     const jStat = createFacade();
 
     const exactOde = Math.exp(-1);
@@ -531,6 +535,14 @@ describe('numerical analysis statics (8 methods)', () => {
     assertApproxEqual(jStat.hermite(jStat([0, 1]), jStat([0, 1]), jStat([0, 2]), 0.5), 0.25, 1e-12);
     assertApproxEqual(jStat.lagrange(jStat([0, 1, 2]), jStat([0, 1, 4]), 1.5), 2.25, 1e-12);
     assertApproxEqual(jStat.cubic_spline(jStat([0, 1, 2]), jStat([0, 1, 0]), 0.5), 0.6875, 1e-12);
+
+    const optMin = jStat.optimize(sqIntegrand, 2, 5);
+    assert.strictEqual(optMin.converged, true);
+    assertApproxEqual(optMin.minimum, 2, 1e-7);
+    const optMax = jStat.optimize(Math.cos, 0, Math.PI, { maximum: true });
+    assert.strictEqual(optMax.converged, true);
+    assertApproxEqual(optMax.maximum, 0, 1e-7);
+    assert.throws(() => jStat.optimize(sqIntegrand, 5, 2), RangeError);
   });
 });
 

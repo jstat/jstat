@@ -6,6 +6,7 @@ import { chisquare, gamma, invgamma } from '../../src/core/distributions/continu
 import * as ewfShard from '../../src/core/distributions/continuous-gamma/exponential-weibull-centralf.ts';
 import { centralFCdf } from '../../src/core/distributions/continuous-gamma/exponential-weibull-centralf.ts';
 import * as gicShard from '../../src/core/distributions/continuous-gamma/gamma-invgamma-chisquare.ts';
+import * as noncentralFShard from '../../src/core/distributions/continuous-gamma/noncentralf.ts';
 
 const require = createRequire(import.meta.url);
 const { jStat, withOracleSeededRandom } = require('../fixtures/oracle-1.9.6.js');
@@ -38,7 +39,7 @@ function withPoisonedMathRandom(fn) {
 }
 
 describe('src/core/distributions/continuous-gamma.ts export inventory and shard identity', () => {
-  test('exports strictly the 6 gamma-family namespaces matching 1.x method inventory', () => {
+  test('exports strictly the 7 gamma-family namespaces matching method inventory', () => {
     const exportedKeys = Object.keys(continuousGammaModule).sort();
     assert.deepEqual(exportedKeys, [
       'centralF',
@@ -46,10 +47,12 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
       'exponential',
       'gamma',
       'invgamma',
+      'noncentralF',
       'weibull',
     ]);
 
     for (const hiddenName of [
+      'betaSmallTail',
       'centralFCdf',
       'centralFLogpdf',
       'centralFPdf',
@@ -57,15 +60,26 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
       'chisquareLogpdf',
       'chisquarePdf',
       'chisquareSf',
+      'computeBetaArgs',
+      'evalBetaCdf',
       'exponentialLogpdf',
       'exponentialPdf',
       'exponentialSf',
+      'findSeriesPeak',
       'gammaLogpdf',
       'gammaPdf',
       'gammaSf',
       'invgammaLogpdf',
       'invgammaPdf',
       'invgammaSf',
+      'noncentralFCdf',
+      'noncentralFInv',
+      'noncentralFLogpdf',
+      'noncentralFMean',
+      'noncentralFPdf',
+      'noncentralFSample',
+      'noncentralFSf',
+      'noncentralFVariance',
       'uppRegGammaTail',
       'weibullLogpdf',
       'weibullMean',
@@ -92,7 +106,7 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
       }
       totalMethods += methodKeys.length;
     }
-    assert.equal(totalMethods, 57);
+    assert.equal(totalMethods, 65);
   });
 
   test('re-exports shards with exact referential identity and exposes centralFCdf leaf helper', () => {
@@ -102,6 +116,7 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
     assert.strictEqual(continuousGammaModule.exponential, ewfShard.exponential);
     assert.strictEqual(continuousGammaModule.weibull, ewfShard.weibull);
     assert.strictEqual(continuousGammaModule.centralF, ewfShard.centralF);
+    assert.strictEqual(continuousGammaModule.noncentralF, noncentralFShard.noncentralF);
     assert.strictEqual(centralFCdf, continuousGammaModule.centralF.cdf);
 
     assert.deepEqual(Object.keys(gicShard).sort(), ['chisquare', 'gamma', 'invgamma']);
@@ -111,6 +126,7 @@ describe('src/core/distributions/continuous-gamma.ts export inventory and shard 
       'exponential',
       'weibull',
     ]);
+    assert.deepEqual(Object.keys(noncentralFShard).sort(), ['noncentralF']);
   });
 });
 

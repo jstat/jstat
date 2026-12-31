@@ -9,12 +9,21 @@ import {
 import {
   studenttCdf,
   studenttInv,
+  studenttSf,
 } from './distributions/continuous-location/laplace-studentt-noncentralt.ts';
 import { centralFCdf } from './distributions/continuous-gamma/exponential-weibull-centralf.ts';
 import { tukeyCdf } from './distributions/continuous-bounded/tukey.ts';
 
 /** Pairwise comparison result `[[groupIndexA, groupIndexB], pValue]` from `tukeyhsd()`. */
 export type TukeyHsdPairResult = [[number, number], number];
+
+type TwoSampleStats = {
+  readonly meanDiff: number;
+  readonly var1: number;
+  readonly var2: number;
+  readonly bothConstant: boolean;
+  readonly equalConstantMeans: boolean;
+};
 
 function isZScoreArrayArgs(
   args:
@@ -120,6 +129,138 @@ function differenceOfProportionsZ(p1: number, n1: number, p2: number, n2: number
   const pooled = (p1 * n1 + p2 * n2) / (n1 + n2);
   const se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));
   return (p1 - p2) / se;
+}
+
+function isWelchDofArrayArgs(
+  args:
+    | readonly [array1: ReadonlyVector, array2: ReadonlyVector]
+    | readonly [s1: number, n1: number, s2: number, n2: number]
+): args is readonly [array1: ReadonlyVector, array2: ReadonlyVector] {
+  return args.length === 2 && isArray(args[0]) && isArray(args[1]);
+}
+
+function twoSampleStats(
+  array1: ReadonlyVector,
+  array2: ReadonlyVector
+): TwoSampleStats | undefined {
+  const n1 = array1.length;
+  const n2 = array2.length;
+  if (n1 < 2 || n2 < 2) {
+    return undefined;
+  }
+
+  let min1 = array1[0];
+  let max1 = min1;
+  if (!Number.isFinite(min1)) {
+    return undefined;
+  }
+  for (let i = 1; i < n1; i += 1) {
+    const v = array1[i];
+    if (!Number.isFinite(v)) {
+      return undefined;
+    }
+    if (v < min1) {
+      min1 = v;
+    } else if (v > max1) {
+      max1 = v;
+    }
+  }
+
+  let min2 = array2[0];
+  let max2 = min2;
+  if (!Number.isFinite(min2)) {
+    return undefined;
+  }
+  for (let i = 1; i < n2; i += 1) {
+    const v = array2[i];
+    if (!Number.isFinite(v)) {
+      return undefined;
+    }
+    if (v < min2) {
+      min2 = v;
+    } else if (v > max2) {
+      max2 = v;
+    }
+  }
+
+  if (min1 === max1 && min2 === max2) {
+    return { meanDiff: 0, var1: 0, var2: 0, bothConstant: true, equalConstantMeans: min1 === min2 };
+  }
+
+  const maxSpan = Math.max(max1 - min1, max2 - min2);
+  const step = Math.pow(2, 512);
+  const scaleSteps = maxSpan < 1e-250 ? 2 : maxSpan < 1e-100 ? 1 : 0;
+  const anchor1 = min1 > 0 ? min1 : max1 < 0 ? max1 : 0;
+  const anchor2 = min2 > 0 ? min2 : max2 < 0 ? max2 : 0;
+
+  let barDelta1 = 0;
+  let var1 = 0;
+  if (min1 !== max1) {
+    let sum1 = 0;
+    for (let i = 0; i < n1; i += 1) {
+      const raw = array1[i] - anchor1;
+      sum1 += scaleSteps === 0 ? raw : scaleSteps === 1 ? raw * step : raw * step * step;
+    }
+    barDelta1 = sum1 / n1;
+    let sumSq1 = 0;
+    for (let i = 0; i < n1; i += 1) {
+      const raw = array1[i] - anchor1;
+      const d = scaleSteps === 0 ? raw : scaleSteps === 1 ? raw * step : raw * step * step;
+      const diff = d - barDelta1;
+      sumSq1 += diff * diff;
+    }
+    var1 = sumSq1 / (n1 - 1);
+  }
+
+  let barDelta2 = 0;
+  let var2 = 0;
+  if (min2 !== max2) {
+    let sum2 = 0;
+    for (let i = 0; i < n2; i += 1) {
+      const raw = array2[i] - anchor2;
+      sum2 += scaleSteps === 0 ? raw : scaleSteps === 1 ? raw * step : raw * step * step;
+    }
+    barDelta2 = sum2 / n2;
+    let sumSq2 = 0;
+    for (let i = 0; i < n2; i += 1) {
+      const raw = array2[i] - anchor2;
+      const d = scaleSteps === 0 ? raw : scaleSteps === 1 ? raw * step : raw * step * step;
+      const diff = d - barDelta2;
+      sumSq2 += diff * diff;
+    }
+    var2 = sumSq2 / (n2 - 1);
+  }
+
+  if (
+    !Number.isFinite(barDelta1) ||
+    !Number.isFinite(barDelta2) ||
+    !Number.isFinite(var1) ||
+    !Number.isFinite(var2) ||
+    var1 < 0 ||
+    var2 < 0
+  ) {
+    return undefined;
+  }
+
+  const rawAnchorDiff = anchor1 - anchor2;
+  const anchorDiff =
+    scaleSteps === 0
+      ? rawAnchorDiff
+      : scaleSteps === 1
+        ? rawAnchorDiff * step
+        : rawAnchorDiff * step * step;
+  const meanDiff = anchorDiff + (barDelta1 - barDelta2);
+  if (Number.isNaN(meanDiff)) {
+    return undefined;
+  }
+  return { meanDiff, var1, var2, bothConstant: false, equalConstantMeans: false };
+}
+
+function welchDofFromRatios(r1: number, n1: number, r2: number, n2: number): number {
+  const v1 = r1 / n1;
+  const v2 = r2 / n2;
+  const sumV = v1 + v2;
+  return (sumV * sumV) / ((v1 * v1) / (n1 - 1) + (v2 * v2) / (n2 - 1));
 }
 
 /**
@@ -421,4 +562,109 @@ export function twoSidedDifferenceOfProportions(
   n2: number
 ): number {
   return ztest(differenceOfProportionsZ(p1, n1, p2, n2), 2);
+}
+
+/**
+ * Computes the exact unrounded Welch–Satterthwaite degrees of freedom from two data vectors
+ * `(array1, array2)` or from summary statistics `(s1, n1, s2, n2)` (sample standard deviations
+ * and sample sizes).
+ */
+export function welchDof(
+  ...args:
+    | readonly [array1: ReadonlyVector, array2: ReadonlyVector]
+    | readonly [s1: number, n1: number, s2: number, n2: number]
+): number {
+  if (isWelchDofArrayArgs(args)) {
+    const stats = twoSampleStats(args[0], args[1]);
+    if (stats === undefined || stats.bothConstant) {
+      return NaN;
+    }
+    const maxVar = Math.max(stats.var1, stats.var2);
+    if (maxVar === 0) {
+      return NaN;
+    }
+    return welchDofFromRatios(
+      stats.var1 / maxVar,
+      args[0].length,
+      stats.var2 / maxVar,
+      args[1].length
+    );
+  }
+  const s1 = args[0];
+  const n1 = args[1];
+  const s2 = args[2];
+  const n2 = args[3];
+  if (
+    !Number.isFinite(s1) ||
+    !Number.isFinite(n1) ||
+    !Number.isFinite(s2) ||
+    !Number.isFinite(n2) ||
+    s1 < 0 ||
+    s2 < 0 ||
+    n1 < 2 ||
+    n2 < 2
+  ) {
+    return NaN;
+  }
+  const maxS = Math.max(s1, s2);
+  if (maxS === 0) {
+    return NaN;
+  }
+  const q1 = s1 / maxS;
+  const q2 = s2 / maxS;
+  return welchDofFromRatios(q1 * q1, n1, q2 * q2, n2);
+}
+
+/**
+ * Computes the p-value of Welch's unequal-variance two-sample t-test using exact unrounded
+ * Welch–Satterthwaite degrees of freedom and cancellation-free Student's t tails.
+ * `sides === 1` computes a one-sided p-value; otherwise defaults to two-sided (`sides = 2`).
+ */
+export function welchttest(array1: ReadonlyVector, array2: ReadonlyVector, sides?: number): number {
+  const stats = twoSampleStats(array1, array2);
+  if (stats === undefined) {
+    return NaN;
+  }
+  if (stats.bothConstant) {
+    return stats.equalConstantMeans ? 1 : 0;
+  }
+  const n1 = array1.length;
+  const n2 = array2.length;
+  const maxVar = Math.max(stats.var1, stats.var2);
+  const df = welchDofFromRatios(stats.var1 / maxVar, n1, stats.var2 / maxVar, n2);
+  const se = Math.sqrt(stats.var1 / n1 + stats.var2 / n2);
+  const t = stats.meanDiff / se;
+  const p = studenttSf(Math.abs(t), df);
+  return sides === 1 ? p : 2 * p;
+}
+
+/**
+ * Computes the p-value of a two-sample t-test for independent samples `array1` and `array2`.
+ * Defaults to two-sided (`sides = 2`) Welch's unequal-variance test (`equalVar = false`);
+ * pass `equalVar = true` for Student's pooled equal-variance two-sample t-test.
+ */
+export function ttest2(
+  array1: ReadonlyVector,
+  array2: ReadonlyVector,
+  sides?: number,
+  equalVar?: boolean
+): number {
+  if (equalVar !== true) {
+    return welchttest(array1, array2, sides);
+  }
+  const stats = twoSampleStats(array1, array2);
+  if (stats === undefined) {
+    return NaN;
+  }
+  if (stats.bothConstant) {
+    return stats.equalConstantMeans ? 1 : 0;
+  }
+  const n1 = array1.length;
+  const n2 = array2.length;
+  const df = n1 + n2 - 2;
+  const sp2 = ((n1 - 1) * stats.var1 + (n2 - 1) * stats.var2) / df;
+  const se = Math.sqrt(sp2 * (1 / n1 + 1 / n2));
+  const t = stats.meanDiff / se;
+  const p = studenttSf(Math.abs(t), df);
+  return sides === 1 ? p : 2 * p;
 }

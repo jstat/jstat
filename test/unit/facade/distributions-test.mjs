@@ -69,10 +69,12 @@ const DISTRIBUTION_SPECS = [
   distSpec('laplace', [1, 2], 2, [-1, 1, 3], mat2(-2, 0, 2, 4)),
   distSpec('lognormal', [0.5, 0.75], 1.5, [0.5, 1.5, 3], mat2(0.4, 1, 2, 4)),
   distSpec('negbin', [5, 0.4], 3, [0, 3, 6], mat2(1, 2, 4, 7)),
+  distSpec('noncentralF', [5, 10, 4], 2, [0.5, 2, 5], mat2(0.5, 1, 2, 5)),
   distSpec('noncentralt', [6, 2], 1.5, [-1, 0, 2], mat2(-1, 0.5, 1.5, 3)),
   distSpec('normal', [1, 2], 1.5, [-1, 1, 3], mat2(-2, 0, 2, 4)),
   distSpec('pareto', [2, 3], 4, [2.5, 4, 8], mat2(2.5, 3.5, 5, 10)),
   distSpec('poisson', [4], 3, [0, 3, 6], mat2(1, 2, 4, 7)),
+  distSpec('skewnormal', [2, 3, -2.5], 1, [-1, 0, 1], mat2(-2, 0, 1, 3)),
   distSpec('studentt', [6], 1, [-1.5, 0, 1.5], mat2(-2, -0.5, 0.5, 2)),
   distSpec('triangular', [1, 11, 5], 5, [2, 5, 8], mat2(2, 4, 6, 9)),
   distSpec(
@@ -100,25 +102,27 @@ const SAMPLER_SPECS = [
   { dist: 'invgamma', method: 'sample', params: [3, 2], arity: 2 },
   { dist: 'laplace', method: 'sample', params: [1, 2], arity: 2 },
   { dist: 'lognormal', method: 'sample', params: [0.5, 0.75], arity: 2 },
+  { dist: 'noncentralF', method: 'sample', params: [5, 10, 4], arity: 3 },
   { dist: 'normal', method: 'sample', params: [1, 2], arity: 2 },
   { dist: 'poisson', method: 'sample', params: [4], arity: 1 },
   { dist: 'poisson', method: 'sample', params: [25], arity: 1 },
   { dist: 'poisson', method: 'sampleLarge', params: [25], arity: 1 },
   { dist: 'poisson', method: 'sampleSmall', params: [4], arity: 1 },
+  { dist: 'skewnormal', method: 'sample', params: [2, 3, -2.5], arity: 3 },
   { dist: 'studentt', method: 'sample', params: [6], arity: 1 },
   { dist: 'triangular', method: 'sample', params: [1, 11, 5], arity: 3 },
   { dist: 'uniform', method: 'sample', params: [2, 6], arity: 2 },
   { dist: 'weibull', method: 'sample', params: [2, 1.5], arity: 2 },
 ];
 
-describe('exact 23-distribution API surface, arities, and factory isolation', () => {
-  test('attaches 23 static constructors, 192 static methods, and 10 prototype methods each', () => {
+describe('exact 25-distribution API surface, arities, and factory isolation', () => {
+  test('attaches 25 static constructors, 210 static methods, and 10 prototype methods each', () => {
     const jStat = createDistJStat();
 
     const staticKeys = Object.keys(jStat).sort(compareLex);
     const protoKeys = Object.keys(jStat.prototype).sort(compareLex);
-    assert.strictEqual(staticKeys.length, 30);
-    assert.strictEqual(protoKeys.length, 32);
+    assert.strictEqual(staticKeys.length, 32);
+    assert.strictEqual(protoKeys.length, 34);
 
     let totalStaticMethods = 0;
     for (const name of EXPECTED_DISTRIBUTION_NAMES) {
@@ -139,14 +143,14 @@ describe('exact 23-distribution API surface, arities, and factory isolation', ()
       assert.strictEqual(ctorDesc?.enumerable, false);
       totalStaticMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
     }
-    assert.strictEqual(totalStaticMethods, 192);
+    assert.strictEqual(totalStaticMethods, 210);
 
     const distinctSamplers = new Set();
     for (const { dist, method, arity } of SAMPLER_SPECS) {
       distinctSamplers.add(`${dist}.${method}`);
       assert.strictEqual(jStat[dist][method].length, arity, `${dist}.${method}.length`);
     }
-    assert.strictEqual(distinctSamplers.size, 18);
+    assert.strictEqual(distinctSamplers.size, 20);
   });
 
   test('isolates constructors, prototypes, instanceof checks, and RNG across factories', () => {
@@ -173,7 +177,7 @@ describe('exact 23-distribution API surface, arities, and factory isolation', ()
 });
 
 describe('constructors, instance binding, chaining, moments, errors, and extend', () => {
-  test('supports callable, new, data-bound mapping, and moments for all 23 distributions', () => {
+  test('supports callable, new, data-bound mapping, and moments for all 25 distributions', () => {
     const jStat = createDistJStat();
     const specNames = DISTRIBUTION_SPECS.map((s) => s.name);
     assert.deepStrictEqual(specNames, [...EXPECTED_DISTRIBUTION_NAMES]);
@@ -385,6 +389,8 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
     assert.throws(() => jStat([[]]).tukey(2, 100).logpdf(), expectMissingStatic('logpdf'));
     assert.throws(() => jStat.laplace(0, 1).inv(0.5), expectMissingStatic('inv'));
     assert.throws(() => jStat.kumaraswamy(2, 3).sample(), expectMissingStatic('sample'));
+    assert.throws(() => jStat.noncentralF(5, 10, 4).median(), expectMissingStatic('median'));
+    assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), expectMissingStatic('mode'));
 
     // Empty buffer requires no draws and returns the same array without throwing.
     const emptyBinom = [];
@@ -525,7 +531,7 @@ describe('in-place sample(arr?) isolated from T003', () => {
   });
 });
 
-describe('dynamic setRandom and direct _random_fn override across all 18 samplers', () => {
+describe('dynamic setRandom and direct _random_fn override across all 20 samplers', () => {
   test('honors setRandom, direct _random_fn, re-binding, and factory isolation', () => {
     const jStat = createDistJStat();
     const otherJStat = createDistJStat();

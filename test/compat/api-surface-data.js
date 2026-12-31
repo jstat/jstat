@@ -16,10 +16,10 @@ function freezeMethodMap(entries) {
   return Object.freeze(map);
 }
 
-const EXPECTED_STATIC_COUNT = 182;
+const EXPECTED_STATIC_COUNT = 188;
 const EXPECTED_PROTOTYPE_COUNT_V1 = 103;
-const EXPECTED_PROTOTYPE_COUNT_V2 = 104;
-const EXPECTED_DISTRIBUTION_COUNT = 23;
+const EXPECTED_PROTOTYPE_COUNT_V2 = 106;
+const EXPECTED_DISTRIBUTION_COUNT = 25;
 const EXPECTED_DISTRIBUTION_PROTO_METHOD_COUNT = 10;
 
 const EXPECTED_STATIC_TYPE_OVERRIDES = freezeNullMap({
@@ -142,11 +142,13 @@ const EXPECTED_STATIC_KEYS = Object.freeze([
   'models',
   'multiply',
   'negbin',
+  'noncentralF',
   'noncentralt',
   'norm',
   'normal',
   'normalci',
   'ones',
+  'optimize',
   'outer',
   'pareto',
   'percentile',
@@ -180,6 +182,7 @@ const EXPECTED_STATIC_KEYS = Object.freeze([
   'significant',
   'simpson',
   'skewness',
+  'skewnormal',
   'slice',
   'sliceAssign',
   'spearmancoeff',
@@ -202,6 +205,7 @@ const EXPECTED_STATIC_KEYS = Object.freeze([
   'triangular',
   'tscore',
   'ttest',
+  'ttest2',
   'tukey',
   'tukeyhsd',
   'uniform',
@@ -210,6 +214,8 @@ const EXPECTED_STATIC_KEYS = Object.freeze([
   'utils',
   'variance',
   'weibull',
+  'welchDof',
+  'welchttest',
   'xtranspx',
   'xtranspxinv',
   'zeros',
@@ -324,7 +330,7 @@ const EXPECTED_PROTOTYPE_KEYS_V1 = Object.freeze([
 ]);
 
 const EXPECTED_PROTOTYPE_KEYS_V2 = Object.freeze(
-  [...EXPECTED_PROTOTYPE_KEYS_V1, 'anovaftest'].sort(compareLex)
+  [...EXPECTED_PROTOTYPE_KEYS_V1, 'anovaftest', 'noncentralF', 'skewnormal'].sort(compareLex)
 );
 
 const EXPECTED_UTILS_KEYS = Object.freeze([
@@ -352,10 +358,12 @@ const EXPECTED_DISTRIBUTION_NAMES = Object.freeze([
   'laplace',
   'lognormal',
   'negbin',
+  'noncentralF',
   'noncentralt',
   'normal',
   'pareto',
   'poisson',
+  'skewnormal',
   'studentt',
   'triangular',
   'tukey',
@@ -402,10 +410,12 @@ const EXPECTED_DISTRIBUTION_STATIC_METHODS = freezeMethodMap({
   laplace: ['cdf', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   lognormal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   negbin: ['cdf', 'logpdf', 'pdf', 'sf'],
+  noncentralF: ['cdf', 'inv', 'logpdf', 'mean', 'pdf', 'sample', 'sf', 'variance'],
   noncentralt: ['cdf', 'inv', 'logpdf', 'pdf', 'sf'],
   normal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   pareto: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sf', 'variance'],
   poisson: ['cdf', 'logpdf', 'mean', 'pdf', 'sample', 'sampleLarge', 'sampleSmall', 'sf', 'variance'],
+  skewnormal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   studentt: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   triangular: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   tukey: ['cdf', 'inv', 'sf'],

@@ -221,6 +221,60 @@ describe('hypothesis z, t, and anova statics and self-contained prototypes', () 
   });
 });
 
+describe('hypothesis two-sample and Welch t-tests (#256, #265)', () => {
+  test('welchDof, welchttest, and ttest2 cover #256 checkpoints, jStat inputs, NaN guards, and degenerate limits', () => {
+    const jStat = createInferenceFacade();
+    const a = [0, 5, 29, 3, 4];
+    const b = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+    const expectedDf = 4.154605213705262;
+    const expectedWelchTwo = 0.47224236678397613;
+    const expectedWelchOne = 0.23612118339198807;
+    const expectedPooledTwo = 0.28048607510982404;
+
+    const rowA = jStat(a);
+    const rowB = jStat(b);
+    const colA = jStat([[0], [5], [29], [3], [4]]);
+    const colB = jStat([[9], [4], [5], [6], [4], [2], [3], [1], [2], [4]]);
+
+    assertApproxEqual(jStat.welchDof(a, b), expectedDf, 1e-12);
+    assertApproxEqual(jStat.welchDof(rowA, rowB), expectedDf, 1e-12);
+    assertApproxEqual(jStat.welchDof(colA, colB), expectedDf, 1e-12);
+    assertApproxEqual(jStat.welchDof(rowA, b), expectedDf, 1e-12);
+    assertApproxEqual(jStat.welchDof(a, colB), expectedDf, 1e-12);
+    assertApproxEqual(
+      jStat.welchDof(Math.sqrt(138.7), 5, Math.sqrt(16 / 3), 10),
+      expectedDf,
+      1e-12
+    );
+
+    assertApproxEqual(jStat.welchttest(a, b), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.welchttest(rowA, colB, 2), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.welchttest(colA, rowB, 1), expectedWelchOne, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(rowA, rowB, 2, false), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(rowA, rowB, 1, false), expectedWelchOne, 1e-12);
+    assertApproxEqual(jStat.ttest2(colA, colB, 2, true), expectedPooledTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, rowB, 1, true), expectedPooledTwo / 2, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 2, true), jStat.anovaftest(a, b), 1e-12);
+
+    assert.strictEqual(jStat.welchttest.length, 3);
+    assert.strictEqual(jStat.ttest2.length, 4);
+
+    assert.strictEqual(jStat.welchttest(jStat([5, 5, 5]), jStat([5, 5]), 1), 1);
+    assert.strictEqual(jStat.welchttest(jStat([5, 5, 5]), jStat([6, 6]), 2), 0);
+    assert.strictEqual(jStat.ttest2(jStat([5, 5, 5]), jStat([5, 5]), 1, true), 1);
+    assert.strictEqual(jStat.ttest2(jStat([5, 5, 5]), jStat([6, 6]), 2, true), 0);
+
+    const emptyInst = jStat([1]);
+    emptyInst.splice(0, 1);
+    assert.strictEqual(Number.isNaN(jStat.welchDof(1, NaN, 2, 5)), true);
+    assert.strictEqual(Number.isNaN(jStat.welchDof(rowA, 5)), true);
+    assert.strictEqual(Number.isNaN(jStat.welchDof(emptyInst, rowB)), true);
+    assert.strictEqual(Number.isNaN(jStat.welchttest(emptyInst, rowB)), true);
+    assert.strictEqual(Number.isNaN(jStat.ttest2(rowA, emptyInst, 2, true)), true);
+  });
+});
+
 describe('hypothesis tukey, confidence intervals, and difference of proportions', () => {
   test('qscore, qtest, and tukeyhsd cover all overloads, jStat inputs, and R TukeyHSD references', () => {
     const jStat = createInferenceFacade();

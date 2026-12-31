@@ -24,7 +24,7 @@ after(() => {
   assert.strictEqual(jStat._random_fn, ORIG_JSTAT_RANDOM, 'jStat._random_fn must be restored');
 });
 
-// Complete 69-function M04 differential parity catalog (pairwise disjoint, zero omissions).
+// Complete 73-function M04 differential parity catalog (pairwise disjoint, zero omissions).
 const LINALG_BIT_IDENTICAL = (
   'abs add aug dot exp hermite lagrange log multiply norm outer pow ' +
   'richardson romberg rungekutta simpson'
@@ -37,11 +37,14 @@ const LINALG_CLOSE_PARITY = (
 
 const LINALG_PARTIAL_V2_FIX = ['det', 'gauss_elimination', 'householder', 'subtract'];
 const LINALG_V2_ONLY_REPLACES_THROW = ['cubic_spline', 'gauss_quadrature'];
+const LINALG_V2_ADDED = ['optimize'];
 
 const HYPOTHESIS_PARITY_NAMES = (
   'anovafscore anovaftest ftest normalci oneSidedDifferenceOfProportions qscore qtest ' +
   'significant tci tscore ttest tukeyhsd twoSidedDifferenceOfProportions zscore ztest'
 ).split(' ');
+
+const HYPOTHESIS_V2_ADDED = ['ttest2', 'welchDof', 'welchttest'];
 
 const MODELS_PARITY_NAMES = ['ols'];
 
@@ -201,8 +204,8 @@ function assertOlsDeepParity(actual, expected, tol = 1e-10, largeScaleTol = tol,
   assertApproxEqual(actual.f.pvalue, expected.f.pvalue, distTol, `${label}.f.pvalue`);
 }
 
-describe('M04 69-function differential parity catalog accounting', () => {
-  test('accounts for all 37 linalg, 15 hypothesis, 1 models, and 16 regression functions', () => {
+describe('M04 73-function differential parity catalog accounting', () => {
+  test('accounts for all 37 1.x + 1 v2-added linalg, 15 1.x + 3 v2-added hypothesis, 1 models, and 16 regression functions', () => {
     const linalgBuckets = [
       ...LINALG_BIT_IDENTICAL,
       ...LINALG_CLOSE_PARITY,
@@ -218,28 +221,39 @@ describe('M04 69-function differential parity catalog accounting', () => {
       ],
       [16, 15, 4, 2]
     );
+    const linalgAll = [...linalgBuckets, ...LINALG_V2_ADDED];
     assert.strictEqual(linalgBuckets.length, 37);
-    assert.strictEqual(new Set(linalgBuckets).size, 37);
-    assert.deepStrictEqual(
-      [...linalgBuckets].sort(compareLex),
-      Object.keys(linalg).sort(compareLex)
-    );
+    assert.strictEqual(LINALG_V2_ADDED.length, 1);
+    assert.strictEqual(new Set(linalgAll).size, 38);
+    assert.deepStrictEqual([...linalgAll].sort(compareLex), Object.keys(linalg).sort(compareLex));
+    for (const name of LINALG_V2_ADDED) {
+      assert.strictEqual(jStat[name], undefined, `1.9.6 oracle must not define '${name}'`);
+      assert.strictEqual(typeof linalg[name], 'function', `v2 linalg.${name}`);
+    }
 
+    const hypothesisAll = [...HYPOTHESIS_PARITY_NAMES, ...HYPOTHESIS_V2_ADDED];
+    assert.strictEqual(HYPOTHESIS_PARITY_NAMES.length, 15);
+    assert.strictEqual(HYPOTHESIS_V2_ADDED.length, 3);
+    assert.strictEqual(new Set(hypothesisAll).size, 18);
     assert.deepStrictEqual(
-      [...HYPOTHESIS_PARITY_NAMES].sort(compareLex),
+      [...hypothesisAll].sort(compareLex),
       Object.keys(hypothesis).sort(compareLex)
     );
+    for (const name of HYPOTHESIS_V2_ADDED) {
+      assert.strictEqual(jStat[name], undefined, `1.9.6 oracle must not define '${name}'`);
+      assert.strictEqual(typeof hypothesis[name], 'function', `v2 hypothesis.${name}`);
+    }
     assert.deepStrictEqual(MODELS_PARITY_NAMES, Object.keys(models).sort(compareLex));
     assert.deepStrictEqual(
       [...REGRESSION_PARITY_NAMES].sort(compareLex),
       Object.keys(regression).sort(compareLex)
     );
     assert.strictEqual(
-      linalgBuckets.length +
-        HYPOTHESIS_PARITY_NAMES.length +
+      linalgAll.length +
+        hypothesisAll.length +
         MODELS_PARITY_NAMES.length +
         REGRESSION_PARITY_NAMES.length,
-      69
+      73
     );
   });
 });

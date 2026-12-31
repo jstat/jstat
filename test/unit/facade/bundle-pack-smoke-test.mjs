@@ -139,6 +139,96 @@ function runConsumerNodeScript(consumerDir, fileName, source) {
   return run;
 }
 
+function assertM09VmSmoke(jStatVm, label) {
+  const wA = [0, 5, 29, 3, 4];
+  const wB = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+  assert.ok(
+    Math.abs(jStatVm.welchDof(wA, wB) - 4.154605213705262) <= 1e-12,
+    `${label} welchDof(arrays) checkpoint`
+  );
+  assert.ok(
+    Math.abs(
+      jStatVm.welchDof(jStatVm.stdev(wA, true), wA.length, jStatVm.stdev(wB, true), wB.length) -
+        4.154605213705262
+    ) <= 1e-12,
+    `${label} welchDof(summary) checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.welchttest(wA, wB) - 0.47224236678397613) <= 1e-12,
+    `${label} welchttest 2-sided checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.welchttest(wA, wB, 1) - 0.23612118339198807) <= 1e-12,
+    `${label} welchttest 1-sided checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.ttest2(wA, wB) - 0.47224236678397613) <= 1e-12,
+    `${label} ttest2 default checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.ttest2(wA, wB, 2, true) - 0.28048607510982404) <= 1e-12,
+    `${label} ttest2 pooled checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.skewnormal.cdf(1, 0, 1, 4) - 0.68269031010612) <= 1e-12,
+    `${label} skewnormal.cdf checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.skewnormal.cdf(0, 0, 1, 1e16) - 3.183098861837907e-17) /
+      3.183098861837907e-17 <=
+      1e-12,
+    `${label} skewnormal FA-45fc234ae6a9`
+  );
+  assert.ok(
+    Math.abs(jStatVm.skewnormal(2, 3, -2.5).inv(0.75) - 1.21605301670095) <= 1e-12,
+    `${label} skewnormal().inv checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm([1]).skewnormal(0, 1, 4).pdf().toArray()[0] - 0.483926122011621) <= 1e-12,
+    `${label} bound skewnormal().pdf checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.noncentralF.cdf(2, 5, 10, 4) - 0.576412027886179) <= 1e-11,
+    `${label} noncentralF.cdf checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm.noncentralF.sf(1e308, 4, 2, 4) - 2e-308) / 2e-308 <= 1e-11,
+    `${label} noncentralF FA-f000ddb10f3e`
+  );
+  assert.ok(
+    Math.abs(jStatVm.noncentralF(3, 20, 12).inv(0.95) - 12.1132375364087) / 12.1132375364087 <=
+      1e-11,
+    `${label} noncentralF().inv checkpoint`
+  );
+  assert.ok(
+    Math.abs(jStatVm([2]).noncentralF(5, 10, 4).pdf().toArray()[0] - 0.263462910821591) <= 1e-11,
+    `${label} bound noncentralF().pdf checkpoint`
+  );
+  assert.throws(
+    () => jStatVm.noncentralF(5, 10, 4).median(),
+    (err) => err && err.name === 'TypeError',
+    `${label} noncentralF().median throws TypeError`
+  );
+  assert.throws(
+    () => jStatVm.noncentralF(5, 10, 4).mode(),
+    (err) => err && err.name === 'TypeError',
+    `${label} noncentralF().mode throws TypeError`
+  );
+  const optMin = jStatVm.optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+  assert.strictEqual(optMin.converged, true, `${label} optimize min converged`);
+  assert.ok(Math.abs(optMin.minimum - 1 / 3) <= 1e-8, `${label} optimize min`);
+  const optMax = jStatVm.optimize((x) => jStatVm.normal.pdf(x, 2.5, 1.2), -5, 10, {
+    maximum: true,
+  });
+  assert.strictEqual(optMax.converged, true, `${label} optimize max converged`);
+  assert.ok(Math.abs(optMax.maximum - 2.5) <= 1e-7, `${label} optimize max`);
+  assert.throws(
+    () => jStatVm.optimize((x) => x * x, 5, 2),
+    (err) => err && err.name === 'RangeError',
+    `${label} optimize invalid bounds throws RangeError`
+  );
+}
+
 function assertUmdBundleInVm(bundlePath, label) {
   const source = fs.readFileSync(bundlePath, 'utf8');
 
@@ -156,6 +246,7 @@ function assertUmdBundleInVm(bundlePath, label) {
   assert.strictEqual(browserJStat.fn, browserJStat.prototype);
   assert.strictEqual(browserJStat.mean([2, 4, 6]), 4);
   assert.strictEqual(browserJStat.normal.cdf(0, 0, 1), 0.5);
+  assertM09VmSmoke(browserJStat, `${label} browser`);
   const browserQ = browserJStat.uppRegGamma(2, 161.1336015828745 / 2);
   assert.ok(
     Math.abs(browserQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13,
@@ -210,6 +301,7 @@ function assertUmdBundleInVm(bundlePath, label) {
   assert.strictEqual(amdJStat.jStat, amdJStat);
   assert.strictEqual(amdJStat([1, 2, 3]).mean(), 2);
   assert.strictEqual(new amdJStat([2, 4, 6]).sum(), 12);
+  assertM09VmSmoke(amdJStat, `${label} AMD`);
   const amdQ = amdJStat.uppRegGamma(2, 161.1336015828745 / 2);
   assert.ok(
     Math.abs(amdQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13,
@@ -348,8 +440,8 @@ assert.strictEqual(destructured, jStat);
 assert.strictEqual(jStat.jStat, jStat);
 assert.strictEqual(jStat.fn, jStat.prototype);
 assert.strictEqual(globalThis.jStat, undefined);
-assert.strictEqual(Object.keys(jStat).length, 182);
-assert.strictEqual(Object.keys(jStat.prototype).length, 104);
+assert.strictEqual(Object.keys(jStat).length, 188);
+assert.strictEqual(Object.keys(jStat.prototype).length, 106);
 
 const called = jStat([1, 2, 3]);
 const constructed = new destructured([[1, 2], [3, 4]]);
@@ -357,9 +449,34 @@ assert.strictEqual(called instanceof jStat, true);
 assert.strictEqual(called.mean(), 2);
 assert.deepStrictEqual(constructed.transpose().toArray(), [[1, 3], [2, 4]]);
 assert.strictEqual(jStat.normal(0, 1).cdf(0), 0.5);
+assert.ok(Math.abs(jStat.skewnormal.cdf(1, 0, 1, 4) - 0.68269031010612) <= 1e-12);
+assert.ok(Math.abs(jStat.skewnormal(2, 3, -2.5).inv(0.75) - 1.21605301670095) <= 1e-12);
+assert.ok(Math.abs(jStat([1]).skewnormal(0, 1, 4).pdf().toArray()[0] - 0.483926122011621) <= 1e-12);
+assert.ok(Math.abs(jStat.noncentralF.cdf(2, 5, 10, 4) - 0.576412027886179) <= 1e-11);
+assert.ok(Math.abs(jStat.noncentralF.sf(1e308, 4, 2, 4) - 2e-308) / 2e-308 <= 1e-11);
+assert.ok(Math.abs(jStat.noncentralF(3, 20, 12).inv(0.95) - 12.1132375364087) / 12.1132375364087 <= 1e-11);
+assert.ok(Math.abs(jStat([2]).noncentralF(5, 10, 4).pdf().toArray()[0] - 0.263462910821591) <= 1e-11);
+assert.throws(() => jStat.noncentralF(5, 10, 4).median(), TypeError);
+assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), TypeError);
+assert.throws(() => jStat.noncentralF(5, 10, 4).median(), TypeError);
+assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), TypeError);
 assert.strictEqual(jStat.gammafn(5), 24);
 const cjsQ = jStat.uppRegGamma(2, 161.1336015828745 / 2);
 assert.ok(Math.abs(cjsQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
+
+const wA = [0, 5, 29, 3, 4];
+const wB = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+assert.ok(Math.abs(jStat.welchDof(wA, wB) - 4.154605213705262) < 1e-12);
+assert.ok(
+  Math.abs(
+    jStat.welchDof(jStat.stdev(wA, true), wA.length, jStat.stdev(wB, true), wB.length) -
+      4.154605213705262
+  ) < 1e-12
+);
+assert.ok(Math.abs(jStat.welchttest(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(jStat.welchttest(wA, wB, 1) - 0.23612118339198807) < 1e-12);
+assert.ok(Math.abs(jStat.ttest2(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(jStat.ttest2(wA, wB, 2, true) - 0.28048607510982404) < 1e-12);
 
 const fit = jStat.models.ols([1, 3, 5], [[1, 0], [1, 1], [1, 2]]);
 assert.ok(Math.abs(fit.coef[0] - 1) < 1e-12);
@@ -367,6 +484,13 @@ assert.ok(Math.abs(fit.coef[1] - 2) < 1e-12);
 
 const rk = jStat.rungekutta((t, u) => -2 * t * u, 0.0625, 0.9375, 0, 1, 4);
 assert.ok(Math.abs(rk - Math.exp(-1)) < 1e-5);
+
+const optCjs = jStat.optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+assert.strictEqual(optCjs.converged, true);
+assert.ok(Math.abs(optCjs.minimum - 1 / 3) <= 1e-8);
+const optMaxCjs = jStat.optimize((x) => jStat.normal.pdf(x, 2.5, 1.2), -5, 10, { maximum: true });
+assert.strictEqual(optMaxCjs.converged, true);
+assert.ok(Math.abs(optMaxCjs.maximum - 2.5) <= 1e-7);
 
 const groups = jStat([[1, 2, 3], [4, 5, 6]]);
 assert.strictEqual(groups.anovaftest(), groups.anovaftes());
@@ -384,14 +508,20 @@ import jStat, {
   JSTAT_V2_VERSION,
   gammafn,
   mean,
+  noncentralF,
   normal,
   ols,
+  optimize,
   rand,
   randg,
   randn,
   rungekutta,
+  skewnormal,
   stdev,
+  ttest2,
   uppRegGamma,
+  welchDof,
+  welchttest,
 } from 'jstat';
 import * as ns from 'jstat';
 
@@ -404,13 +534,22 @@ assert.strictEqual(ns.jStat, jStat);
 assert.strictEqual(jStat.jStat, jStat);
 assert.strictEqual(jStat.fn, jStat.prototype);
 assert.strictEqual(globalThis.jStat, undefined);
-assert.strictEqual(Object.keys(jStat).length, 182);
-assert.strictEqual(Object.keys(jStat.prototype).length, 104);
-assert.strictEqual(Object.keys(ns).length, 185);
+assert.strictEqual(Object.keys(jStat).length, 188);
+assert.strictEqual(Object.keys(jStat.prototype).length, 106);
+assert.strictEqual(Object.keys(ns).length, 191);
 
 assert.strictEqual(jStat([1, 2, 3]).mean(), 2);
 assert.strictEqual(new jStat([2, 4, 6]).sum(), 12);
 assert.strictEqual(jStat.normal(0, 1).cdf(0), 0.5);
+assert.ok(Math.abs(skewnormal.cdf(1, 0, 1, 4) - 0.68269031010612) <= 1e-12);
+assert.ok(Math.abs(jStat.skewnormal(2, 3, -2.5).inv(0.75) - 1.21605301670095) <= 1e-12);
+assert.ok(Math.abs(jStat([1]).skewnormal(0, 1, 4).pdf().toArray()[0] - 0.483926122011621) <= 1e-12);
+assert.ok(Math.abs(noncentralF.cdf(2, 5, 10, 4) - 0.576412027886179) <= 1e-11);
+assert.ok(Math.abs(noncentralF.sf(1e308, 4, 2, 4) - 2e-308) / 2e-308 <= 1e-11);
+assert.ok(Math.abs(jStat.noncentralF(3, 20, 12).inv(0.95) - 12.1132375364087) / 12.1132375364087 <= 1e-11);
+assert.ok(Math.abs(jStat([2]).noncentralF(5, 10, 4).pdf().toArray()[0] - 0.263462910821591) <= 1e-11);
+assert.throws(() => jStat.noncentralF(5, 10, 4).median(), TypeError);
+assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), TypeError);
 assert.strictEqual(JSTAT_V2_VERSION, '2.0.0');
 assert.strictEqual(mean([1, 2, 3, 4]), 2.5);
 assert.ok(Math.abs(stdev([1, 2, 3, 4], true) - Math.sqrt(5 / 3)) < 1e-12);
@@ -419,10 +558,28 @@ assert.strictEqual(jStat.uppRegGamma, uppRegGamma);
 const esmQ = uppRegGamma(2, 161.1336015828745 / 2);
 assert.ok(Math.abs(esmQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
 assert.strictEqual(normal.cdf(0, 0, 1), 0.5);
+const wA = [0, 5, 29, 3, 4];
+const wB = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+assert.ok(Math.abs(welchDof(wA, wB) - 4.154605213705262) < 1e-12);
+assert.ok(Math.abs(welchDof(stdev(wA, true), wA.length, stdev(wB, true), wB.length) - 4.154605213705262) < 1e-12);
+assert.ok(Math.abs(welchttest(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(welchttest(wA, wB, 1) - 0.23612118339198807) < 1e-12);
+assert.ok(Math.abs(ttest2(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(ttest2(wA, wB, 2, true) - 0.28048607510982404) < 1e-12);
+assert.ok(Math.abs(jStat.welchDof(wA, wB) - 4.154605213705262) < 1e-12);
+assert.ok(Math.abs(jStat.welchttest(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(jStat.ttest2(wA, wB, 2, true) - 0.28048607510982404) < 1e-12);
 
 const fit = ols([1, 3, 5], [[1, 0], [1, 1], [1, 2]]);
 assert.ok(Math.abs(fit.coef[0] - 1) < 1e-12);
 assert.ok(Math.abs(fit.coef[1] - 2) < 1e-12);
+
+const optEsm = optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+assert.strictEqual(optEsm.converged, true);
+assert.ok(Math.abs(optEsm.minimum - 1 / 3) <= 1e-8);
+const optMaxEsm = jStat.optimize((x) => normal.pdf(x, 2.5, 1.2), -5, 10, { maximum: true });
+assert.strictEqual(optMaxEsm.converged, true);
+assert.ok(Math.abs(optMaxEsm.maximum - 2.5) <= 1e-7);
 
 const coreRk = rungekutta({
   f: (t, u) => -2 * t * u,
@@ -434,6 +591,8 @@ const coreRk = rungekutta({
 });
 assert.ok(Math.abs(coreRk - Math.exp(-1)) < 1e-5);
 assert.throws(() => normal.sample(0, 1), TypeError);
+assert.throws(() => skewnormal.sample(0, 1, 4), TypeError);
+assert.throws(() => noncentralF.sample(5, 10, 4), TypeError);
 
 const savedRandom = Math.random;
 let seq = 0;
@@ -446,6 +605,9 @@ Math.random = () => {
 };
 try {
   assert.strictEqual(Number.isFinite(normal.sample(0, 1, deterministicRng)), true);
+  assert.strictEqual(Number.isFinite(skewnormal.sample(0, 1, 4, deterministicRng)), true);
+  assert.strictEqual(Number.isFinite(noncentralF.sample(5, 10, 4, deterministicRng)), true);
+  assert.strictEqual(Number.isFinite(noncentralF.sample(0.5, 10, 4, deterministicRng)), true);
   assert.strictEqual(rand(2, 2, deterministicRng).length, 2);
   assert.strictEqual(Number.isFinite(randn(deterministicRng)), true);
   assert.strictEqual(Number.isFinite(randg(2, deterministicRng)), true);
@@ -485,12 +647,28 @@ assert.strictEqual(typeof min, 'function');
 assert.strictEqual(minDestructured, min);
 assert.strictEqual(min.jStat, min);
 assert.strictEqual(new min([2, 4, 6]).mean(), 4);
-assert.strictEqual(Object.keys(min).length, 182);
-assert.strictEqual(Object.keys(min.prototype).length, 104);
+assert.strictEqual(Object.keys(min).length, 188);
+assert.strictEqual(Object.keys(min.prototype).length, 106);
+assert.ok(Math.abs(umd.skewnormal.cdf(1, 0, 1, 4) - 0.68269031010612) <= 1e-12);
+assert.ok(Math.abs(min.skewnormal(2, 3, -2.5).inv(0.75) - 1.21605301670095) <= 1e-12);
+assert.ok(Math.abs(umd.noncentralF.cdf(2, 5, 10, 4) - 0.576412027886179) <= 1e-11);
+assert.ok(Math.abs(umd.noncentralF.sf(1e308, 4, 2, 4) - 2e-308) / 2e-308 <= 1e-11);
+assert.ok(Math.abs(min.noncentralF(3, 20, 12).inv(0.95) - 12.1132375364087) / 12.1132375364087 <= 1e-11);
 const umdQ = umd.uppRegGamma(2, 161.1336015828745 / 2);
 const minQ = min.uppRegGamma(2, 161.1336015828745 / 2);
 assert.ok(Math.abs(umdQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
 assert.ok(Math.abs(minQ - 8.352114133839945e-34) / 8.352114133839945e-34 <= 1e-13);
+const wA = [0, 5, 29, 3, 4];
+const wB = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+assert.ok(Math.abs(umd.welchDof(wA, wB) - 4.154605213705262) < 1e-12);
+assert.ok(Math.abs(min.welchttest(wA, wB) - 0.47224236678397613) < 1e-12);
+assert.ok(Math.abs(min.ttest2(wA, wB, 2, true) - 0.28048607510982404) < 1e-12);
+const umdOpt = umd.optimize((x) => (x - 1 / 3) ** 2, 0, 1);
+const minOpt = min.optimize((x) => min.normal.pdf(x, 2.5, 1.2), -5, 10, { maximum: true });
+assert.strictEqual(umdOpt.converged, true);
+assert.ok(Math.abs(umdOpt.minimum - 1 / 3) <= 1e-8);
+assert.strictEqual(minOpt.converged, true);
+assert.ok(Math.abs(minOpt.maximum - 2.5) <= 1e-7);
 `
     );
   });
@@ -593,9 +771,15 @@ assert.strictEqual(pkg.version, '2.0.0');
       'createJStatFacade',
       'normal',
       'gammafn',
+      'optimize',
       'rungekutta',
       'ols',
       'kumaraswamy',
+      'noncentralF',
+      'skewnormal',
+      'welchttest',
+      'welchDof',
+      'ttest2',
     ];
     for (const sym of excludedSymbols) {
       assert.strictEqual(

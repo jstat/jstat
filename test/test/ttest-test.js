@@ -120,3 +120,84 @@ describe('jStat.ttest and jStat.fn.ttest', () => {
     assertApproxEqual(inst.ttest(value), expectedTwo, 1e-12);
   });
 });
+
+describe('jStat.welchDof, jStat.welchttest, and jStat.ttest2', () => {
+  const a = [0, 5, 29, 3, 4];
+  const b = [9, 4, 5, 6, 4, 2, 3, 1, 2, 4];
+
+  test('matches #256 numerical checkpoints, unrounded DoF, summary stats, and equalVar modes', () => {
+    const expectedDf = 4.154605213705262;
+    const expectedWelchTwo = 0.47224236678397613;
+    const expectedWelchOne = 0.23612118339198807;
+    const expectedPooledTwo = 0.28048607510982404;
+
+    const df = jStat.welchDof(a, b);
+    assertApproxEqual(df, expectedDf, 1e-12);
+    assert.notEqual(df, Math.floor(df));
+    assert.notEqual(df, Math.round(df));
+
+    const s1 = jStat.stdev(a, true);
+    const s2 = jStat.stdev(b, true);
+    assertApproxEqual(jStat.welchDof(s1, a.length, s2, b.length), expectedDf, 1e-12);
+    assertApproxEqual(jStat.welchDof(b, a), expectedDf, 1e-12);
+
+    assertApproxEqual(jStat.welchttest(a, b), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.welchttest(a, b, 2), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.welchttest(a, b, 1), expectedWelchOne, 1e-12);
+
+    assertApproxEqual(jStat.ttest2(a, b), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 2, false), expectedWelchTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 1, false), expectedWelchOne, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 2, true), expectedPooledTwo, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 1, true), expectedPooledTwo / 2, 1e-12);
+    assertApproxEqual(jStat.ttest2(a, b, 2, true), jStat.anovaftest(a, b), 1e-12);
+  });
+
+  test('accepts jStat row/column/mixed instances, zero-variance degenerate limits, and NaN guards', () => {
+    const rowA = jStat(a);
+    const rowB = jStat(b);
+    const colA = jStat(a.map((v) => [v]));
+    const colB = jStat(b.map((v) => [v]));
+
+    assertApproxEqual(jStat.welchDof(rowA, rowB), 4.154605213705262, 1e-12);
+    assertApproxEqual(jStat.welchDof(colA, colB), 4.154605213705262, 1e-12);
+    assertApproxEqual(jStat.welchDof(rowA, b), 4.154605213705262, 1e-12);
+    assertApproxEqual(jStat.welchttest(rowA, colB), 0.47224236678397613, 1e-12);
+    assertApproxEqual(jStat.ttest2(colA, rowB, 2, true), 0.28048607510982404, 1e-12);
+
+    // Zero-variance degenerate contracts
+    assert.equal(Number.isNaN(jStat.welchDof([5, 5, 5], [5, 5])), true);
+    assert.equal(jStat.welchDof([5, 5, 5], [1, 2, 3, 4]), 3);
+    assert.equal(jStat.welchttest([5, 5, 5], [5, 5], 2), 1);
+    assert.equal(jStat.welchttest([5, 5, 5], [5, 5], 1), 1);
+    assert.equal(jStat.welchttest([5, 5, 5], [6, 6], 2), 0);
+    assert.equal(jStat.welchttest([5, 5, 5], [6, 6], 1), 0);
+    assert.equal(jStat.ttest2([5, 5, 5], [5, 5], 2, true), 1);
+    assert.equal(jStat.ttest2([5, 5, 5], [5, 5], 1, true), 1);
+    assert.equal(jStat.ttest2([5, 5, 5], [6, 6], 2, true), 0);
+    assert.equal(jStat.ttest2([5, 5, 5], [6, 6], 1, true), 0);
+
+    // Invalid inputs return NaN
+    assert.equal(Number.isNaN(jStat.welchDof([1], [1, 2])), true);
+    assert.equal(Number.isNaN(jStat.welchDof(-1, 5, 2, 5)), true);
+    assert.equal(Number.isNaN(jStat.welchDof(1, 1, 2, 5)), true);
+    assert.equal(Number.isNaN(jStat.welchDof(0, 5, 0, 5)), true);
+    assert.equal(Number.isNaN(jStat.welchttest([1], [1, 2])), true);
+    assert.equal(Number.isNaN(jStat.welchttest([1, NaN], [1, 2])), true);
+    assert.equal(Number.isNaN(jStat.ttest2([1], [1, 2], 2, true)), true);
+    assert.equal(Number.isNaN(jStat.ttest2([1, Infinity], [1, 2], 2, true)), true);
+    assert.equal(Number.isNaN(jStat.welchDof([1e308, -1e308], [1, 2])), true);
+    assert.equal(Number.isNaN(jStat.welchttest([1e308, -1e308], [1, 2])), true);
+    assert.equal(Number.isNaN(jStat.ttest2([1e308, -1e308], [1, 2], 2, true)), true);
+
+    // Large shared offset invariance (CR1) and underflow-scale invariance (CR2)
+    const x = 1700000000000000000;
+    assertApproxEqual(jStat.welchDof([x, x + 256], [x + 256, x + 512, x + 768]), jStat.welchDof([0, 256], [256, 512, 768]), 1e-12);
+    assertApproxEqual(jStat.welchttest([x, x + 256], [x + 256, x + 512, x + 768]), jStat.welchttest([0, 256], [256, 512, 768]), 1e-12);
+    assertApproxEqual(jStat.ttest2([x, x + 256], [x + 256, x + 512, x + 768], 2, true), jStat.ttest2([0, 256], [256, 512, 768], 2, true), 1e-12);
+
+    assertApproxEqual(jStat.welchDof([0, 1e-170], [1e-170, 2e-170]), 2, 1e-12);
+    assertApproxEqual(jStat.welchttest([0, 1e-170], [1e-170, 2e-170]), jStat.welchttest([0, 1], [1, 2]), 1e-12);
+    assertApproxEqual(jStat.ttest2([0, 1e-170], [1e-170, 2e-170], 2, true), jStat.ttest2([0, 1], [1, 2], 2, true), 1e-12);
+  });
+});

@@ -90,14 +90,14 @@ const CORE_BARREL_MODULES = [
     label: 'distributions',
     specifier: './core/distributions/index.ts',
     mod: coreDistributions,
-    expectedCount: 23,
+    expectedCount: 25,
   },
-  { label: 'linalg', specifier: './core/linalg/index.ts', mod: coreLinalg, expectedCount: 37 },
+  { label: 'linalg', specifier: './core/linalg/index.ts', mod: coreLinalg, expectedCount: 38 },
   {
     label: 'hypothesis',
     specifier: './core/hypothesis.ts',
     mod: coreHypothesis,
-    expectedCount: 15,
+    expectedCount: 18,
   },
   { label: 'models', specifier: './core/models.ts', mod: coreModels, expectedCount: 1 },
   {
@@ -119,10 +119,12 @@ const DISTRIBUTION_SAMPLER_CASES = [
   ['invgamma', 'sample', [3, 2]],
   ['laplace', 'sample', [1, 2]],
   ['lognormal', 'sample', [0.5, 0.75]],
+  ['noncentralF', 'sample', [5, 10, 4]],
   ['normal', 'sample', [1, 2]],
   ['poisson', 'sample', [4]],
   ['poisson', 'sampleLarge', [25]],
   ['poisson', 'sampleSmall', [4]],
+  ['skewnormal', 'sample', [0, 1, 4]],
   ['studentt', 'sample', [6]],
   ['triangular', 'sample', [1, 11, 5]],
   ['uniform', 'sample', [2, 6]],
@@ -141,7 +143,7 @@ const BEHAVIORAL_DIRS = [
 ];
 
 describe('assembled jStat facade identity, exact API surface, isolation, and chaining', () => {
-  test('exposes exact 182 statics, 104 v2 prototype keys, 5 utils, 1 models, and 23 distributions', () => {
+  test('exposes exact 188 statics, 106 v2 prototype keys, 5 utils, 1 models, and 25 distributions', () => {
     assert.strictEqual(facadeDefault, jStat);
     assert.strictEqual(typeof jStat, 'function');
     assert.strictEqual(jStat.jStat, jStat);
@@ -179,8 +181,8 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 192);
-    assert.strictEqual(totalProtoDistMethods, 230);
+    assert.strictEqual(totalStaticDistMethods, 210);
+    assert.strictEqual(totalProtoDistMethods, 250);
   });
 
   test('supports isolated createJStatFacade factories, cross-domain chaining, and error boundaries', () => {
@@ -237,7 +239,7 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
 });
 
 describe('package entrypoints (src/index.ts, src/default-entry.ts) and ADR-006 contracts', () => {
-  test('src/index.ts exports default + named jStat + exact 183 core symbols with zero collisions', () => {
+  test('src/index.ts exports default + named jStat + exact 189 core symbols with zero collisions', () => {
     assert.strictEqual(esmEntry.default, jStat);
     assert.strictEqual(esmEntry.jStat, jStat);
     assert.strictEqual(esmEntry.JSTAT_V2_VERSION, '2.0.0');
@@ -263,12 +265,12 @@ describe('package entrypoints (src/index.ts, src/default-entry.ts) and ADR-006 c
       }
     }
 
-    assert.strictEqual(totalCoreCount, 183);
-    assert.strictEqual(expectedCoreKeys.size, 183);
+    assert.strictEqual(totalCoreCount, 189);
+    assert.strictEqual(expectedCoreKeys.size, 189);
 
     const actualEntryKeys = Object.keys(esmEntry).sort(compareLex);
     const expectedEntryKeys = ['default', 'jStat', ...expectedCoreKeys].sort(compareLex);
-    assert.strictEqual(actualEntryKeys.length, 185);
+    assert.strictEqual(actualEntryKeys.length, 191);
     assert.deepStrictEqual(actualEntryKeys, expectedEntryKeys);
   });
 
@@ -325,8 +327,8 @@ describe('package entrypoints (src/index.ts, src/default-entry.ts) and ADR-006 c
         isolatedFacade.randg(2.5)
       );
 
-      // All 18 core distribution samplers accept trailing explicit rng and match facade parity.
-      assert.strictEqual(DISTRIBUTION_SAMPLER_CASES.length, 18);
+      // All 20 core distribution samplers accept trailing explicit rng and match facade parity.
+      assert.strictEqual(DISTRIBUTION_SAMPLER_CASES.length, 20);
       for (const [distName, methodName, params] of DISTRIBUTION_SAMPLER_CASES) {
         const coreFn = esmEntry[distName][methodName];
         const facadeFn = isolatedFacade[distName][methodName];
@@ -411,11 +413,11 @@ describe('all 59 v2-fixes expectations against assembled jStat (isV2: true)', ()
 });
 
 describe('pre-cutover M01 behavioral suite parity via temporary CJS shim', () => {
-  test('runs all 131 behavioral *-test.js files under JSTAT_TEST_CONTRACT=v2 with 0 failures', () => {
+  test('runs all 134 behavioral *-test.js files under JSTAT_TEST_CONTRACT=v2 with 0 failures', () => {
     const behavioralFiles = BEHAVIORAL_DIRS.flatMap((dir) =>
       collectTestFilesRecursively(path.join(ROOT_DIR, 'test', dir))
     );
-    assert.strictEqual(behavioralFiles.length, 131);
+    assert.strictEqual(behavioralFiles.length, 134);
     assert.strictEqual(
       behavioralFiles.some((filePath) =>
         filePath.endsWith(path.join('linearalgebra', 'numerical', 'ode-quadrature-test.js'))

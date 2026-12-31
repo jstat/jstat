@@ -13,9 +13,9 @@ When importing tree-shakeable distribution namespaces as ESM named exports (`imp
 
 ### Survival Functions and Log-Densities
 
-Every one of the 23 distributions defines a survival function `sf` evaluating the upper tail probability `P(X > x)`. Across the 22 continuous and discrete distributions with direct tail evaluators, `sf` computes the upper tail directly without `1 - cdf(x)` cancellation, preserving full accuracy in deep upper tails where `1 - cdf(x)` rounds to `0`. For the Studentized range distribution, `tukey.sf( q, nmeans, dof )` evaluates the complement `1 - tukey.cdf( q, nmeans, dof )` (so `tukey.sf` is not cancellation-free in extreme upper tails).
+Every one of the 25 distributions defines a survival function `sf` evaluating the upper tail probability `P(X > x)`. Across the 24 continuous and discrete distributions with direct tail evaluators, `sf` computes the upper tail directly without `1 - cdf(x)` cancellation, preserving full accuracy in deep upper tails where `1 - cdf(x)` rounds to `0`. For the Studentized range distribution, `tukey.sf( q, nmeans, dof )` evaluates the complement `1 - tukey.cdf( q, nmeans, dof )` (so `tukey.sf` is not cancellation-free in extreme upper tails).
 
-All 22 distributions that define `pdf` also define `logpdf`, evaluating the log probability density or log probability mass `ln f(x)` directly in log space to avoid floating-point underflow to `0` in extreme tails. `logpdf` returns `-Infinity` outside the distribution support (and on legacy boundary cases such as `laplace.logpdf` with `b <= 0` and `binomial.logpdf` with non-integer `n >= 0`), and `NaN` for `NaN` inputs or distribution-specific domain-invalid parameters (such as non-positive scale, shape, or degrees of freedom, or `p` outside `[0, 1]`). The `tukey` distribution defines `sf` and intentionally omits both `pdf` and `logpdf` (calling `jStat.tukey( nmeans, dof ).logpdf( x )` throws a `TypeError`).
+All 24 distributions that define `pdf` also define `logpdf`, evaluating the log probability density or log probability mass `ln f(x)` directly in log space to avoid floating-point underflow to `0` in extreme tails. `logpdf` returns `-Infinity` outside the distribution support (and on legacy boundary cases such as `laplace.logpdf` with `b <= 0` and `binomial.logpdf` with non-integer `n >= 0`), and `NaN` for `NaN` inputs or distribution-specific domain-invalid parameters (such as non-positive scale, shape, or degrees of freedom, or `p` outside `[0, 1]`). The `tukey` distribution defines `sf` and intentionally omits both `pdf` and `logpdf` (calling `jStat.tukey( nmeans, dof ).logpdf( x )` throws a `TypeError`).
 
 Both `sf` and `logpdf` are available as static methods on `jStat.<dist>`, as tree-shakeable ESM named exports (`import { chisquare, normal, tukey } from 'jstat'`), on parameterized instances (`jStat.chisquare( 4 ).sf( 161.1336015828745 )`), and via data-bound chaining (`jStat([0, 100]).normal( 0, 1 ).logpdf()`). Parameterized and chained calls map element-wise over arrays, matrices, and `jStat` instances, while explicit scalar `0`, `-0`, and `NaN` arguments are evaluated as scalars rather than falling back to `this.data`.
 
@@ -135,6 +135,60 @@ This function corresponds to the `rf(n, df1, df2)` function in R.
 #### jStat.centralF.variance( df1, df2 )
 
 Returns the variance of the (Central) F distribution.
+
+### jStat.noncentralF( df1, df2, ncp )
+
+The non-central F distribution generalizes the central F distribution with parameter order `(df1, df2, ncp)`: numerator degrees of freedom `df1 > 0`, denominator degrees of freedom `df2 > 0`, and noncentrality parameter `ncp >= 0` (all finite), defined continuously on `[0, infinity)`. When `ncp === 0`, every method reduces to `jStat.centralF( df1, df2 )`. Invalid parameters (`df1 <= 0`, `df2 <= 0`, `ncp < 0`, or non-finite values) return `NaN` across all 8 methods.
+
+Because the non-central F distribution has no closed-form median or mode, `noncentralF` defines 8 methods (`pdf`, `logpdf`, `cdf`, `sf`, `inv`, `mean`, `sample`, `variance`) and intentionally omits `median` and `mode` (calling `jStat.noncentralF( df1, df2, ncp ).median()` or `.mode()` throws a `TypeError`). Parameterized (`jStat.noncentralF( df1, df2, ncp )`) and data-bound chained (`jStat( data ).noncentralF( df1, df2, ncp )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { noncentralF } from 'jstat'`), `noncentralF.sample( df1, df2, ncp, rng )` requires an explicit trailing `rng: () => number` argument (`ADR-006`) and throws a `TypeError` if omitted.
+
+    // Static, parameterized, and chained facade usage
+    jStat.noncentralF.pdf( 2, 5, 10, 4 ); // 0.2634629108215919
+    jStat.noncentralF.logpdf( 2, 5, 10, 4 ); // -1.3338426768030476
+    jStat.noncentralF.cdf( 2, 5, 10, 4 ); // 0.5764120278861782
+    jStat.noncentralF.sf( 2, 5, 10, 4 ); // 0.42358797211382127
+    jStat.noncentralF.sf( 1e308, 4, 2, 4 ); // 1.9999999999998526e-308
+    jStat.noncentralF.inv( 0.95, 5, 10, 4 ); // 5.757512797052314
+    jStat.noncentralF( 5, 10, 4 ).mean(); // 2.25
+    jStat([1, 2]).noncentralF( 5, 10, 4 ).cdf().toArray();
+    // [0.24154607746313372, 0.5764120278861782]
+
+    // Pure-core ESM named export with explicit rng
+    import { noncentralF } from 'jstat';
+
+    const draw = noncentralF.sample( 5, 10, 4, Math.random );
+
+#### jStat.noncentralF.pdf( x, df1, df2, ncp )
+
+Returns the probability density of the non-central F distribution at `x` with parameters `df1`, `df2`, and `ncp` (reducing to `centralF.pdf` when `ncp === 0`). Returns `0` for `x < 0` or `x === Infinity`, and at `x === 0` returns `Infinity` for `df1 < 2`, `Math.exp(-ncp / 2)` for `df1 === 2`, and `0` for `df1 > 2`. Corresponds to `df(x, df1, df2, ncp)` in R.
+
+#### jStat.noncentralF.logpdf( x, df1, df2, ncp )
+
+Returns the log probability density `ln f(x)` of the non-central F distribution at `x` with parameters `df1`, `df2`, and `ncp`, computed directly in log space with overflow-safe ratio scaling for large `x` (returning `-Infinity` for `x < 0` or `x === Infinity`, and at `x === 0` returning `Infinity` for `df1 < 2`, `-ncp / 2` for `df1 === 2`, and `-Infinity` for `df1 > 2`).
+
+#### jStat.noncentralF.cdf( x, df1, df2, ncp )
+
+Returns the cumulative distribution function `P(X <= x)` of the non-central F distribution at `x` with parameters `df1`, `df2`, and `ncp` (`0` for `x <= 0`, `1` at `Infinity`). Corresponds to `pf(q, df1, df2, ncp)` in R.
+
+#### jStat.noncentralF.sf( x, df1, df2, ncp )
+
+Returns the cancellation-free survival function `P(X > x)` of the non-central F distribution at `x` with parameters `df1`, `df2`, and `ncp`, using overflow-safe ratio scaling when `df1 * x` overflows (`1` for `x <= 0`, `0` at `Infinity`). Corresponds to `pf(q, df1, df2, ncp, lower.tail = FALSE)` in R.
+
+#### jStat.noncentralF.inv( p, df1, df2, ncp )
+
+Returns the quantile `x` for cumulative probability `p` in `[0, 1]` of the non-central F distribution with parameters `df1`, `df2`, and `ncp` (`0` at `p === 0`, `Infinity` at `p === 1`, `NaN` outside `[0, 1]`). Corresponds to `qf(p, df1, df2, ncp)` in R.
+
+#### jStat.noncentralF.mean( df1, df2, ncp )
+
+Returns the mean `(df2 / (df2 - 2)) * (1 + ncp / df1)` of the non-central F distribution for `df2 > 2`, or `undefined` when `df2 <= 2` (and `NaN` for invalid parameters).
+
+#### jStat.noncentralF.sample( df1, df2, ncp )
+
+Returns a random deviate from the non-central F distribution with parameters `df1`, `df2`, and `ncp` (reducing to `centralF.sample` when `ncp === 0`, and supporting both `df1 > 1` direct sampling and `df1 <= 1` Poisson-mixture sampling). Reads `jStat._random_fn` on the facade (and fills 1D/2D arrays in place when passed to `.sample( arr )` on a parameterized instance), or requires a trailing `rng` argument on the pure-core named export.
+
+#### jStat.noncentralF.variance( df1, df2, ncp )
+
+Returns the variance of the non-central F distribution for `df2 > 4`, or `undefined` when `df2 <= 4` (and `NaN` for invalid parameters).
 
 ### jStat.cauchy( local, scale )
 
@@ -475,6 +529,67 @@ Returns a random number whose distribution is the Normal distribution with param
 
 Returns the value of the variance for the Normal distribution with parameters `mean` and `std` (standard deviation).
 
+### jStat.skewnormal( location, scale, alpha )
+
+The Azzalini skew-normal distribution extends the Normal distribution with parameter order `(location, scale, alpha)`: finite location `location`, finite positive scale `scale > 0`, and finite shape (skewness) parameter `alpha`. When `alpha === 0` (including `-0`), methods reduce to `jStat.normal( location, scale )` (with `skewnormal.inv` matching `normal.inv` on interior probabilities `0 < p < 1`, while returning `-Infinity` at `p === 0` and `Infinity` at `p === 1` instead of legacy `normal.inv` finite bounds). Invalid parameters (`scale <= 0` or any non-finite parameter) return `NaN` across all 10 methods.
+
+Parameterized (`jStat.skewnormal( location, scale, alpha )` or `new jStat.skewnormal( location, scale, alpha )`) and data-bound chained (`jStat( data ).skewnormal( location, scale, alpha )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { skewnormal } from 'jstat'`), `skewnormal.sample( location, scale, alpha, rng )` requires an explicit trailing `rng: () => number` argument (`ADR-006`) and throws a `TypeError` if omitted.
+
+    // Static, parameterized, and chained facade usage
+    jStat.skewnormal.pdf( 1, 0, 1, 4 ); // 0.48392612201162116
+    jStat.skewnormal.logpdf( -50, 0, 1, 4 ); // -21256.443072250833
+    jStat.skewnormal.cdf( 1, 0, 1, 4 ); // 0.6826903101061197
+    jStat.skewnormal.sf( 1, 0, 1, 4 ); // 0.3173096898938802
+    jStat.skewnormal.inv( 0.75, 0, 1, 4 ); // 1.1503492809805997
+    jStat.skewnormal( 0, 1, 4 ).mode(); // 0.4169729949738887
+    jStat([-50, 1]).skewnormal( 0, 1, 4 ).logpdf().toArray();
+    // [-21256.443072250833, -0.7258230243881049]
+
+    // Pure-core ESM named export with explicit rng
+    import { skewnormal } from 'jstat';
+
+    const draw = skewnormal.sample( 0, 1, 4, Math.random );
+
+#### jStat.skewnormal.pdf( x, location, scale, alpha )
+
+Returns the probability density of the skew-normal distribution at `x` with parameters `location`, `scale`, and `alpha` (`0` at `+-Infinity`; reduces to `normal.pdf` when `alpha === 0`).
+
+#### jStat.skewnormal.logpdf( x, location, scale, alpha )
+
+Returns the log probability density `ln f(x)` of the skew-normal distribution at `x` with parameters `location`, `scale`, and `alpha`, evaluated directly in log space without tail underflow (`-Infinity` at `+-Infinity`).
+
+#### jStat.skewnormal.cdf( x, location, scale, alpha )
+
+Returns the cumulative distribution function `P(X <= x)` of the skew-normal distribution at `x` with parameters `location`, `scale`, and `alpha`, evaluated via Owen's T and cancellation-free direct tail evaluation (`0` at `-Infinity`, `1` at `Infinity`; reduces to `normal.cdf` when `alpha === 0`).
+
+#### jStat.skewnormal.sf( x, location, scale, alpha )
+
+Returns the cancellation-free survival function `P(X > x)` of the skew-normal distribution at `x` with parameters `location`, `scale`, and `alpha`, satisfying exact sign symmetry `sf(x, location, scale, alpha) === cdf(-x, -location, scale, -alpha)`.
+
+#### jStat.skewnormal.inv( p, location, scale, alpha )
+
+Returns the quantile `x` for cumulative probability `p` in `[0, 1]` of the skew-normal distribution with parameters `location`, `scale`, and `alpha` (`-Infinity` at `p === 0`, `Infinity` at `p === 1`, `NaN` outside `[0, 1]`; reduces to `normal.inv` for `0 < p < 1` when `alpha === 0`).
+
+#### jStat.skewnormal.mean( location, scale, alpha )
+
+Returns the mean `location + scale * delta * sqrt(2 / pi)` (where `delta = alpha / sqrt(1 + alpha^2)`) of the skew-normal distribution with parameters `location`, `scale`, and `alpha`.
+
+#### jStat.skewnormal.median( location, scale, alpha )
+
+Returns the median of the skew-normal distribution with parameters `location`, `scale`, and `alpha` (equal to `jStat.skewnormal.inv( 0.5, location, scale, alpha )`, reducing to `location` when `alpha === 0`).
+
+#### jStat.skewnormal.mode( location, scale, alpha )
+
+Returns the mode of the skew-normal distribution with parameters `location`, `scale`, and `alpha`, solved numerically from the log-density derivative (reducing to `location` when `alpha === 0`).
+
+#### jStat.skewnormal.sample( location, scale, alpha )
+
+Returns a random deviate from the skew-normal distribution with parameters `location`, `scale`, and `alpha` via Azzalini's stochastic representation. Reads `jStat._random_fn` on the facade (and fills 1D/2D arrays in place when passed to `.sample( arr )` on a parameterized instance), or requires a trailing `rng` argument on the pure-core named export.
+
+#### jStat.skewnormal.variance( location, scale, alpha )
+
+Returns the variance `scale^2 * (1 - 2 * delta^2 / pi)` (where `delta = alpha / sqrt(1 + alpha^2)`) of the skew-normal distribution with parameters `location`, `scale`, and `alpha`.
+
 ### jStat.pareto( scale, shape )
 
 #### jStat.pareto.pdf( x, scale, shape )
@@ -590,7 +705,7 @@ Returns the value of q in the cdf of the Studentized range distribution with `nm
 
 #### jStat.tukey.sf( q, nmeans, dof )
 
-Returns the survival function `P(Q > q)` of the Studentized range distribution with `nmeans` groups and `dof` degrees of freedom, evaluated as the complement `1 - jStat.tukey.cdf( q, nmeans, dof )` (unlike the other 22 distributions, `tukey.sf` is not cancellation-free in extreme upper tails). Note that `tukey` intentionally omits both `pdf` and `logpdf`.
+Returns the survival function `P(Q > q)` of the Studentized range distribution with `nmeans` groups and `dof` degrees of freedom, evaluated as the complement `1 - jStat.tukey.cdf( q, nmeans, dof )` (unlike the other 24 distributions, `tukey.sf` is not cancellation-free in extreme upper tails). Note that `tukey` intentionally omits both `pdf` and `logpdf`.
 
 #### jStat.tukey.inv( p, nmeans, dof )
 
