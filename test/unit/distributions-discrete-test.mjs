@@ -150,7 +150,12 @@ describe('binomial pure core distribution', () => {
     // Log-domain fallback avoids intermediate coefficient/power overflow (CR2).
     // Reference: C(2000, 1000) * 2^-2000 = 0.017839011145627227 (exact log-factorial sum).
     assertApproxEqual(binomial.pdf(1000, 2000, 0.5), 0.017839011145627227, 1e-9);
-    assert.equal(Number.isNaN(binomial.pdf(6, 5, 0.5)), true);
+    // Out-of-support k returns 0 (#96), while invalid parameters return NaN.
+    assert.equal(binomial.pdf(-1, 5, 0.5), 0);
+    assert.equal(binomial.pdf(6, 5, 0.5), 0);
+    assert.equal(Number.isNaN(binomial.pdf(2, 5, -0.1)), true);
+    assert.equal(Number.isNaN(binomial.pdf(2, 5, 1.1)), true);
+    assert.equal(Number.isNaN(binomial.pdf(2, -1, 0.5)), true);
   });
 
   test('cdf matches R pbinom() references, guard order, flooring, and both betinc branches', () => {

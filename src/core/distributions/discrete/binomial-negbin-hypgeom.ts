@@ -50,6 +50,12 @@ function betinc(x: number, a: number, b: number, eps: number): number {
  * Supports non-integer `k` and `n` via `combination` (used directly by `centralF.pdf`).
  */
 export function binomialPdf(k: number, n: number, p: number): number {
+  if (p < 0 || p > 1 || n < 0 || Number.isNaN(k) || Number.isNaN(n) || Number.isNaN(p)) {
+    return NaN;
+  }
+  if (k < 0 || k > n) {
+    return 0;
+  }
   if (p === 0 || p === 1) {
     return n * p === k ? 1 : 0;
   }
@@ -63,9 +69,6 @@ export function binomialPdf(k: number, n: number, p: number): number {
     pk > 1e-300 &&
     qnk > 1e-300
   ) {
-    return coeff * pk * qnk;
-  }
-  if (p < 0 || p > 1 || n < 0 || k < 0 || n - k < 0) {
     return coeff * pk * qnk;
   }
   return Math.exp(combinationln(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p));

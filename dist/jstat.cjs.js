@@ -1,3 +1,4 @@
+/*! jStat v2.0.0 | MIT License */
 'use strict';
 
 /**
@@ -3510,6 +3511,12 @@ function betinc(x, a, b, eps) {
  * Supports non-integer `k` and `n` via `combination` (used directly by `centralF.pdf`).
  */
 function binomialPdf(k, n, p) {
+    if (p < 0 || p > 1 || n < 0 || Number.isNaN(k) || Number.isNaN(n) || Number.isNaN(p)) {
+        return NaN;
+    }
+    if (k < 0 || k > n) {
+        return 0;
+    }
     if (p === 0 || p === 1) {
         return n * p === k ? 1 : 0;
     }
@@ -3521,9 +3528,6 @@ function binomialPdf(k, n, p) {
         Number.isFinite(qnk) &&
         pk > 1e-300 &&
         qnk > 1e-300) {
-        return coeff * pk * qnk;
-    }
-    if (p < 0 || p > 1 || n < 0 || k < 0 || n - k < 0) {
         return coeff * pk * qnk;
     }
     return Math.exp(combinationln(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p));
