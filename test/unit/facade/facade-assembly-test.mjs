@@ -442,21 +442,20 @@ describe('pre-cutover M01 behavioral suite parity via temporary CJS shim', () =>
       assert.strictEqual(loadedViaShim.jStat, loadedViaShim);
       assert.strictEqual(loadedViaShim.fn, loadedViaShim.prototype);
 
-      const child = spawnSync(
-        process.execPath,
-        ['--test', '--test-isolation=none', ...behavioralFiles],
-        {
-          cwd: ROOT_DIR,
-          env: {
-            ...process.env,
-            JSTAT_TEST_CONTRACT: 'v2',
-            JSTAT_TEST_TARGET: shimPath,
-          },
-          encoding: 'utf8',
-          maxBuffer: 16 * 1024 * 1024,
-          timeout: 120_000,
-        }
+      const childEnv = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT')
       );
+      const child = spawnSync(process.execPath, ['--test', ...behavioralFiles], {
+        cwd: ROOT_DIR,
+        env: {
+          ...childEnv,
+          JSTAT_TEST_CONTRACT: 'v2',
+          JSTAT_TEST_TARGET: shimPath,
+        },
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+        timeout: 120_000,
+      });
 
       const combinedOutput = `${child.stdout ?? ''}\n${child.stderr ?? ''}`;
       assert.strictEqual(child.error, undefined, `subprocess error: ${String(child.error)}`);
