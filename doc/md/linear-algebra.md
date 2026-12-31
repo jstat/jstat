@@ -134,7 +134,21 @@ Returns the inverse of the matrix `A`.
 
 ### gauss_elimination( A, B )
 
-Solves the linear system `Ax = B` by Gaussian elimination with absolute-value partial pivoting (`Math.abs`) and back-substitution without mutating inputs, properly handling negative diagonal pivots.
+Solves the linear system `Ax = B` by Gaussian elimination with absolute-value partial pivoting (`Math.abs`) and back-substitution without mutating inputs, properly handling negative diagonal pivots. Pass `B` as an `n x 1` column matrix (for example `[[87], [12], [0]]`); the solution is returned as a 1D array of length `n`.
+
+Example solving a linear system `Ax = B` with `gauss_elimination`, `lstsq`, and `gauss_jordan`:
+
+    var A = [[11, -1, 0], [-1, 12, -1], [0, -1, 11]],
+        B = [[87], [12], [0]];
+
+    jStat.gauss_elimination( A, B );
+    // -> [8.062237762237762, 1.6846153846153848, 0.15314685314685314]
+
+    jStat.lstsq( A, B );
+    // -> [[8.062237762237762], [1.684615384615385], [0.1531468531468532]]
+
+    jStat.gauss_jordan( A, B ).map( function( row ) { return row[row.length - 1]; });
+    // -> [8.062237762237762, 1.6846153846153848, 0.15314685314685314]
 
 ### gauss_jordan( A, B )
 

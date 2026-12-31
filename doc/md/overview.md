@@ -35,7 +35,13 @@ To run several operations on a vector in sequence with deferred callbacks, pass 
         // val is the population standard deviation
     });
 
-Each callback executes in an asynchronous queue (`setTimeout`), which helps avoid blocking the event loop on large data sets.
+Each callback executes in an asynchronous queue (`setTimeout`), which helps avoid blocking the event loop on large data sets. For ordinary workloads where you want results immediately (or need to coordinate multiple vectors before rendering), call the methods synchronously instead of passing callbacks:
+
+    var rows = [[1, 2, 3, 4], [5, 6, 7, 8]],
+        means = rows.map( function( row ) { return jStat.mean( row ); }),
+        stdevs = rows.map( function( row ) { return jStat.stdev( row ); });
+
+If you do use asynchronous callbacks across multiple `jStat` instances, wrap each chain's final callback in a `Promise` and wait with `Promise.all(...)`.
 
 Shorthand constructor and chaining examples:
 

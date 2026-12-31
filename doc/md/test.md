@@ -42,6 +42,25 @@ alongside the legacy `jStat.fn.anovaftes` spelling (`jStat.fn.anovaftest === jSt
 
 ## Static Methods
 
+### Parameter Conventions
+
+In `zscore`, `ztest`, `tscore`, and `ttest`, `value` is the reference value (typically the null-hypothesis mean `mu_0` when testing a sample `array`, or the observed value when passing `(value, mean, sd)`):
+
+    jStat.tscore( 280, 300, 50, 15 );          // -> -1.5491933384829668
+    jStat.tscore( 8, [8, 9, 10, 11, 12] );     // -> -2.82842712474619
+    jStat.ttest( 8, [8, 9, 10, 11, 12], 2 );   // -> 0.04742065558431961
+
+The `sides` argument must be `1` or `2` (default `2`):
+
+* `sides = 2` computes the two-sided tail p-value `2 * P(T <= -|t|)` (or `2 * P(Z <= -|z|)`).
+* `sides = 1` computes the symmetric one-sided tail p-value `P(T <= -|t|)` (always `<= 0.5`), representing the extreme tail beyond `|t|` (or `|z|`).
+
+If you need a directional cumulative probability `P(X <= x)` or `P(X >= x)` that distinguishes left vs. right side of the mean (and can exceed `0.5`), evaluate the CDF directly:
+
+    // P(X >= 0) when X ~ N(mean = 2, std = 1) vs. X ~ N(mean = -2, std = 1)
+    1 - jStat.normal.cdf( 0, 2, 1 );   // -> 0.9772498680518208
+    1 - jStat.normal.cdf( 0, -2, 1 );  // -> 0.02275013194817921
+
 ## Z Statistics
 
 ### jStat.zscore( value, mean, sd )
@@ -209,3 +228,26 @@ between two proportions. `p1` is the sample proportion for
 the first sample, whereas `p2` is the sample proportion for
 the second sample. Similiarly, `n1` is the sample size of the
 first sample and `n2` is the sample size for the second sample.
+
+## Critical Values and Correlation p-Values
+
+To look up critical values (inverse CDF / quantile functions, matching R's `qnorm`/`qt`/`qf` and Excel's `NORM.S.INV`/`T.INV`/`F.INV`), call `.inv(...)` on the distribution:
+
+    // Standard normal critical values (mean = 0, std = 1)
+    jStat.normal.inv( 0.95, 0, 1 );       // one-tailed alpha = 0.05  -> 1.6448536269514722
+    jStat.normal.inv( 0.975, 0, 1 );      // two-tailed alpha = 0.05  -> 1.9599639845400545
+
+    // Student's t critical values for given degrees of freedom
+    jStat.studentt.inv( 0.95, 116 );      // one-tailed alpha = 0.05, dof = 116 -> 1.6580957442686515
+    jStat.studentt.inv( 0.975, 10 );      // two-tailed alpha = 0.05, dof = 10  -> 2.228138851986274
+
+    // Central F critical value for upper-tail alpha = 0.05, df1 = 3, df2 = 20
+    jStat.centralF.inv( 0.95, 3, 20 );    // -> 3.09839121214077
+
+To compute the two-sided p-value for a Pearson correlation coefficient `r` with sample size `n` (`n > 2`), transform `r` to its t-statistic with `n - 2` degrees of freedom:
+
+    var r = 0.38,
+        n = 59,
+        t = ( r * Math.sqrt( n - 2 ) ) / Math.sqrt( 1 - r * r ),
+        pValue = 2 * jStat.studentt.cdf( -Math.abs( t ), n - 2 );
+    // pValue -> 0.0029914713037981562
