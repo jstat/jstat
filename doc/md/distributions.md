@@ -65,9 +65,9 @@ This function corresponds to the `pf(q, df1, df2)` function in R.
 
 #### jStat.centralF.inv( p, df1, df2 )
 
-Given `p` in [0, 1), returns the value of x for which the cumulative probability density of the central F distribution is p. That is, `jStat.centralF.inv(p, df1, df2) = x` if and only if `jStat.centralF.inv(x, df1, df2) = p`.
+Given cumulative probability `p` in `[0, 1]`, returns the quantile (critical value) `x` for which `jStat.centralF.cdf(x, df1, df2) = p`. For an upper-tail significance level `alpha`, pass `p = 1 - alpha` (for example, `jStat.centralF.inv(0.95, 3, 20)` returns `3.09839121214077`).
 
-This function corresponds to the `qf(p, df1, df2)` function in R.
+This function corresponds to `qf(p, df1, df2)` in R and `F.INV(p, df1, df2)` in Excel.
 
 #### jStat.centralF.mean( df1, df2 )
 
@@ -328,7 +328,9 @@ Returns the value of `x` in the cdf of the Normal distribution with parameters `
 
 #### jStat.normal.inv( p, mean, std )
 
-Returns the value of `p` in the inverse cdf for the Normal distribution with parameters `mean` and `std` (standard deviation).
+Returns the quantile (inverse CDF / critical value) `x` for cumulative probability `p` in the Normal distribution with parameters `mean` and `std` (standard deviation), i.e., `P(X <= x) = p`. To convert a cumulative probability `p` into a standard Z-score, call `jStat.normal.inv(p, 0, 1)` (for example, `jStat.normal.inv(0.975, 0, 1)` returns `1.9599639845400545`).
+
+This function corresponds to `qnorm(p, mean, std)` in R and `NORM.INV(p, mean, std)` in Excel.
 
 #### jStat.normal.mean( mean, std )
 
@@ -394,7 +396,9 @@ Returns the value of `x` in the cdf of the Student's T distribution with `dof` d
 
 #### jStat.studentt.inv( p, dof )
 
-Returns the value of `p` in the inverse of the cdf for the Student's T distribution with `dof` degrees of freedom.
+Returns the quantile (critical value) `t` for cumulative probability `p` in the Student's t distribution with `dof` degrees of freedom, i.e., `P(T <= t) = p`. For a critical value at significance level `alpha`, pass `p = 1 - alpha` for a one-tailed test (e.g., `jStat.studentt.inv(0.95, 116)` returns `1.6580957442686515`) or `p = 1 - alpha / 2` for a two-tailed test (e.g., `jStat.studentt.inv(0.975, 10)` returns `2.228138851986274`).
+
+This function corresponds to `qt(p, dof)` in R and `T.INV(p, dof)` in Excel.
 
 #### jStat.studentt.mean( dof )
 
