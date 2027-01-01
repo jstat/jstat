@@ -848,17 +848,35 @@ describe('Hypothesis 15-function differential parity against dist/jstat.js', () 
         }
       }
 
-      const propErr = /Proportions should be greater than 0 and less than 1/;
+      const v2PropErr = /Proportions should be between 0 and 1, inclusive/;
+      const v1PropErr = /Proportions should be greater than 0 and less than 1/;
       for (const badArgs of [
-        [0, 100, 0.5, 100],
         [-0.1, 100, 0.5, 100],
         [1.01, 100, 0.5, 100],
+        [0.5, 100, -0.2, 100],
+        [0.5, 100, 1.5, 100],
       ]) {
-        assert.throws(() => hypothesis.oneSidedDifferenceOfProportions(...badArgs), propErr);
-        assert.throws(() => jStat.fn.oneSidedDifferenceOfProportions(...badArgs), propErr);
-        assert.throws(() => hypothesis.twoSidedDifferenceOfProportions(...badArgs), propErr);
-        assert.throws(() => jStat.fn.twoSidedDifferenceOfProportions(...badArgs), propErr);
+        assert.throws(() => hypothesis.oneSidedDifferenceOfProportions(...badArgs), v2PropErr);
+        assert.throws(() => jStat.fn.oneSidedDifferenceOfProportions(...badArgs), v1PropErr);
+        assert.throws(() => hypothesis.twoSidedDifferenceOfProportions(...badArgs), v2PropErr);
+        assert.throws(() => jStat.fn.twoSidedDifferenceOfProportions(...badArgs), v1PropErr);
       }
+
+      // Documented v2 improvement: p = 0 is valid in [0, 1] inclusive while 1.9.6 rejected p <= 0.
+      assertApproxEqual(
+        hypothesis.oneSidedDifferenceOfProportions(0, 20, 0.2, 20),
+        0.017507490509831254,
+        1e-12,
+        'v2 oneSidedDifferenceOfProportions accepts p = 0'
+      );
+      assertApproxEqual(
+        hypothesis.twoSidedDifferenceOfProportions(0, 20, 0.2, 20),
+        0.03501498101966251,
+        1e-12,
+        'v2 twoSidedDifferenceOfProportions accepts p = 0'
+      );
+      assert.throws(() => jStat.fn.oneSidedDifferenceOfProportions(0, 20, 0.2, 20), v1PropErr);
+      assert.throws(() => jStat.fn.twoSidedDifferenceOfProportions(0, 20, 0.2, 20), v1PropErr);
 
       // Documented v2 overload improvements (4-arg ttest & nested-matrix anovaftest).
       assertBitIdentical(

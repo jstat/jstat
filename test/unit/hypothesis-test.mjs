@@ -460,7 +460,7 @@ describe('normalci, tci, significant, and CI/test duality', () => {
 });
 
 describe('difference of proportions', () => {
-  test('matches closed-form pooled z-test, equal proportions, symmetry, and p === 1 boundary', () => {
+  test('matches closed-form pooled z-test, equal proportions, symmetry, and 0 and 1 boundaries', () => {
     const cases = [
       { p1: 0.12, n1: 500, p2: 0.14, n2: 1000, refOne: 0.14137272996638717 },
       { p1: 0.5, n1: 134, p2: 0.51, n2: 101, refOne: 0.4396787610462225 },
@@ -492,26 +492,73 @@ describe('difference of proportions', () => {
       1e-12
     );
 
-    // Boundary p === 1 is allowed by the strict `p1 > 1 || p2 > 1 || p1 <= 0 || p2 <= 0` contract
+    // Inclusive [0, 1] boundary checkpoints (60-digit mpmath references) and swap symmetry
+    const zeroBoundaryCases = [
+      {
+        p1: 0,
+        n1: 20,
+        p2: 0.2,
+        n2: 20,
+        refOne: 0.017507490509831254,
+        refTwo: 0.03501498101966251,
+      },
+      {
+        p1: 0,
+        n1: 10,
+        p2: 1,
+        n2: 10,
+        refOne: 3.872108215522042e-6,
+        refTwo: 7.744216431044084e-6,
+      },
+      {
+        p1: 0,
+        n1: 30,
+        p2: 0.1,
+        n2: 70,
+        refOne: 0.03624304254342324,
+        refTwo: 0.07248608508684648,
+      },
+    ];
+
+    for (const { p1, n1, p2, n2, refOne, refTwo } of zeroBoundaryCases) {
+      const z = expectedPooledZ(p1, n1, p2, n2);
+      const one = oneSidedDifferenceOfProportions(p1, n1, p2, n2);
+      const two = twoSidedDifferenceOfProportions(p1, n1, p2, n2);
+
+      assertApproxEqual(one, ztest(z, 1), 1e-12);
+      assertApproxEqual(one, refOne, 1e-12);
+      assertApproxEqual(two, ztest(z, 2), 1e-12);
+      assertApproxEqual(two, refTwo, 1e-12);
+      assertApproxEqual(two, 2 * one, 1e-12);
+      assertApproxEqual(oneSidedDifferenceOfProportions(p2, n2, p1, n1), one, 1e-12);
+      assertApproxEqual(twoSidedDifferenceOfProportions(p2, n2, p1, n1), two, 1e-12);
+    }
+
     const zBoundary = expectedPooledZ(1, 50, 0.5, 50);
     assertApproxEqual(oneSidedDifferenceOfProportions(1, 50, 0.5, 50), ztest(zBoundary, 1), 1e-12);
     assertApproxEqual(twoSidedDifferenceOfProportions(1, 50, 0.5, 50), ztest(zBoundary, 2), 1e-12);
-    assert.strictEqual(Number.isNaN(oneSidedDifferenceOfProportions(1, 50, 1, 50)), true);
-    assert.strictEqual(Number.isNaN(twoSidedDifferenceOfProportions(1, 50, 1, 50)), true);
+
+    for (const [p1, n1, p2, n2] of [
+      [0, 50, 0, 50],
+      [0, 50, 0, 100],
+      [1, 50, 1, 50],
+      [1, 50, 1, 100],
+    ]) {
+      assert.strictEqual(Number.isNaN(oneSidedDifferenceOfProportions(p1, n1, p2, n2)), true);
+      assert.strictEqual(Number.isNaN(twoSidedDifferenceOfProportions(p1, n1, p2, n2)), true);
+    }
   });
 
-  test('throws exact error message when either proportion is <= 0 or > 1', () => {
+  test('throws exact error message when either proportion is below 0 or above 1', () => {
     const invalidInputs = [
-      [0, 100, 0.5, 100],
       [-0.1, 100, 0.5, 100],
       [1.01, 100, 0.5, 100],
-      [0.5, 100, 0, 100],
       [0.5, 100, -0.2, 100],
       [0.5, 100, 1.5, 100],
     ];
     const expectedError = {
       name: 'Error',
-      message: 'Proportions should be greater than 0 and less than 1',
+      message: 'Proportions should be between 0 and 1, inclusive',
     };
 
     for (const [p1, n1, p2, n2] of invalidInputs) {

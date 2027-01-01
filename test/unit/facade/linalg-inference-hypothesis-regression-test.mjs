@@ -352,9 +352,47 @@ describe('hypothesis tukey, confidence intervals, and difference of proportions'
     assertApproxEqual(inst.oneSidedDifferenceOfProportions(0.4, 100, 0.4, 200), 0.5, 1e-12);
     assertApproxEqual(inst.twoSidedDifferenceOfProportions(0.4, 100, 0.4, 200), 1, 1e-12);
 
-    const propErr = /Proportions should be greater than 0 and less than 1/;
-    assert.throws(() => inst.oneSidedDifferenceOfProportions(0, 100, 0.5, 100), propErr);
-    assert.throws(() => jStat.fn.twoSidedDifferenceOfProportions(0.5, 100, 1.2, 100), propErr);
+    assertApproxEqual(
+      jStat.fn.oneSidedDifferenceOfProportions(0, 20, 0.2, 20),
+      0.017507490509831254,
+      1e-12
+    );
+    assertApproxEqual(
+      inst.oneSidedDifferenceOfProportions(0, 20, 0.2, 20),
+      0.017507490509831254,
+      1e-12
+    );
+    assertApproxEqual(
+      jStat.fn.twoSidedDifferenceOfProportions(0, 20, 0.2, 20),
+      0.03501498101966251,
+      1e-12
+    );
+    assertApproxEqual(
+      inst.twoSidedDifferenceOfProportions(0, 20, 0.2, 20),
+      0.03501498101966251,
+      1e-12
+    );
+    assert.strictEqual(
+      Number.isNaN(jStat.fn.oneSidedDifferenceOfProportions(0, 100, 0, 100)),
+      true
+    );
+    assert.strictEqual(
+      Number.isNaN(jStat.fn.twoSidedDifferenceOfProportions(0, 100, 0, 100)),
+      true
+    );
+    assert.strictEqual(Number.isNaN(inst.oneSidedDifferenceOfProportions(0, 100, 0, 100)), true);
+    assert.strictEqual(Number.isNaN(inst.twoSidedDifferenceOfProportions(0, 100, 0, 100)), true);
+
+    const propErr = /Proportions should be between 0 and 1, inclusive/;
+    for (const badArgs of [
+      [-0.1, 100, 0.5, 100],
+      [1.01, 100, 0.5, 100],
+      [0.5, 100, -0.2, 100],
+      [0.5, 100, 1.2, 100],
+    ]) {
+      assert.throws(() => inst.oneSidedDifferenceOfProportions(...badArgs), propErr);
+      assert.throws(() => jStat.fn.twoSidedDifferenceOfProportions(...badArgs), propErr);
+    }
   });
 });
 

@@ -247,7 +247,7 @@ describe('quantiles (REQ-024)', () => {
     );
   });
 
-  test('returns [] for empty quantilesArray and [NaN] for length < 2 data arrays', () => {
+  test('returns empty array for empty quantilesArray, singleton value for length 1, and NaN for empty data', () => {
     assert.deepEqual(quantiles([1, 2, 3], []), []);
     assert.deepEqual(quantiles([], []), []);
 
@@ -255,9 +255,13 @@ describe('quantiles (REQ-024)', () => {
     assert.equal(emptyData.length, 1);
     assert.equal(Number.isNaN(emptyData[0]), true);
 
-    const singletonData = quantiles([5], [0.5]);
-    assert.equal(singletonData.length, 1);
-    assert.equal(Number.isNaN(singletonData[0]), true);
+    assert.deepEqual(quantiles([5], [0.5]), [5]);
+    assert.deepEqual(quantiles([7], [0, 0.5, 1]), [7, 7, 7]);
+    assert.equal(Object.is(quantiles([-0], [0.5])[0], -0), true);
+
+    const nanProb = quantiles([7], [NaN]);
+    assert.equal(nanProb.length, 1);
+    assert.equal(Number.isNaN(nanProb[0]), true);
   });
 });
 
@@ -426,11 +430,22 @@ describe('differential oracle parity with 1.x dist/jstat.js', () => {
       assert.deepEqual(unique(fixture), jStat.unique(fixture), `unique(${label})`);
       assert.deepEqual(rank(fixture), jStat.rank(fixture), `rank(${label})`);
       assert.deepEqual(quartiles(fixture), jStat.quartiles(fixture), `quartiles(${label})`);
-      assert.deepEqual(
-        quantiles(fixture, [0.25, 0.5, 0.75]),
-        jStat.quantiles(fixture, [0.25, 0.5, 0.75]),
-        `quantiles(${label})`
-      );
+      if (fixture.length === 1) {
+        const v2Quantiles = quantiles(fixture, [0.25, 0.5, 0.75]);
+        const v1Quantiles = jStat.quantiles(fixture, [0.25, 0.5, 0.75]);
+        assert.equal(v2Quantiles.length, 3, `quantiles(${label}) v2 length`);
+        assert.equal(v1Quantiles.length, 3, `quantiles(${label}) v1 length`);
+        for (let i = 0; i < 3; i += 1) {
+          assert.equal(Object.is(v2Quantiles[i], fixture[0]), true, `quantiles(${label}) v2[${i}]`);
+          assert.equal(Number.isNaN(v1Quantiles[i]), true, `quantiles(${label}) v1[${i}]`);
+        }
+      } else {
+        assert.deepEqual(
+          quantiles(fixture, [0.25, 0.5, 0.75]),
+          jStat.quantiles(fixture, [0.25, 0.5, 0.75]),
+          `quantiles(${label})`
+        );
+      }
 
       for (const score of [-5, 0, 2, 5, 100]) {
         for (const kind of ['weak', 'strict']) {

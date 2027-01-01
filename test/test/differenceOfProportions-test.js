@@ -59,16 +59,68 @@ describe('jStat.fn difference of proportions', () => {
     );
   });
 
-  test('throws an error for invalid proportions (<= 0 or > 1)', () => {
+  test('handles [0, 1] inclusive boundary proportions, swap symmetry, and identical-endpoint NaN', () => {
+    const inst = jStat();
+    const boundaryCases = [
+      {
+        p1: 0,
+        n1: 20,
+        p2: 0.2,
+        n2: 20,
+        refOne: 0.017507490509831254,
+        refTwo: 0.03501498101966251,
+      },
+      {
+        p1: 0,
+        n1: 10,
+        p2: 1,
+        n2: 10,
+        refOne: 3.872108215522042e-6,
+        refTwo: 7.744216431044084e-6,
+      },
+      {
+        p1: 0,
+        n1: 30,
+        p2: 0.1,
+        n2: 70,
+        refOne: 0.03624304254342324,
+        refTwo: 0.07248608508684648,
+      },
+    ];
+
+    for (const { p1, n1, p2, n2, refOne, refTwo } of boundaryCases) {
+      assertApproxEqual(jStat.fn.oneSidedDifferenceOfProportions(p1, n1, p2, n2), refOne, 1e-12);
+      assertApproxEqual(jStat.fn.twoSidedDifferenceOfProportions(p1, n1, p2, n2), refTwo, 1e-12);
+      assertApproxEqual(inst.oneSidedDifferenceOfProportions(p1, n1, p2, n2), refOne, 1e-12);
+      assertApproxEqual(inst.twoSidedDifferenceOfProportions(p1, n1, p2, n2), refTwo, 1e-12);
+
+      assertApproxEqual(jStat.fn.oneSidedDifferenceOfProportions(p2, n2, p1, n1), refOne, 1e-12);
+      assertApproxEqual(jStat.fn.twoSidedDifferenceOfProportions(p2, n2, p1, n1), refTwo, 1e-12);
+      assertApproxEqual(inst.oneSidedDifferenceOfProportions(p2, n2, p1, n1), refOne, 1e-12);
+      assertApproxEqual(inst.twoSidedDifferenceOfProportions(p2, n2, p1, n1), refTwo, 1e-12);
+    }
+
+    for (const args of [
+      [0, 50, 0, 50],
+      [0, 50, 0, 100],
+      [1, 50, 1, 50],
+      [1, 50, 1, 100],
+    ]) {
+      assert.equal(Number.isNaN(jStat.fn.oneSidedDifferenceOfProportions(...args)), true);
+      assert.equal(Number.isNaN(jStat.fn.twoSidedDifferenceOfProportions(...args)), true);
+      assert.equal(Number.isNaN(inst.oneSidedDifferenceOfProportions(...args)), true);
+      assert.equal(Number.isNaN(inst.twoSidedDifferenceOfProportions(...args)), true);
+    }
+  });
+
+  test('throws an error for invalid proportions (< 0 or > 1)', () => {
     const invalidInputs = [
-      [0, 100, 0.5, 100],
       [-0.1, 100, 0.5, 100],
       [1.01, 100, 0.5, 100],
-      [0.5, 100, 0, 100],
       [0.5, 100, -0.2, 100],
       [0.5, 100, 1.5, 100],
     ];
-    const expectedError = /Proportions should be greater than 0 and less than 1/;
+    const expectedError = /Proportions should be between 0 and 1, inclusive/;
     const inst = jStat();
 
     for (const args of invalidInputs) {

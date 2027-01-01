@@ -227,6 +227,14 @@ describe('jStat.triangular', () => {
     assertApproxEqual(jStat.triangular.variance(1, 11, 5), 76 / 18, TOL);
     assertApproxEqual(jStat.triangular.variance(-5, 5, -5), 100 / 18, TOL);
     assertApproxEqual(jStat.triangular.variance(0, 8, 8), 64 / 18, TOL);
+
+    const largeVar = jStat.triangular.variance(0, 2e154, 1e154);
+    assert.equal(Number.isFinite(largeVar), true);
+    assertApproxEqual(largeVar / 1e308, 1 / 6, 1e-12);
+
+    const shiftedVar = jStat.triangular.variance(1e10, 1e10 + 2, 1e10 + 1);
+    assert.equal(shiftedVar, jStat.triangular.variance(0, 2, 1));
+    assertApproxEqual(shiftedVar, 1 / 6, 1e-12);
   });
 
   test('sample is seeded, within [a, b], exercises both branches, and is deterministic', () => {

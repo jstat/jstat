@@ -172,6 +172,10 @@ export function quantiles(
 
   for (let i = 0; i < quantilesArray.length; i += 1) {
     const p = quantilesArray[i];
+    if (n === 1) {
+      quantileVals.push(Number.isNaN(p) ? NaN : sorted[0]);
+      continue;
+    }
     const m = alphap + p * (1 - alphap - betap);
     const aleph = n * p + m;
     const k = Math.floor(clip(aleph, 1, n - 1));

@@ -220,10 +220,10 @@ function triangularSample(a: number, b: number, c: number, rng: Rng): number {
 }
 
 function triangularVariance(a: number, b: number, c: number): number {
-  const ab = a - b;
-  const ac = a - c;
-  const bc = b - c;
-  return (ab * ab + ac * ac + bc * bc) / 36;
+  const ab = (a - b) / 6;
+  const ac = (a - c) / 6;
+  const bc = (b - c) / 6;
+  return ab * ab + ac * ac + bc * bc;
 }
 
 /** Pure-core Triangular distribution namespace. */

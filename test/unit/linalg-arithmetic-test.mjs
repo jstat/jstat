@@ -507,7 +507,7 @@ describe('M04 v2-fixes expectations gate and 1.x oracle contrast (REQ-023 / AC-0
     assert.deepEqual(outer([2], [3]), [[6]]);
 
     assert.equal(Number.isNaN(jStat.angle([7, 11, 13], [7, 11, 13])), true);
-    assert.equal(angle([7, 11, 13], [7, 11, 13]), 0);
+    assertApproxEqual(angle([7, 11, 13], [7, 11, 13]), 0, 1e-7);
   });
 });
 
@@ -1007,6 +1007,12 @@ describe('norm and angle', () => {
     assert.equal(norm([]), 0);
     assert.equal(norm([[]]), 0);
     assert.equal(Number.isNaN(norm([3, NaN])), true);
+    assert.equal(norm(deepFreeze([-3 * 2 ** 600, 4 * 2 ** 600])), 5 * 2 ** 600);
+    assert.equal(norm(deepFreeze([3 * 2 ** -600, 4 * 2 ** -600]), 2), 5 * 2 ** -600);
+    assert.equal(norm(deepFreeze([0, 0])), 0);
+    assert.equal(norm(deepFreeze([1, -Infinity])), Infinity);
+    assert.equal(Number.isNaN(norm(deepFreeze([Infinity, NaN]))), true);
+    assert.equal(Number.isNaN(norm(deepFreeze([NaN, Infinity]))), true);
   });
 
   test('angle computes standard angles, clamps finite cosine round-off, handles matrix first-row, and preserves NaN without mutating inputs', () => {
@@ -1023,8 +1029,10 @@ describe('norm and angle', () => {
     assert.equal(angle(deepFreeze([1, 1]), deepFreeze([2, 2])), jStat.angle([1, 1], [2, 2]));
     assertApproxEqual(angle(deepFreeze([3, 4]), deepFreeze([-6, -8])), Math.PI, 1e-12);
 
-    assert.equal(angle(deepFreeze([7, 11, 13]), deepFreeze([7, 11, 13])), 0);
-    assert.equal(angle(deepFreeze([7, 11, 13]), deepFreeze([-7, -11, -13])), Math.PI);
+    assertApproxEqual(angle(deepFreeze([7, 11, 13]), deepFreeze([7, 11, 13])), 0, 1e-7);
+    assertApproxEqual(angle(deepFreeze([7, 11, 13]), deepFreeze([-7, -11, -13])), Math.PI, 1e-7);
+    assert.equal(angle(deepFreeze([1, 1, 1]), deepFreeze([1, 1, 1])), 0);
+    assert.equal(angle(deepFreeze([1, 1, 1]), deepFreeze([-1, -1, -1])), Math.PI);
 
     assertApproxEqual(
       angle(
@@ -1045,7 +1053,9 @@ describe('norm and angle', () => {
     assert.equal(Number.isNaN(angle(deepFreeze([0, 0]), deepFreeze([1, 2]))), true);
     assert.equal(Number.isNaN(angle(deepFreeze([0, 0]), deepFreeze([0, 0]))), true);
     assert.equal(Number.isNaN(angle([], [])), true);
-    assert.equal(Number.isNaN(angle(deepFreeze([1e-200, 0]), deepFreeze([1e100, 0]))), true);
+    assert.equal(angle(deepFreeze([1e-200, 0]), deepFreeze([1e100, 0])), 0);
+    assert.equal(Number.isNaN(angle(deepFreeze([1e300, 0]), deepFreeze([1e300, 0]))), true);
+    assert.equal(Number.isNaN(angle(deepFreeze([Infinity, 0]), deepFreeze([1, 0]))), true);
     assert.equal(Number.isNaN(angle(deepFreeze([NaN, 1]), deepFreeze([1, 0]))), true);
     assert.equal(Number.isNaN(angle(deepFreeze([1, 2, 3]), deepFreeze([4, 5]))), true);
     assert.equal(Number.isNaN(angle(deepFreeze([1]), deepFreeze([1, 1]))), true);

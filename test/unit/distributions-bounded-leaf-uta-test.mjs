@@ -308,6 +308,14 @@ describe('pure-core triangular distribution', () => {
     const baseVar = triangular.variance(0, 10, 5);
     assertApproxEqual(baseVar, 25 / 6, TIGHT_TOL);
     assertApproxEqual(triangular.variance(1700000000, 1700000010, 1700000005), baseVar, TIGHT_TOL);
+
+    const largeVar = triangular.variance(0, 2e154, 1e154);
+    assert.strictEqual(Number.isFinite(largeVar), true);
+    assertApproxEqual(largeVar / 1e308, 1 / 6, TIGHT_TOL);
+
+    const shiftedVar = triangular.variance(1e10, 1e10 + 2, 1e10 + 1);
+    assert.strictEqual(shiftedVar, triangular.variance(0, 2, 1));
+    assertApproxEqual(shiftedVar, 1 / 6, TIGHT_TOL);
   });
 
   test('sf and logpdf handle scale extremes (FA-d41c80d84520), tails, degenerate modes, and invalid guards', async () => {

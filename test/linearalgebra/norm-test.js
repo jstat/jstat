@@ -29,6 +29,14 @@ describe('jStat.norm', () => {
       1e-12
     );
   });
+
+  test('scales Euclidean norm safely across overflow, underflow, zero, and non-finite inputs', () => {
+    assert.equal(jStat.norm([-3 * 2 ** 600, 4 * 2 ** 600]), 5 * 2 ** 600);
+    assert.equal(jStat.norm([3 * 2 ** -600, 4 * 2 ** -600], 2), 5 * 2 ** -600);
+    assert.equal(jStat.norm([0, 0]), 0);
+    assert.equal(jStat.norm([1, -Infinity]), Infinity);
+    assert.equal(Number.isNaN(jStat.norm([Infinity, NaN])), true);
+  });
 });
 
 describe('jStat.fn.norm', () => {

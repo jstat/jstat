@@ -36,6 +36,14 @@ describe('jStat.quantiles', () => {
     );
   });
 
+  test('returns single observation for length-1 arrays and NaN for NaN probabilities', () => {
+    assert.deepEqual(jStat.quantiles([7], [0, 0.5, 1]), [7, 7, 7]);
+    const nanProb = jStat.quantiles([7], [NaN]);
+    assert.equal(nanProb.length, 1);
+    assert.equal(Number.isNaN(nanProb[0]), true);
+    assert.deepEqual(jStat([7]).quantiles([0, 0.5, 1]), [7, 7, 7]);
+  });
+
   test('quantiles matrix cols', () => {
     assert.deepEqual(
       jStat([[1, 2], [3, 4], [5, 6]]).quantiles([0.25, 0.5, 0.75]),

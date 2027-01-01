@@ -2408,6 +2408,10 @@ function quantiles(arr, quantilesArray, alphap = 3 / 8, betap = 3 / 8) {
     const n = arr.length;
     for (let i = 0; i < quantilesArray.length; i += 1) {
         const p = quantilesArray[i];
+        if (n === 1) {
+            quantileVals.push(Number.isNaN(p) ? NaN : sorted[0]);
+            continue;
+        }
         const m = alphap + p * (1 - alphap - betap);
         const aleph = n * p + m;
         const k = Math.floor(clip(aleph, 1, n - 1));
@@ -7771,10 +7775,10 @@ function triangularSample(a, b, c, rng) {
     return b - Math.sqrt((1 - u) * (b - a) * (b - c));
 }
 function triangularVariance(a, b, c) {
-    const ab = a - b;
-    const ac = a - c;
-    const bc = b - c;
-    return (ab * ab + ac * ac + bc * bc) / 36;
+    const ab = (a - b) / 6;
+    const ac = (a - c) / 6;
+    const bc = (b - c) / 6;
+    return ab * ab + ac * ac + bc * bc;
 }
 /** Pure-core Triangular distribution namespace. */
 const triangular = {
@@ -9881,6 +9885,20 @@ function norm(arr, p) {
     const effectiveP = p === undefined || Number.isNaN(p) ? 2 : p;
     const vec = extractFirstRow(arr);
     let sum = 0;
+    if (effectiveP === 2) {
+        let scale = 0;
+        for (let i = 0; i < vec.length; i += 1) {
+            scale = Math.max(scale, Math.abs(vec[i]));
+        }
+        if (scale === 0 || !Number.isFinite(scale)) {
+            return scale;
+        }
+        for (let i = 0; i < vec.length; i += 1) {
+            const scaled = vec[i] / scale;
+            sum += scaled * scaled;
+        }
+        return scale * Math.sqrt(sum);
+    }
     for (let i = 0; i < vec.length; i += 1) {
         sum += Math.pow(Math.abs(vec[i]), effectiveP);
     }
@@ -11108,8 +11126,8 @@ function anovaFScoreFromGroups(groups) {
     return expVar / unexpVar;
 }
 function differenceOfProportionsZ(p1, n1, p2, n2) {
-    if (p1 > 1 || p2 > 1 || p1 <= 0 || p2 <= 0) {
-        throw new Error('Proportions should be greater than 0 and less than 1');
+    if (p1 > 1 || p2 > 1 || p1 < 0 || p2 < 0) {
+        throw new Error('Proportions should be between 0 and 1, inclusive');
     }
     const pooled = (p1 * n1 + p2 * n2) / (n1 + n2);
     const se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));

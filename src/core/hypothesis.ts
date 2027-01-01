@@ -123,8 +123,8 @@ function anovaFScoreFromGroups(groups: ReadonlyMatrix): number {
 }
 
 function differenceOfProportionsZ(p1: number, n1: number, p2: number, n2: number): number {
-  if (p1 > 1 || p2 > 1 || p1 <= 0 || p2 <= 0) {
-    throw new Error('Proportions should be greater than 0 and less than 1');
+  if (p1 > 1 || p2 > 1 || p1 < 0 || p2 < 0) {
+    throw new Error('Proportions should be between 0 and 1, inclusive');
   }
   const pooled = (p1 * n1 + p2 * n2) / (n1 + n2);
   const se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));

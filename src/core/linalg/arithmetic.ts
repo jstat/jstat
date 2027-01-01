@@ -213,6 +213,21 @@ export function norm(arr: ReadonlyNumericData, p?: number): number {
   const vec = extractFirstRow(arr);
   let sum = 0;
 
+  if (effectiveP === 2) {
+    let scale = 0;
+    for (let i = 0; i < vec.length; i += 1) {
+      scale = Math.max(scale, Math.abs(vec[i]));
+    }
+    if (scale === 0 || !Number.isFinite(scale)) {
+      return scale;
+    }
+    for (let i = 0; i < vec.length; i += 1) {
+      const scaled = vec[i] / scale;
+      sum += scaled * scaled;
+    }
+    return scale * Math.sqrt(sum);
+  }
+
   for (let i = 0; i < vec.length; i += 1) {
     sum += Math.pow(Math.abs(vec[i]), effectiveP);
   }
