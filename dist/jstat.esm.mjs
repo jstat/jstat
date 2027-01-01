@@ -11898,11 +11898,10 @@ function computeTTest(exog, core) {
     const interval95 = [];
     for (let j = 0; j < core.coef.length; j += 1) {
         const sub = subModels[j];
-        const seVal = sigmaHat / Math.sqrt(sub.SST * (1 - sub.R2));
+        const seVal = sigmaHat / Math.sqrt(sub.SSR);
         const coefVal = core.coef[j];
         const tVal = coefVal / seVal;
-        const left = studenttCdf(tVal, core.df_resid);
-        const pVal = (left > 0.5 ? 1 - left : left) * 2;
+        const pVal = Number.isFinite(tVal) ? 2 * studenttSf(Math.abs(tVal), core.df_resid) : NaN;
         const halfWidth = crit * seVal;
         se.push(seVal);
         t.push(tVal);
@@ -11918,11 +11917,12 @@ function computeTTest(exog, core) {
     };
 }
 function computeFTest(core) {
-    const msModel = core.R2 / core.df_model;
-    const msResid = (1 - core.R2) / core.df_resid;
+    const msModel = core.SSE / core.df_model;
+    const msResid = core.SSR / core.df_resid;
     const F_statistic = msModel / msResid;
-    const x = F_statistic / (core.df_resid / core.df_model + F_statistic);
-    const pvalue = 1 - betaCdf(x, core.df_model / 2, core.df_resid / 2);
+    const pvalue = Number.isFinite(F_statistic)
+        ? centralFSfDirect(F_statistic, core.df_model, core.df_resid)
+        : NaN;
     return {
         F_statistic,
         pvalue,
@@ -11936,7 +11936,7 @@ function ols(endog, exog) {
     const core = fitOlsCore(endog, exog);
     const t = computeTTest(exog, core);
     const f = computeFTest(core);
-    const adjust_R2 = 1 - (1 - core.R2) * ((core.nobs - 1) / core.df_resid);
+    const adjust_R2 = 1 - (core.SSR / core.SST) * ((core.nobs - 1) / core.df_resid);
     return {
         exog: copy(exog),
         endog: endog.slice(),

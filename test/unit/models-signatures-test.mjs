@@ -28,7 +28,7 @@ const FORBIDDEN_PRIVATE_HELPERS = [
 ];
 
 const EXPECTED_IMPORTS = [
-  './distributions/continuous-bounded/beta-kumaraswamy-pareto.ts',
+  './distributions/continuous-gamma/noncentralf-helpers.ts',
   './distributions/continuous-location/laplace-studentt-noncentralt.ts',
   './linalg/decomposition.ts',
   './matrix/access.ts',

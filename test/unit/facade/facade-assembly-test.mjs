@@ -413,11 +413,11 @@ describe('all 59 v2-fixes expectations against assembled jStat (isV2: true)', ()
 });
 
 describe('pre-cutover M01 behavioral suite parity via temporary CJS shim', () => {
-  test('runs all 134 behavioral *-test.js files under JSTAT_TEST_CONTRACT=v2 with 0 failures', () => {
+  test('runs all 135 behavioral *-test.js files under JSTAT_TEST_CONTRACT=v2 with 0 failures', () => {
     const behavioralFiles = BEHAVIORAL_DIRS.flatMap((dir) =>
       collectTestFilesRecursively(path.join(ROOT_DIR, 'test', dir))
     );
-    assert.strictEqual(behavioralFiles.length, 134);
+    assert.strictEqual(behavioralFiles.length, 135);
     assert.strictEqual(
       behavioralFiles.some((filePath) =>
         filePath.endsWith(path.join('linearalgebra', 'numerical', 'ode-quadrature-test.js'))

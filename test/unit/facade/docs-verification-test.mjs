@@ -532,6 +532,48 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
     );
   });
 
+  test('documents M10 cancellation-free models.ols evaluation under ### ols( endog, exog )', () => {
+    const models = readDoc('doc/md/models.md');
+    const olsSection = sliceSection(models, '### ols( endog, exog )', null);
+
+    assert.match(olsSection, /^### ols\( endog, exog \)$/m);
+    assert.match(olsSection, /\* `SSE` is the \*\*Explained\*\*/);
+    assert.match(olsSection, /\* `SSR` is the \*\*Residual\*\*/);
+    assert.match(olsSection, /\* `SST = SSE \+ SSR` is the \*\*Total\*\*/);
+    assert.match(olsSection, /jStat\.models\.ols\(b,A\)/);
+
+    // Coefficient standard errors (sub.SSR, NIST StRD Filip, exact collinearity Infinity)
+    assert.match(olsSection, /`t\.se`[\s\S]*`sigmaHat \/ Math\.sqrt\(sub\.SSR\)`/);
+    assert.match(olsSection, /`sub\.SSR`[\s\S]*`1 - sub\.R2`[\s\S]*cancellation/i);
+    assert.match(olsSection, /NIST StRD Filip/);
+    assert.match(olsSection, /`sub\.SSR === 0`[\s\S]*collinearity[\s\S]*`Infinity`/i);
+
+    // Two-sided t-test p-values (studentt.sf, ADR-019 non-finite NaN parity)
+    assert.match(olsSection, /`t\.p`[\s\S]*`2 \* studentt\.sf\(Math\.abs\(t\), df_resid\)`/);
+    assert.match(
+      olsSection,
+      /`2 \* studentt\.sf\(Math\.abs\(t\), df_resid\)`[\s\S]*`1 - cdf` cancellation/i
+    );
+    assert.match(olsSection, /Non-finite `t`[\s\S]*`NaN`[\s\S]*`ADR-019`/i);
+
+    // Overall F-test (SSE / SSR ratio, centralF.sf, ADR-019 non-finite NaN parity)
+    assert.match(olsSection, /`f\.F_statistic`[\s\S]*`\(SSE \/ df_model\) \/ \(SSR \/ df_resid\)`/);
+    assert.match(olsSection, /`f\.pvalue`[\s\S]*`centralF\.sf\(F_statistic, df_model, df_resid\)`/);
+    assert.match(olsSection, /`1 - R2` cancellation[\s\S]*`1 - betaCdf` cancellation/i);
+    assert.match(olsSection, /Non-finite `F_statistic`[\s\S]*`NaN`[\s\S]*`ADR-019`/i);
+
+    // Adjusted R^2 (SSR / SST Wherry/Ezekiel formula matching R summary.lm)
+    assert.match(
+      olsSection,
+      /`adjust_R2`[\s\S]*`1 - \(SSR \/ SST\) \* \(\(nobs - 1\) \/ df_resid\)`/
+    );
+    assert.match(olsSection, /Wherry[\s\S]*Ezekiel[\s\S]*`summary\.lm`/);
+    assert.match(
+      olsSection,
+      /`1 - \(SSR \/ SST\) \* \(\(nobs - 1\) \/ df_resid\)`[\s\S]*`1 - R2` cancellation/i
+    );
+  });
+
   test('README.md and doc/md/*.md contain zero stale references or fences in doc/md', () => {
     const mdFiles = fs
       .readdirSync(DOC_MD_DIR)
@@ -734,6 +776,39 @@ describe('build/doctool.js isolated HTML rendering verification', () => {
             /-2\s*<em>\s*t\s*<\/em>\s*u/,
             `${fileName} must not corrupt '-2 * t * u' into emphasis markup`
           );
+        }
+
+        if (baseName === 'models') {
+          assertAnchorPair(html, fileName, 'ols');
+          const codeBlocks = Array.from(
+            html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+            (m) => m[1]
+          );
+          assert.equal(
+            codeBlocks.some(
+              (block) =>
+                block.includes('jStat.models.ols(b,A)') &&
+                block.includes('model.t.p') &&
+                block.includes('model.f.pvalue')
+            ),
+            true,
+            `${fileName} must render the models.ols example inside a <pre><code> block`
+          );
+          for (const expectedSnippet of [
+            '<code>sigmaHat / Math.sqrt(sub.SSR)</code>',
+            '<code>2 * studentt.sf(Math.abs(t), df_resid)</code>',
+            '<code>(SSE / df_model) / (SSR / df_resid)</code>',
+            '<code>centralF.sf(F_statistic, df_model, df_resid)</code>',
+            '<code>1 - (SSR / SST) * ((nobs - 1) / df_resid)</code>',
+            '<code>adjust_R2</code>',
+            '<code>ADR-019</code>',
+          ]) {
+            assert.equal(
+              html.includes(expectedSnippet),
+              true,
+              `${fileName} must render ${expectedSnippet}`
+            );
+          }
         }
       }
     } finally {
