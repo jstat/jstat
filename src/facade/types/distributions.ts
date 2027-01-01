@@ -353,7 +353,7 @@ export interface KumaraswamyDistributionConstructor<TInstance> {
   variance(alpha: number, beta: number): number;
 }
 
-/** `jStat.laplace` constructor and 9 static methods. */
+/** `jStat.laplace` constructor and 10 static methods. */
 export interface LaplaceDistributionConstructor<TInstance> {
   (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
   new (mu: number, b: number): LaplaceDistributionInstance<TInstance>;
@@ -362,6 +362,7 @@ export interface LaplaceDistributionConstructor<TInstance> {
   cdf(x: number, mu: number, b: number): number;
   sf(x: number, mu: number, b: number): number;
   logpdf(x: number, mu: number, b: number): number;
+  inv(p: number, mu: number, b: number): number;
   mean(mu: number, b?: number): number;
   median(mu: number, b?: number): number;
   mode(mu: number, b?: number): number;

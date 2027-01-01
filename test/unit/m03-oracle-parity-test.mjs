@@ -400,7 +400,7 @@ const SET_RANDOM_COMPATIBLE_SAMPLERS = [
 // 1 sampler excluded from 1.x setRandom-only parity (1.x hardcodes Math.random).
 const V2_RNG_INJECTED_SAMPLER_EXCLUSIONS = [['poisson', 'sampleLarge']];
 
-// 65 v2-added static methods across all 25 distributions (absent from frozen 1.9.6).
+// 66 v2-added static methods across all 25 distributions (absent from frozen 1.9.6).
 const V2_ADDED_METHODS = [
   ['arcsine', 'logpdf'],
   ['arcsine', 'sf'],
@@ -425,6 +425,7 @@ const V2_ADDED_METHODS = [
   ['invgamma', 'sf'],
   ['kumaraswamy', 'logpdf'],
   ['kumaraswamy', 'sf'],
+  ['laplace', 'inv'],
   ['laplace', 'logpdf'],
   ['laplace', 'sf'],
   ['lognormal', 'logpdf'],
@@ -469,9 +470,9 @@ const V2_ADDED_METHODS = [
   ['weibull', 'sf'],
 ];
 
-// 20 continuous distributions defining inv (plus discrete binomial.inv checked separately);
-// 4 distributions intentionally omit inv.
-// All 19 non-tukey continuous distributions pass at 1e-9 across 2 parameter sets; tukey uses 1e-4.
+// 21 continuous distributions defining inv (plus discrete binomial.inv checked separately);
+// 3 distributions intentionally omit inv.
+// Non-tukey continuous distributions pass at 1e-9 (laplace at 1e-12 per ADR-020); tukey uses 1e-4.
 const INV_ROUNDTRIP_CASES = [
   ['arcsine', tuples(2, [0, 1, -2, 6]), 1e-9],
   ['beta', tuples(2, [2, 3, 0.5, 4]), 1e-9],
@@ -482,6 +483,7 @@ const INV_ROUNDTRIP_CASES = [
   ['gamma', tuples(2, [2, 3, 0.5, 4]), 1e-9],
   ['invgamma', tuples(2, [3, 2, 5, 3]), 1e-9],
   ['kumaraswamy', tuples(2, [2, 3, 1.5, 2.5]), 1e-9],
+  ['laplace', tuples(2, [0, 1, -2, 2.5]), 1e-12],
   ['lognormal', tuples(2, [0, 1, 0.5, 0.75]), 1e-9],
   ['noncentralF', tuples(3, [5, 10, 4, 3, 20, 12]), 1e-9],
   ['noncentralt', tuples(2, [6, 2, 10, -3]), 1e-9],
@@ -495,7 +497,7 @@ const INV_ROUNDTRIP_CASES = [
   ['weibull', tuples(2, [2, 1.5, 1.5, 3]), 1e-9],
 ];
 
-const NON_INV_DISTRIBUTIONS = ['hypgeom', 'laplace', 'negbin', 'poisson'];
+const NON_INV_DISTRIBUTIONS = ['hypgeom', 'negbin', 'poisson'];
 
 function collectTableEntries(table) {
   const entries = [];
@@ -507,8 +509,8 @@ function collectTableEntries(table) {
   return entries;
 }
 
-describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+ 65 v2-added)', () => {
-  test('145 frozen 1.x parity entries + 65 v2-added methods account for all 210 static methods without omission or overlap', () => {
+describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+ 66 v2-added)', () => {
+  test('145 frozen 1.x parity entries + 66 v2-added methods account for all 211 static methods without omission or overlap', () => {
     const bitEntries = collectTableEntries(BIT_IDENTICAL_PARITY_TABLE);
     const closeEntries = collectTableEntries(CLOSE_TOLERANCE_PARITY_TABLE);
     const v2ChangedEntries = V2_CHANGED_DETERMINISTIC_EXCLUSIONS.map(([d, m]) => `${d}.${m}`);
@@ -525,7 +527,7 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+
         v2RngEntries.length,
         v2AddedEntries.length,
       ],
-      [116, 5, 6, 17, 1, 65]
+      [116, 5, 6, 17, 1, 66]
     );
 
     const v1CatalogEntries = [
@@ -543,10 +545,10 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+
     );
 
     const allCatalogEntries = [...v1CatalogEntries, ...v2AddedEntries];
-    assert.strictEqual(allCatalogEntries.length, 210);
+    assert.strictEqual(allCatalogEntries.length, 211);
     assert.strictEqual(
       new Set(allCatalogEntries).size,
-      210,
+      211,
       'parity catalog and v2-added buckets must be pairwise disjoint'
     );
 
@@ -836,14 +838,14 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+
     });
   });
 
-  test('cdf(inv(p)) round-trip passes across all 20 continuous inv distributions, verifies discrete binomial.inv bracket, and confirms 4 omit inv (ADR-009)', () => {
+  test('cdf(inv(p)) round-trip passes across all 21 continuous inv distributions, verifies discrete binomial.inv bracket, and confirms 3 omit inv (ADR-009)', () => {
     const withInv = EXPECTED_DISTRIBUTION_NAMES.filter((name) =>
       Object.prototype.hasOwnProperty.call(distributions[name], 'inv')
     );
     const withoutInv = EXPECTED_DISTRIBUTION_NAMES.filter(
       (name) => !Object.prototype.hasOwnProperty.call(distributions[name], 'inv')
     );
-    assert.strictEqual(withInv.length, 21);
+    assert.strictEqual(withInv.length, 22);
     assert.deepStrictEqual(
       withInv,
       [...INV_ROUNDTRIP_CASES.map(([name]) => name), 'binomial'].sort(compareLex)
@@ -868,7 +870,7 @@ describe('M03 145-method differential oracle parity against 1.x dist/jstat.js (+
 
     withPoisonedMathRandomSync(() => {
       for (const [distName, paramSets, tol] of INV_ROUNDTRIP_CASES) {
-        const expectedTol = distName === 'tukey' ? 1e-4 : 1e-9;
+        const expectedTol = distName === 'tukey' ? 1e-4 : distName === 'laplace' ? 1e-12 : 1e-9;
         assert.strictEqual(tol, expectedTol, `${distName} round-trip tolerance contract`);
         assert.ok(paramSets.length >= 2, `${distName} must verify at least 2 parameter sets`);
         const probs = distName === 'tukey' ? tukeyProbs : standardProbs;

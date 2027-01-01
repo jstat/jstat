@@ -12,7 +12,8 @@ const {
 } = require('../../compat/api-surface-data.js');
 const { assertExactSurface, compareLex } = require('../../compat/surface-assert.js');
 const helpers = require('../../helpers.js');
-const { assertApproxDeepEqual, assertApproxEqual, createSeededRandom } = helpers;
+const { assertApproxDeepEqual, assertApproxEqual, assertRelativeEqual, createSeededRandom } =
+  helpers;
 const { evaluateV2Spec } = require('../../helpers-gate.js');
 const distributionExpectations = require('../../v2-fixes/expectations/distributions.js');
 
@@ -116,7 +117,7 @@ const SAMPLER_SPECS = [
 ];
 
 describe('exact 25-distribution API surface, arities, and factory isolation', () => {
-  test('attaches 25 static constructors, 210 static methods, and 10 prototype methods each', () => {
+  test('attaches 25 static constructors, 211 static methods, and 10 prototype methods each', () => {
     const jStat = createDistJStat();
 
     const staticKeys = Object.keys(jStat).sort(compareLex);
@@ -143,7 +144,7 @@ describe('exact 25-distribution API surface, arities, and factory isolation', ()
       assert.strictEqual(ctorDesc?.enumerable, false);
       totalStaticMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
     }
-    assert.strictEqual(totalStaticMethods, 210);
+    assert.strictEqual(totalStaticMethods, 211);
 
     const distinctSamplers = new Set();
     for (const { dist, method, arity } of SAMPLER_SPECS) {
@@ -387,7 +388,24 @@ describe('constructors, instance binding, chaining, moments, errors, and extend'
     assert.throws(() => jStat.tukey(2, 100).logpdf([[], []]), expectMissingStatic('logpdf'));
     assert.throws(() => jStat([]).tukey(2, 100).logpdf(), expectMissingStatic('logpdf'));
     assert.throws(() => jStat([[]]).tukey(2, 100).logpdf(), expectMissingStatic('logpdf'));
-    assert.throws(() => jStat.laplace(0, 1).inv(0.5), expectMissingStatic('inv'));
+    assert.strictEqual(jStat.laplace(0, 1).inv(0.5), 0);
+    // CR1 regression: large finite scale/location avoids premature b * z overflow while preserving genuine overflow
+    assertRelativeEqual(jStat.laplace.inv(0.05, 1e308, 1e308), 1e308 * (1 + Math.log(0.1)), 1e-12);
+    assertRelativeEqual(
+      jStat.laplace.inv(0.95, -1e308, 1e308),
+      1e308 * (-1 - Math.log(0.1)),
+      1e-12
+    );
+    assertRelativeEqual(jStat.laplace(1e308, 1e308).inv(0.05), 1e308 * (1 + Math.log(0.1)), 1e-12);
+    assertRelativeEqual(
+      jStat.laplace(-1e308, 1e308).inv(0.95),
+      1e308 * (-1 - Math.log(0.1)),
+      1e-12
+    );
+    assert.strictEqual(jStat.laplace.inv(0.95, 1e308, 1e308), Infinity);
+    assert.strictEqual(jStat.laplace.inv(0.05, -1e308, 1e308), -Infinity);
+    assert.strictEqual(jStat.laplace.inv(0.01, 1e308, 1e308), -Infinity);
+    assert.strictEqual(jStat.laplace.inv(0.99, -1e308, 1e308), Infinity);
     assert.throws(() => jStat.kumaraswamy(2, 3).sample(), expectMissingStatic('sample'));
     assert.throws(() => jStat.noncentralF(5, 10, 4).median(), expectMissingStatic('median'));
     assert.throws(() => jStat.noncentralF(5, 10, 4).mode(), expectMissingStatic('mode'));

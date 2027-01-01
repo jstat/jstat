@@ -4,6 +4,7 @@ import jStat, {
   chisquare,
   gammafn,
   jStat as namedJStat,
+  laplace,
   mean,
   noncentralF,
   noncentralt,
@@ -23,6 +24,7 @@ import jStat, {
   welchttest,
   type JStatInstance,
   type JStatStatic,
+  type LaplaceDistribution,
   type Matrix,
   type NoncentralFDistribution,
   type NormalDistribution,
@@ -81,6 +83,7 @@ export function verifyDistDeclarationParity(): void {
   expectType<AllFourExact<'default'>>(true);
   expectType<AllFourExact<'jStat'>>(true);
   expectType<AllFourExact<'JSTAT_V2_VERSION'>>(true);
+  expectType<AllFourExact<'laplace'>>(true);
   expectType<AllFourExact<'mean'>>(true);
   expectType<AllFourExact<'optimize'>>(true);
   expectType<AllFourExact<'ttest2'>>(true);
@@ -143,6 +146,10 @@ export function verifyDistFacadeAndCoreUsage(): void {
   const facadeBoundLogpdf = vecInst.normal(0, 1).logpdf();
   const facadeBinomInv = jStat.binomial.inv(0.016462853, 200, 0.3);
   const facadeBinomInstInv = jStat.binomial(200, 0.3).inv(0.016462853);
+  const facadeLaplaceInv = jStat.laplace.inv(0.5, 0, 1);
+  const facadeLaplaceInstInvScalar = jStat.laplace(0, 1).inv(0.5);
+  const facadeLaplaceInstInvVec = jStat.laplace(0, 1).inv([0.2, 0.5, 0.8]);
+  const facadeBoundLaplaceInv = vecInst.laplace(0, 1).inv();
   const facadeNctInv = jStat.noncentralt.inv(0.5, 10, 2);
   const facadeNctInstInv = jStat.noncentralt(10, 2).inv(0.5);
   const facadeSnPdf = jStat.skewnormal.pdf(1, 0, 1, 4);
@@ -202,6 +209,10 @@ export function verifyDistFacadeAndCoreUsage(): void {
   expectType<Exact<typeof facadeBoundLogpdf, JStatInstance>>(true, facadeBoundLogpdf);
   expectType<Exact<typeof facadeBinomInv, number>>(true, facadeBinomInv);
   expectType<Exact<typeof facadeBinomInstInv, number>>(true, facadeBinomInstInv);
+  expectType<Exact<typeof facadeLaplaceInv, number>>(true, facadeLaplaceInv);
+  expectType<Exact<typeof facadeLaplaceInstInvScalar, number>>(true, facadeLaplaceInstInvScalar);
+  expectType<Exact<typeof facadeLaplaceInstInvVec, JStatInstance>>(true, facadeLaplaceInstInvVec);
+  expectType<Exact<typeof facadeBoundLaplaceInv, JStatInstance>>(true, facadeBoundLaplaceInv);
   expectType<Exact<typeof facadeNctInv, number>>(true, facadeNctInv);
   expectType<Exact<typeof facadeNctInstInv, number>>(true, facadeNctInstInv);
   expectType<Exact<typeof facadeSnPdf, number>>(true, facadeSnPdf);
@@ -267,6 +278,8 @@ export function verifyDistFacadeAndCoreUsage(): void {
   const bSf = binomial.sf(50, 100, 0.5);
   const bLogpdf = binomial.logpdf(50, 100, 0.5);
   const bInv = binomial.inv(0.5, 100, 0.5);
+  const distLaplace: LaplaceDistribution = laplace;
+  const lInv = distLaplace.inv(0.5, 0, 1);
   const tSf = noncentralt.sf(1, 10, 2);
   const tLogpdf = noncentralt.logpdf(1, 10, 2);
   const tInv = noncentralt.inv(0.5, 10, 2);
@@ -326,6 +339,7 @@ export function verifyDistFacadeAndCoreUsage(): void {
   expectType<Exact<typeof bSf, number>>(true, bSf);
   expectType<Exact<typeof bLogpdf, number>>(true, bLogpdf);
   expectType<Exact<typeof bInv, number>>(true, bInv);
+  expectType<Exact<typeof lInv, number>>(true, lInv);
   expectType<Exact<typeof tSf, number>>(true, tSf);
   expectType<Exact<typeof tLogpdf, number>>(true, tLogpdf);
   expectType<Exact<typeof tInv, number>>(true, tInv);
@@ -435,6 +449,18 @@ export function verifyDistNegativeTypeErrors(): void {
 
   // @ts-expect-error dist/jstat.d.mts pure-core binomial.inv requires all 3 arguments
   binomial.inv(0.5, 10);
+
+  // @ts-expect-error dist/jstat.d.mts pure-core laplace.inv requires all 3 arguments
+  laplace.inv(0.5, 0);
+
+  // @ts-expect-error dist/jstat.d.mts facade jStat.laplace.inv requires all 3 arguments
+  jStat.laplace.inv(0.5, 0);
+
+  // @ts-expect-error dist/jstat.d.mts facade jStat.laplace.inv requires numeric arguments
+  jStat.laplace.inv('0.5', 0, 1);
+
+  // @ts-expect-error dist/jstat.d.mts facade laplace instance inv rejects non-numeric scalar arguments
+  jStat.laplace(0, 1).inv('0.5');
 
   // @ts-expect-error dist/jstat.d.mts pure-core noncentralt.inv requires all 3 arguments
   noncentralt.inv(0.5, 10);

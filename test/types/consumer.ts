@@ -7,6 +7,7 @@ import jStat, {
   hypgeom,
   jStat as namedJStat,
   kumaraswamy,
+  laplace,
   mean,
   negbin,
   noncentralF,
@@ -30,6 +31,8 @@ import jStat, {
   type Dimensions,
   type JStatCallback,
   type JStatInstance,
+  type JStatLaplaceConstructor,
+  type JStatLaplaceInstance,
   type JStatModels,
   type JStatNoncentralFConstructor,
   type JStatNoncentralFInstance,
@@ -39,6 +42,7 @@ import jStat, {
   type JStatSkewnormalInstance,
   type JStatStatic,
   type JStatUtils,
+  type LaplaceDistribution,
   type Matrix,
   type NoncentralFDistribution,
   type NormalDistribution,
@@ -211,6 +215,12 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   const facadeNormalLogpdf = jStat.normal.logpdf(100, 0, 1);
   const facadeBinomInv = jStat.binomial.inv(0.016462853, 200, 0.3);
   const facadeBinomInstInv = jStat.binomial(200, 0.3).inv(0.016462853);
+  const laplaceCtor: JStatLaplaceConstructor = jStat.laplace;
+  const laplaceDist: JStatLaplaceInstance = laplaceCtor(0, 1);
+  const facadeLaplaceInv = jStat.laplace.inv(0.5, 0, 1);
+  const facadeLaplaceInstInvScalar = laplaceDist.inv(0.5);
+  const facadeLaplaceInstInvVec = laplaceDist.inv([0.2, 0.5, 0.8]);
+  const boundLaplaceInv = jStat([0.2, 0.5, 0.8]).laplace(0, 1).inv();
   const facadeNctInv = jStat.noncentralt.inv(0.5, 10, 2);
   const facadeNctInstInv = jStat.noncentralt(10, 2).inv(0.5);
   const facadeTukeySf = jStat.tukey.sf(3, 2, 100);
@@ -262,6 +272,10 @@ export function verifyFacadeStaticsAndChaining(unknownInput: unknown): void {
   expectType<Exact<typeof facadeNormalLogpdf, number>>(true, facadeNormalLogpdf);
   expectType<Exact<typeof facadeBinomInv, number>>(true, facadeBinomInv);
   expectType<Exact<typeof facadeBinomInstInv, number>>(true, facadeBinomInstInv);
+  expectType<Exact<typeof facadeLaplaceInv, number>>(true, facadeLaplaceInv);
+  expectType<Exact<typeof facadeLaplaceInstInvScalar, number>>(true, facadeLaplaceInstInvScalar);
+  expectType<Exact<typeof facadeLaplaceInstInvVec, JStatInstance>>(true, facadeLaplaceInstInvVec);
+  expectType<Exact<typeof boundLaplaceInv, JStatInstance>>(true, boundLaplaceInv);
   expectType<Exact<typeof facadeNctInv, number>>(true, facadeNctInv);
   expectType<Exact<typeof facadeNctInstInv, number>>(true, facadeNctInstInv);
   expectType<Exact<typeof facadeTukeySf, number>>(true, facadeTukeySf);
@@ -366,6 +380,8 @@ export function verifyNamedCoreExportsAndTypes(): void {
   const coreBinomSf = binomial.sf(50, 100, 0.5);
   const coreBinomLogpdf = binomial.logpdf(50, 100, 0.5);
   const coreBinomInv = binomial.inv(0.5, 100, 0.5);
+  const coreLaplace: LaplaceDistribution = laplace;
+  const coreLaplaceInv = coreLaplace.inv(0.5, 0, 1);
   const coreNctSf = noncentralt.sf(1, 10, 2);
   const coreNctLogpdf = noncentralt.logpdf(1, 10, 2);
   const coreNctInv = noncentralt.inv(0.5, 10, 2);
@@ -428,6 +444,7 @@ export function verifyNamedCoreExportsAndTypes(): void {
   expectType<Exact<typeof coreBinomSf, number>>(true, coreBinomSf);
   expectType<Exact<typeof coreBinomLogpdf, number>>(true, coreBinomLogpdf);
   expectType<Exact<typeof coreBinomInv, number>>(true, coreBinomInv);
+  expectType<Exact<typeof coreLaplaceInv, number>>(true, coreLaplaceInv);
   expectType<Exact<typeof coreNctSf, number>>(true, coreNctSf);
   expectType<Exact<typeof coreNctLogpdf, number>>(true, coreNctLogpdf);
   expectType<Exact<typeof coreNctInv, number>>(true, coreNctInv);
@@ -629,6 +646,21 @@ export function verifyNegativeTypeErrors(): void {
 
   // @ts-expect-error pure-core binomial.inv requires all 3 arguments (p, n, prob)
   binomial.inv(0.5, 10);
+
+  // @ts-expect-error pure-core laplace.inv requires all 3 arguments (p, mu, b)
+  laplace.inv(0.5, 0);
+
+  // @ts-expect-error pure-core laplace.inv requires numeric arguments
+  laplace.inv('0.5', 0, 1);
+
+  // @ts-expect-error facade jStat.laplace.inv requires all 3 arguments (p, mu, b)
+  jStat.laplace.inv(0.5, 0);
+
+  // @ts-expect-error facade jStat.laplace.inv requires numeric arguments
+  jStat.laplace.inv('0.5', 0, 1);
+
+  // @ts-expect-error facade laplace instance inv rejects non-numeric scalar arguments
+  jStat.laplace(0, 1).inv('0.5');
 
   // @ts-expect-error pure-core noncentralt.inv requires all 3 arguments (p, dof, ncp)
   noncentralt.inv(0.5, 10);

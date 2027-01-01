@@ -695,10 +695,10 @@ describe('public API coverage audit', () => {
     assert.equal(result.covered.size, 105);
   });
 
-  test('all 210 distribution static methods are covered in the behavioral suite', () => {
+  test('all 211 distribution static methods are covered in the behavioral suite', () => {
     const result = auditDistributionStaticMethods(SUITE_FILES);
     assert.deepEqual(result.uncovered, [], `Uncovered distribution statics: ${result.uncovered.join(', ')}`);
-    assert.equal(result.covered.size, 210);
+    assert.equal(result.covered.size, 211);
   });
 
   test('all 250 distribution prototype methods (25 x 10) are covered in the behavioral suite', () => {

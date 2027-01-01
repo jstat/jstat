@@ -160,7 +160,7 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 210);
+    assert.strictEqual(totalStaticDistMethods, 211);
     assert.strictEqual(totalProtoDistMethods, 250);
   });
 
@@ -241,6 +241,15 @@ describe('dist/jstat.esm.mjs dynamic ESM loading, API surface, and ADR-006 parit
     );
     assertRelativeEqual(esm.laplace.sf(100, 0, 1), 0.5 * Math.exp(-100), 1e-12);
     assertApproxEqual(esm.laplace.logpdf(1000, 0, 1), -Math.LN2 - 1000, 1e-12);
+    assertApproxEqual(esm.laplace.inv(0.95, -1, 2), 3.605170185988091, 1e-12);
+    assertRelativeEqual(esm.laplace.inv(1e-100, 0, 1), Math.log(2e-100), 1e-12);
+    assertRelativeEqual(
+      esm.laplace.inv(1 - 1e-15, 0, 1),
+      -Math.log(2 * (1 - (1 - 1e-15))),
+      1e-12
+    );
+    assert.strictEqual(esm.default.laplace(0, 1).inv(0.5), 0);
+    assertApproxEqual(esm.default.laplace(-1, 2).inv(0.95), 3.605170185988091, 1e-12);
     assertRelativeEqual(esm.studentt.sf(10, 400), 1.8317732047783824e-21, 1e-12);
     assertRelativeEqual(esm.studentt.cdf(-1e9, 2), 5e-19, 1e-10);
     assertApproxEqual(esm.studentt.logpdf(100, 10000), -3467.001439923211, 1e-9);

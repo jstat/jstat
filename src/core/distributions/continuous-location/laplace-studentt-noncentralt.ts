@@ -19,6 +19,7 @@ export interface LaplaceDistribution {
   readonly cdf: (x: number, mu: number, b: number) => number;
   readonly sf: (x: number, mu: number, b: number) => number;
   readonly logpdf: (x: number, mu: number, b: number) => number;
+  readonly inv: (p: number, mu: number, b: number) => number;
   readonly mean: (mu: number, b?: number) => number;
   readonly median: (mu: number, b?: number) => number;
   readonly mode: (mu: number, b?: number) => number;
@@ -90,6 +91,31 @@ function laplaceLogpdf(x: number, mu: number, b: number): number {
       ? Math.abs(x / b - mu / b)
       : Math.abs(diff) / b;
   return -Math.LN2 - Math.log(b) - absZ;
+}
+
+function laplaceInv(p: number, mu: number, b: number): number {
+  if (
+    !(b > 0) ||
+    !Number.isFinite(mu) ||
+    !Number.isFinite(b) ||
+    Number.isNaN(p) ||
+    p < 0 ||
+    p > 1
+  ) {
+    return NaN;
+  }
+  if (p === 0) {
+    return -Infinity;
+  }
+  if (p === 1) {
+    return Infinity;
+  }
+  if (p === 0.5) {
+    return mu;
+  }
+  const z = p < 0.5 ? Math.log(2 * p) : -Math.log(2 * (1 - p));
+  const delta = b * z;
+  return Number.isFinite(delta) ? mu + delta : b * (mu / b + z);
 }
 
 function laplaceMean(mu: number): number {
@@ -321,13 +347,14 @@ function noncentraltInv(p: number, dof: number, ncp: number): number {
 
 /**
  * Pure Laplace continuous distribution
- * (`pdf`, `cdf`, `sf`, `logpdf`, `mean`, `median`, `mode`, `sample`, `variance`).
+ * (`pdf`, `cdf`, `sf`, `logpdf`, `inv`, `mean`, `median`, `mode`, `sample`, `variance`).
  */
 export const laplace: LaplaceDistribution = {
   pdf: laplacePdf,
   cdf: laplaceCdf,
   sf: laplaceSf,
   logpdf: laplaceLogpdf,
+  inv: laplaceInv,
   mean: laplaceMean,
   median: laplaceMedian,
   mode: laplaceMode,

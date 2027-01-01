@@ -99,11 +99,6 @@ describe('unbacked distribution prototype wrappers throw TypeError', () => {
     assert.throws(() => jStat.kumaraswamy(2, 3).sample(), TypeError);
   });
 
-  test('laplace unbacked prototype wrapper throws TypeError', () => {
-    assert.ok(jStat.laplace(0, 1) instanceof jStat.laplace);
-    assert.throws(() => jStat.laplace(0, 1).inv(0.5), TypeError);
-  });
-
   test('negbin unbacked prototype wrappers throw TypeError', () => {
     assert.ok(jStat.negbin(5, 0.25) instanceof jStat.negbin);
     assert.throws(() => jStat.negbin(5, 0.25).inv(0.5), TypeError);

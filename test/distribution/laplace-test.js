@@ -144,6 +144,99 @@ describe('jStat.laplace', () => {
     });
   });
 
+  describe('static inv', () => {
+    test('matches PR #290 values, cancellation-free tails, endpoints, and invalid domains', () => {
+      assertApproxEqual(jStat.laplace.inv(0.01, 0, 1), -3.912023005428146, 1e-12);
+      assertApproxEqual(jStat.laplace.inv(0.05, 0, 1), -2.3025850929940455, 1e-12);
+      assertApproxEqual(jStat.laplace.inv(0.95, -1, 2), 3.605170185988091, 1e-12);
+      assertApproxEqual(jStat.laplace.inv(0.99, -1, 3), 10.736069016284438, 1e-12);
+
+      // Cancellation-free extreme lower and upper tails
+      const qLo = jStat.laplace.inv(1e-100, 0, 1);
+      assert.equal(Number.isFinite(qLo), true);
+      assertRelativeEqual(qLo, Math.log(2e-100), 1e-12);
+      assertRelativeEqual(jStat.laplace.inv(1e-100, -2, 2.5), -2 + 2.5 * Math.log(2e-100), 1e-12);
+      assert.equal(Number.isFinite(jStat.laplace.inv(Number.MIN_VALUE, 0, 1)), true);
+
+      const pHi = 1 - 1e-15;
+      const qHi = jStat.laplace.inv(pHi, 0, 1);
+      assert.equal(Number.isFinite(qHi), true);
+      assertRelativeEqual(qHi, -Math.log(2 * (1 - pHi)), 1e-12);
+      assertRelativeEqual(jStat.laplace.sf(qHi, 0, 1), 1 - pHi, 1e-12);
+      assertRelativeEqual(jStat.laplace.inv(pHi, 3, 1.5), 3 - 1.5 * Math.log(2 * (1 - pHi)), 1e-12);
+      assert.equal(Number.isFinite(jStat.laplace.inv(1 - Number.EPSILON / 2, 0, 1)), true);
+
+      // Large finite scale/location where intermediate b * z overflows but mu + b * z is finite
+      const qLargeLo = jStat.laplace.inv(0.05, 1e308, 1e308);
+      const qLargeHi = jStat.laplace.inv(0.95, -1e308, 1e308);
+      assert.equal(Number.isFinite(qLargeLo), true);
+      assert.equal(Number.isFinite(qLargeHi), true);
+      assertRelativeEqual(qLargeLo, 1e308 * (1 + Math.log(0.1)), 1e-12);
+      assertRelativeEqual(qLargeHi, 1e308 * (-1 - Math.log(0.1)), 1e-12);
+      assertRelativeEqual(jStat.laplace.sf(qLargeLo, 1e308, 1e308), 0.95, 1e-12);
+      assertRelativeEqual(jStat.laplace.sf(qLargeHi, -1e308, 1e308), 0.05, 1e-12);
+      assertRelativeEqual(jStat.laplace(1e308, 1e308).inv(0.05), qLargeLo, 1e-12);
+      assertRelativeEqual(jStat.laplace(-1e308, 1e308).inv(0.95), qLargeHi, 1e-12);
+
+      // Genuine overflow still yields ±Infinity
+      assert.equal(jStat.laplace.inv(0.95, 1e308, 1e308), Infinity);
+      assert.equal(jStat.laplace.inv(0.05, -1e308, 1e308), -Infinity);
+      assert.equal(jStat.laplace.inv(0.01, 1e308, 1e308), -Infinity);
+      assert.equal(jStat.laplace.inv(0.99, -1e308, 1e308), Infinity);
+      assert.equal(jStat.laplace.inv(0.9, 1e308, 5e307), Infinity);
+      assert.equal(jStat.laplace.inv(0.1, -1e308, 5e307), -Infinity);
+
+      // Exact endpoints and median
+      assert.equal(jStat.laplace.inv(0, 0, 1), -Infinity);
+      assert.equal(jStat.laplace.inv(-0, 0, 1), -Infinity);
+      assert.equal(jStat.laplace.inv(1, 0, 1), Infinity);
+      assert.equal(jStat.laplace.inv(0.5, 0, 1), 0);
+      assert.equal(jStat.laplace.inv(0.5, -2.5, 3), -2.5);
+      assert.equal(Object.is(jStat.laplace.inv(0.5, -0, 1), -0), true);
+
+      // Invalid domains return NaN (including invalid params at endpoint probabilities)
+      for (const args of [
+        [-0.1, 0, 1],
+        [1.1, 0, 1],
+        [-Infinity, 0, 1],
+        [Infinity, 0, 1],
+        [NaN, 0, 1],
+        [0.5, 0, 0],
+        [0.5, 0, -0],
+        [0.5, 0, -2],
+        [0.5, 0, Infinity],
+        [0.5, 0, -Infinity],
+        [0.5, 0, NaN],
+        [0.5, NaN, 1],
+        [0.5, Infinity, 1],
+        [0.5, -Infinity, 1],
+        [0, 0, 0],
+        [1, 0, -1],
+        [0, Infinity, 1],
+        [1, 0, Infinity],
+      ]) {
+        assert.equal(
+          Number.isNaN(jStat.laplace.inv(...args)),
+          true,
+          `expected NaN for jStat.laplace.inv(${args.join(', ')})`
+        );
+      }
+    });
+
+    test('round-trips with cdf and is strictly increasing on (0, 1)', () => {
+      const probs = [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99];
+      for (const [mu, b] of [[0, 1], [-2, 2.5], [1, 2]]) {
+        let prev = -Infinity;
+        for (const p of probs) {
+          const q = jStat.laplace.inv(p, mu, b);
+          assert.ok(q > prev, `expected strictly increasing inv at p=${p}: ${q} <= ${prev}`);
+          assertApproxEqual(jStat.laplace.cdf(q, mu, b), p, 1e-12);
+          prev = q;
+        }
+      }
+    });
+  });
+
   describe('static moments', () => {
     test('matches closed forms for mean, median, mode, and variance', () => {
       // Closed forms: mean = median = mode = mu, variance = 2 * b^2
@@ -201,6 +294,8 @@ describe('jStat.laplace', () => {
     const b = 2;
     const vec = [-3, 0, 1, 5];
     const mat = [[-3, 0], [1, 5]];
+    const pVec = [0.05, 0.25, 0.5, 0.95];
+    const pMat = [[0.05, 0.25], [0.5, 0.95]];
 
     test('constructs with and without new and matches static scalars and moments', () => {
       const d1 = jStat.laplace(mu, b);
@@ -227,13 +322,19 @@ describe('jStat.laplace', () => {
         assertApproxEqual(d2.sf(x), jStat.laplace.sf(x, mu, b), 0);
       }
 
+      for (const p of pVec) {
+        assert.equal(typeof d1.inv(p), 'number');
+        assertApproxEqual(d1.inv(p), jStat.laplace.inv(p, mu, b), 0);
+        assertApproxEqual(d2.inv(p), jStat.laplace.inv(p, mu, b), 0);
+      }
+
       for (const method of ['mean', 'median', 'mode', 'variance']) {
         assert.equal(d1[method](), jStat.laplace[method](mu, b));
         assert.equal(d2[method](), jStat.laplace[method](mu, b));
       }
     });
 
-    test('maps pdf, logpdf, cdf, and sf over vectors and matrices returning jStat instances', () => {
+    test('maps pdf, logpdf, cdf, sf, and inv over vectors and matrices returning jStat instances', () => {
       const d1 = jStat.laplace(mu, b);
       const d2 = new jStat.laplace(mu, b);
 
@@ -282,6 +383,17 @@ describe('jStat.laplace', () => {
       assertApproxDeepEqual(
         sfMatRes.toArray(),
         mat.map((row) => row.map((x) => jStat.laplace.sf(x, mu, b))),
+        1e-12
+      );
+
+      const invVecRes = d1.inv(pVec);
+      const invMatRes = d2.inv(pMat);
+      assert.ok(invVecRes instanceof jStat);
+      assert.ok(invMatRes instanceof jStat);
+      assertApproxDeepEqual(invVecRes.toArray(), pVec.map((p) => jStat.laplace.inv(p, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        invMatRes.toArray(),
+        pMat.map((row) => row.map((p) => jStat.laplace.inv(p, mu, b))),
         1e-12
       );
     });
@@ -346,6 +458,22 @@ describe('jStat.laplace', () => {
       assertApproxEqual(boundVec.pdf(0), jStat.laplace.pdf(0, mu, b), 0);
       assert.equal(typeof boundVec.logpdf(0), 'number');
       assertApproxEqual(boundVec.logpdf(0), jStat.laplace.logpdf(0, mu, b), 0);
+
+      const boundProbs = jStat(pVec).laplace(mu, b);
+      const boundProbMat = jStat(pMat).laplace(mu, b);
+      const invVec = boundProbs.inv();
+      const invMat = boundProbMat.inv();
+      assert.ok(invVec instanceof jStat);
+      assert.ok(invMat instanceof jStat);
+      assertApproxDeepEqual(invVec.toArray(), pVec.map((p) => jStat.laplace.inv(p, mu, b)), 1e-12);
+      assertApproxDeepEqual(
+        invMat.toArray(),
+        pMat.map((row) => row.map((p) => jStat.laplace.inv(p, mu, b))),
+        1e-12
+      );
+      assert.equal(typeof boundProbs.inv(0), 'number');
+      assert.equal(boundProbs.inv(0), -Infinity);
+      assert.equal(boundProbs.inv(0), jStat.laplace.inv(0, mu, b));
     });
 
     test('samples scalar numbers and fills vectors and matrices in place', () => {

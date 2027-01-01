@@ -181,7 +181,7 @@ describe('assembled jStat facade identity, exact API surface, isolation, and cha
       totalStaticDistMethods += EXPECTED_DISTRIBUTION_STATIC_METHODS[name].length;
       totalProtoDistMethods += EXPECTED_DISTRIBUTION_PROTO_METHODS.length;
     }
-    assert.strictEqual(totalStaticDistMethods, 210);
+    assert.strictEqual(totalStaticDistMethods, 211);
     assert.strictEqual(totalProtoDistMethods, 250);
   });
 

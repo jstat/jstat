@@ -394,6 +394,10 @@ export function verifyBoundAndGenericDistributions(
   const cauchyLogpdfVal = jStat.cauchy.logpdf(1e200, 0, 1);
   const laplaceSfVal = jStat.laplace.sf(100, 0, 1);
   const laplaceLogpdfVal = jStat.laplace.logpdf(1000, 0, 1);
+  const laplaceInvVal = jStat.laplace.inv(0.5, 0, 1);
+  const laplaceInst = jStat.laplace(0, 1);
+  const laplaceInstInvScalar = laplaceInst.inv(0.5);
+  const laplaceInstInvVec = laplaceInst.inv([0.2, 0.5, 0.8]);
   const studenttSfVal = jStat.studentt.sf(10, 400);
   const studenttLogpdfVal = jStat.studentt.logpdf(100, 10);
   const noncentraltSfVal = jStat.noncentralt.sf(1e6, 2, 1e6);
@@ -425,6 +429,9 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<typeof cauchyLogpdfVal, number>>(true);
   expectType<Exact<typeof laplaceSfVal, number>>(true);
   expectType<Exact<typeof laplaceLogpdfVal, number>>(true);
+  expectType<Exact<typeof laplaceInvVal, number>>(true);
+  expectType<Exact<typeof laplaceInstInvScalar, number>>(true);
+  expectType<Exact<typeof laplaceInstInvVec, JStatInstance>>(true);
   expectType<Exact<typeof studenttSfVal, number>>(true);
   expectType<Exact<typeof studenttLogpdfVal, number>>(true);
   expectType<Exact<typeof noncentraltSfVal, number>>(true);
@@ -444,6 +451,10 @@ export function verifyBoundAndGenericDistributions(
   expectType<Exact<typeof skewnormalSampleVal, number>>(true);
   expectType<Exact<typeof skewnormalBoundCdf, JStatInstance>>(true);
 
+  // @ts-expect-error jStat.laplace.inv requires all 3 arguments (p, mu, b)
+  jStat.laplace.inv(0.5, 0);
+  // @ts-expect-error laplace instance inv rejects non-numeric scalar arguments
+  laplaceInst.inv('0.5');
   // @ts-expect-error jStat.skewnormal requires all 3 parameters (location, scale, alpha)
   jStat.skewnormal(0, 1);
   // @ts-expect-error jStat.skewnormal.cdf requires all 4 arguments (x, location, scale, alpha)
@@ -623,6 +634,6 @@ export type SurfaceProbe = {
       assert.deepEqual(actual, [...apiSurfaceData.EXPECTED_DISTRIBUTION_STATIC_METHODS[dist]]);
       totalDistStatics += actual.length;
     }
-    assert.strictEqual(totalDistStatics, 210);
+    assert.strictEqual(totalDistStatics, 211);
   });
 });

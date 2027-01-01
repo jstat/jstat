@@ -83,6 +83,7 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       'laplaceCdf',
       'laplaceSf',
       'laplaceLogpdf',
+      'laplaceInv',
       'noncentraltPdf',
       'noncentraltCdf',
       'noncentraltSf',
@@ -131,8 +132,8 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
       }
       totalMethods += methodKeys.length;
     }
-    assert.equal(totalMethods, 62);
-    assert.equal(Object.hasOwn(laplace, 'inv'), false);
+    assert.equal(totalMethods, 63);
+    assert.equal(Object.hasOwn(laplace, 'inv'), true);
     assert.deepEqual(Object.keys(noncentralt).sort(), ['cdf', 'inv', 'logpdf', 'pdf', 'sf']);
   });
 
@@ -160,6 +161,7 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
     assert.equal(Object.hasOwn(lsnShard, 'laplaceSign'), false);
     assert.equal(Object.hasOwn(lsnShard, 'laplacePdf'), false);
     assert.equal(Object.hasOwn(lsnShard, 'laplaceSf'), false);
+    assert.equal(Object.hasOwn(lsnShard, 'laplaceInv'), false);
     assert.equal(Object.hasOwn(lsnShard, 'studenttLogpdf'), false);
     assert.equal(Object.hasOwn(lsnShard, 'noncentraltCdf'), false);
     assert.equal(Object.hasOwn(lsnShard, 'noncentraltSf'), false);
@@ -171,13 +173,25 @@ describe('src/core/distributions/continuous-location.ts export inventory and sha
         cdf: laplace.cdf.length,
         sf: laplace.sf.length,
         logpdf: laplace.logpdf.length,
+        inv: laplace.inv.length,
         mean: laplace.mean.length,
         median: laplace.median.length,
         mode: laplace.mode.length,
         sample: laplace.sample.length,
         variance: laplace.variance.length,
       },
-      { pdf: 3, cdf: 3, sf: 3, logpdf: 3, mean: 1, median: 1, mode: 1, sample: 3, variance: 2 }
+      {
+        pdf: 3,
+        cdf: 3,
+        sf: 3,
+        logpdf: 3,
+        inv: 3,
+        mean: 1,
+        median: 1,
+        mode: 1,
+        sample: 3,
+        variance: 2,
+      }
     );
 
     assert.deepEqual(
@@ -460,6 +474,86 @@ describe('laplace pure core distribution', () => {
       assert.equal(Number.isNaN(laplace.sf(...args)), true);
       assert.equal(Number.isNaN(laplace.logpdf(...args)), true);
     }
+  });
+
+  test('inv evaluates cancellation-free quantiles, endpoints, invalid domains, and 1e-12 round-trips', () => {
+    withPoisonedMathRandom(() => {
+      assertApproxEqual(laplace.inv(0.01, 0, 1), -3.912023005428146, EXACT_TOL);
+      assertApproxEqual(laplace.inv(0.05, 0, 1), -2.3025850929940455, EXACT_TOL);
+      assertApproxEqual(laplace.inv(0.95, -1, 2), 3.605170185988091, EXACT_TOL);
+      assertApproxEqual(laplace.inv(0.99, -1, 3), 10.7360690162844, EXACT_TOL);
+      assertApproxEqual(laplace.inv(0.99, -1, 3), -1 + 3 * Math.log(50), EXACT_TOL);
+
+      const qLo = laplace.inv(1e-100, 0, 1);
+      assert.equal(Number.isFinite(qLo), true);
+      assertRelativeEqual(qLo, Math.log(2e-100), EXACT_TOL);
+      assert.equal(Number.isFinite(laplace.inv(Number.MIN_VALUE, 0, 1)), true);
+
+      const pHi = 1 - 1e-15;
+      const qHi = laplace.inv(pHi, 0, 1);
+      assert.equal(Number.isFinite(qHi), true);
+      assertRelativeEqual(qHi, -Math.log(2 * (1 - pHi)), EXACT_TOL);
+      assertRelativeEqual(laplace.sf(qHi, 0, 1), 1 - pHi, EXACT_TOL);
+      assert.equal(Number.isFinite(laplace.inv(1 - Number.EPSILON / 2, 0, 1)), true);
+
+      // CR1 regression: intermediate b * z overflow restored to finite result by opposite-sign mu
+      const qLargeLo = laplace.inv(0.05, 1e308, 1e308);
+      const qLargeHi = laplace.inv(0.95, -1e308, 1e308);
+      assert.equal(Number.isFinite(qLargeLo), true);
+      assert.equal(Number.isFinite(qLargeHi), true);
+      assertRelativeEqual(qLargeLo, 1e308 * (1 + Math.log(0.1)), EXACT_TOL);
+      assertRelativeEqual(qLargeHi, 1e308 * (-1 - Math.log(0.1)), EXACT_TOL);
+      assertRelativeEqual(laplace.sf(qLargeLo, 1e308, 1e308), 0.95, EXACT_TOL);
+      assertRelativeEqual(laplace.sf(qLargeHi, -1e308, 1e308), 0.05, EXACT_TOL);
+
+      // Genuine overflow remains ±Infinity for both overflowed and finite displacements
+      assert.equal(laplace.inv(0.95, 1e308, 1e308), Infinity);
+      assert.equal(laplace.inv(0.05, -1e308, 1e308), -Infinity);
+      assert.equal(laplace.inv(0.01, 1e308, 1e308), -Infinity);
+      assert.equal(laplace.inv(0.99, -1e308, 1e308), Infinity);
+      assert.equal(laplace.inv(0.9, 1e308, 5e307), Infinity);
+      assert.equal(laplace.inv(0.1, -1e308, 5e307), -Infinity);
+
+      assert.equal(laplace.inv(0, 0, 1), -Infinity);
+      assert.equal(laplace.inv(-0, 0, 1), -Infinity);
+      assert.equal(laplace.inv(1, 0, 1), Infinity);
+      assert.equal(laplace.inv(0.5, -2.5, 3), -2.5);
+      assertObjectIsParity(laplace.inv(0.5, -0, 1), -0, 'laplace.inv(0.5, -0, 1)');
+
+      for (const args of [
+        [-0.1, 0, 1],
+        [1.1, 0, 1],
+        [-Infinity, 0, 1],
+        [Infinity, 0, 1],
+        [NaN, 0, 1],
+        [0.5, 0, 0],
+        [0.5, 0, -0],
+        [0.5, 0, -1],
+        [0.5, 0, Infinity],
+        [0.5, 0, -Infinity],
+        [0.5, 0, NaN],
+        [0.5, NaN, 1],
+        [0.5, Infinity, 1],
+        [0.5, -Infinity, 1],
+        [0, 0, 0],
+        [1, 0, -1],
+        [0, Infinity, 1],
+        [1, 0, Infinity],
+      ]) {
+        assert.equal(Number.isNaN(laplace.inv(...args)), true, `laplace.inv(${args.join(', ')})`);
+      }
+
+      for (const [mu, b] of [
+        [0, 1],
+        [-2, 2.5],
+      ]) {
+        for (const p of ROUND_TRIP_PROBS) {
+          const q = laplace.inv(p, mu, b);
+          assertApproxEqual(laplace.cdf(q, mu, b), p, EXACT_TOL);
+          assertApproxEqual(q + laplace.inv(1 - p, mu, b), 2 * mu, EXACT_TOL);
+        }
+      }
+    });
   });
 });
 

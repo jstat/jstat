@@ -31,7 +31,7 @@ const EXPECTED_GROUP_EXPORTS = [
     file: 'continuous-location.ts',
     mod: locationBarrel,
     names: ['cauchy', 'laplace', 'lognormal', 'noncentralt', 'normal', 'skewnormal', 'studentt'],
-    expectedMethodCount: 62,
+    expectedMethodCount: 63,
   },
   {
     file: 'continuous-gamma.ts',
@@ -95,7 +95,7 @@ const V2_ADDED_DISTRIBUTION_STATIC_METHODS = {
   hypgeom: ['logpdf', 'sf'],
   invgamma: ['logpdf', 'sf'],
   kumaraswamy: ['logpdf', 'sf'],
-  laplace: ['logpdf', 'sf'],
+  laplace: ['inv', 'logpdf', 'sf'],
   lognormal: ['logpdf', 'sf'],
   negbin: ['logpdf', 'sf'],
   noncentralF: ['cdf', 'inv', 'logpdf', 'mean', 'pdf', 'sample', 'sf', 'variance'],
@@ -159,6 +159,7 @@ const FORBIDDEN_LEAKED_HELPERS = [
   'klTerm',
   'kumaraswamyLogpdf',
   'kumaraswamySf',
+  'laplaceInv',
   'laplaceLogpdf',
   'laplaceSf',
   'laplaceSign',
@@ -710,7 +711,7 @@ function parseBarrelReexports(source) {
 }
 
 describe('M03 distributions 5-barrel export inventory and method surface', () => {
-  test('exports exact 25 distributions and 210 static methods (145 v1 + 65 v2) across all 5 barrels with zero helper leakage', () => {
+  test('exports exact 25 distributions and 211 static methods (145 v1 + 66 v2) across all 5 barrels with zero helper leakage', () => {
     const unionNames = [];
     let totalMethods = 0;
     let totalV1Methods = 0;
@@ -799,9 +800,9 @@ describe('M03 distributions 5-barrel export inventory and method surface', () =>
     assert.deepStrictEqual(indexKeys, [...EXPECTED_DISTRIBUTION_NAMES]);
     assert.deepStrictEqual([...unionNames].sort(compareLex), [...EXPECTED_DISTRIBUTION_NAMES]);
     assert.strictEqual(new Set(unionNames).size, 25);
-    assert.strictEqual(totalMethods, 210);
+    assert.strictEqual(totalMethods, 211);
     assert.strictEqual(totalV1Methods, 145);
-    assert.strictEqual(totalV2AddedMethods, 65);
+    assert.strictEqual(totalV2AddedMethods, 66);
     assert.strictEqual(distributionsIndex.tukey.logpdf, undefined);
 
     for (const helper of FORBIDDEN_LEAKED_HELPERS) {

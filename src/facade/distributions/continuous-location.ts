@@ -65,6 +65,7 @@ function attachLaplace(jStat: JStatBuilderTarget): void {
     cdf: laplace.cdf,
     sf: laplace.sf,
     logpdf: laplace.logpdf,
+    inv: laplace.inv,
     mean: laplace.mean,
     median: laplace.median,
     mode: laplace.mode,

@@ -407,7 +407,7 @@ const EXPECTED_DISTRIBUTION_STATIC_METHODS = freezeMethodMap({
   hypgeom: ['cdf', 'logpdf', 'pdf', 'sf'],
   invgamma: ['cdf', 'inv', 'logpdf', 'mean', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   kumaraswamy: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sf', 'variance'],
-  laplace: ['cdf', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
+  laplace: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   lognormal: ['cdf', 'inv', 'logpdf', 'mean', 'median', 'mode', 'pdf', 'sample', 'sf', 'variance'],
   negbin: ['cdf', 'logpdf', 'pdf', 'sf'],
   noncentralF: ['cdf', 'inv', 'logpdf', 'mean', 'pdf', 'sample', 'sf', 'variance'],
