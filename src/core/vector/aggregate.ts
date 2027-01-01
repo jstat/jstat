@@ -104,7 +104,7 @@ export function meansqerr(arr: ReadonlyVector): number {
 /**
  * Returns the geometric mean computed in log space (`Math.exp(mean(logs))`) using
  * compensated summation and log-extrema clamping to avoid intermediate overflow,
- * underflow, and summation drift (REQ-020).
+ * underflow, and summation drift.
  */
 export function geomean(arr: ReadonlyVector): number {
   const logs = arr.map((x) => Math.log(x));

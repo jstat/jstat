@@ -227,7 +227,7 @@ On the `jStat` facade, `rungekutta` keeps the 1.x 6-argument signature:
 
     jStat.rungekutta( f, h, p, t_j, u_j, order )
 
-When imported as a pure-core ESM named export (`ADR-006`), `rungekutta` accepts a single `RungeKuttaOptions` object `{ f, h, p, t0, u0, order }`:
+When imported as a pure-core ESM named export, `rungekutta` accepts a single `RungeKuttaOptions` object `{ f, h, p, t0, u0, order }`:
 
     import { rungekutta } from 'jstat';
 
@@ -254,7 +254,7 @@ When imported as a pure-core ESM named export (`ADR-006`), `rungekutta` accepts 
 
 **cubic_spline( X, F, value )**
 
-Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])` at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (`ADR-004`).
+Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])` at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs.
 
     jStat.cubic_spline([0, 1, 2], [0, 1, 0], 0.5) === 0.6875
 

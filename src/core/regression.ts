@@ -136,7 +136,7 @@ export function buildjymatrix(mat: ReadonlyNumericData): Matrix {
 
 /**
  * Computes the 2D matrix product `A * B` directly on plain matrices without inner-loop
- * re-allocations (REQ-030), returning `undefined` when operands are empty or shape-incompatible.
+ * re-allocations, returning `undefined` when operands are empty or shape-incompatible.
  */
 export function matrixmult(A: ReadonlyMatrix, B: ReadonlyMatrix): Matrix | undefined {
   if (A.length === 0 || B.length === 0 || A[0].length !== B.length) {
@@ -272,7 +272,7 @@ export function sst(Y: ReadonlyMatrix | ReadonlyVector, yAverage: number | Reado
 /**
  * Fits OLS regression on design matrix `X` (`n x p`) and response column `Y` (`n x 1`),
  * returning fitted values, ANOVA table, coefficients, and per-coefficient t-test statistics
- * using residual degrees of freedom `df = n - p` (REQ-030 / AC-05).
+ * using residual degrees of freedom `df = n - p`.
  */
 export function regresst(
   X: ReadonlyMatrix,

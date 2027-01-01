@@ -449,7 +449,7 @@ function rows(arr) {
 }
 /**
  * Returns the column count of a matrix, guarding empty arrays and non-array first elements
- * to return fallback `1` without throwing `TypeError` (REQ-027 / `V2-MAT-COLS-EMPTY`).
+ * to return fallback `1` without throwing `TypeError`.
  */
 function cols(arr) {
     if (!isReadonlyMatrix$2(arr)) {
@@ -536,7 +536,7 @@ function diag(arr) {
 }
 /**
  * Extracts the anti-diagonal as an `nrow x 1` column matrix (`[[arr[i][nrow - 1 - i]], ...]`),
- * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation (REQ-027).
+ * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation.
  */
 function antidiag(arr) {
     const nrow = arr.length;
@@ -1894,7 +1894,7 @@ function dispatchRandg(shapeOrRng, nOrRng, mOrRng, rng) {
 }
 /**
  * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
- * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
+ * ratio-of-uniforms algorithm and an explicit deterministic PRNG.
  */
 function randn(...args) {
     const values = args;
@@ -1902,7 +1902,7 @@ function randn(...args) {
 }
 /**
  * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
- * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
+ * method and an explicit deterministic PRNG.
  * Falsy or `undefined` `shape` defaults to `1`.
  */
 function randg(...args) {
@@ -2077,7 +2077,7 @@ function meansqerr(arr) {
 /**
  * Returns the geometric mean computed in log space (`Math.exp(mean(logs))`) using
  * compensated summation and log-extrema clamping to avoid intermediate overflow,
- * underflow, and summation drift (REQ-020).
+ * underflow, and summation drift.
  */
 function geomean(arr) {
     const logs = arr.map((x) => Math.log(x));
@@ -2333,7 +2333,7 @@ function mode(arr) {
 }
 /**
  * Returns unique values in first-seen order using `Set<T>` so distinct types and
- * `Object.prototype` property names never collide (REQ-026).
+ * `Object.prototype` property names never collide.
  */
 function unique(arr) {
     const seen = new Set();
@@ -2349,7 +2349,7 @@ function unique(arr) {
 }
 /**
  * Returns 1-based average ranks using `Map<T, number>` so `Object.prototype` keys work cleanly
- * while numeric inputs sort numerically via `(a, b) => a - b` (REQ-026).
+ * while numeric inputs sort numerically via `(a, b) => a - b`.
  */
 function rank(arr) {
     const len = arr.length;
@@ -2400,7 +2400,7 @@ function quartiles(arr) {
 }
 /**
  * Computes SciPy-compatible quantiles with default `alphap = 3 / 8` and `betap = 3 / 8`.
- * Returns `[]` for an empty `quantilesArray` without mutating inputs (REQ-024).
+ * Returns `[]` for an empty `quantilesArray` and returns the sole observation for length-1 arrays without mutating inputs.
  */
 function quantiles(arr, quantilesArray, alphap = 3 / 8, betap = 3 / 8) {
     const sorted = sortNumbers(arr);
@@ -2423,7 +2423,7 @@ function quantiles(arr, quantilesArray, alphap = 3 / 8, betap = 3 / 8) {
 /**
  * Returns the `k`-th percentile (`k` in `[0, 1]`) with optional exclusive endpoint ranking.
  * Clamps out-of-range ranks to array min/max and interpolates all interior intervals including
- * the top interval `(n - 1, n)` without mutating the input (REQ-025 / ADR-004 / ADR-005).
+ * the top interval `(n - 1, n)` without mutating the input.
  */
 function percentile(arr, k, exclusive = false) {
     const n = arr.length;
@@ -6376,7 +6376,7 @@ function evalBetaCdf(args, a, b, isSf) {
 }
 
 /**
- * Direct pure-core central F PDF matching `centralF.pdf` for Setsumei-analyzable
+ * Direct pure-core central F PDF matching `centralF.pdf` for direct
  * monomorphic delegation when `ncp === 0`.
  */
 function centralFPdfDirect(x, df1, df2) {
@@ -9197,7 +9197,7 @@ function inv(a) {
 }
 /**
  * Computes the determinant of a square matrix in O(n^3) time via Gaussian elimination
- * with `Math.abs` partial pivoting (REQ-021 / AC-02), normalizing `-0` to `0` without
+ * with `Math.abs` partial pivoting, normalizing `-0` to `0` without
  * mutating the input.
  */
 function det(a) {
@@ -9243,7 +9243,7 @@ function det(a) {
 }
 /**
  * Solves `a * x = b` via Gaussian elimination with absolute-value partial pivoting
- * (REQ-022 / AC-02) and back-substitution without mutating inputs.
+ * and back-substitution without mutating inputs.
  */
 function gauss_elimination(a, b) {
     const n = a.length;
@@ -9783,8 +9783,8 @@ function add(arr, arg) {
     return map(arr, (value) => value + arg);
 }
 /**
- * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs
- * (REQ-023 / AC-02). Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
+ * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs.
+ * Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
  * shape-mismatched entries without 1.x's `|| 0` coercion.
  */
 function subtract(arr, arg) {
@@ -10342,8 +10342,8 @@ function evalLegendre(n, z) {
 }
 /**
  * Solves the initial-value ODE `u'(t) = f(t, u)` starting at `(t0, u0)` with step `h`
- * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`
- * (ADR-006). Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
+ * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`.
+ * Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
  */
 function rungekutta(options) {
     const { f, h, p, t0, u0, order } = options;
@@ -10455,7 +10455,7 @@ function richardson(X, f, x, h) {
 }
 /**
  * Integrates `f(x)` over `[a, b]` using `n`-point Gauss-Legendre numerical quadrature
- * (exact for polynomials of degree `<= 2n - 1`; REQ-029 / AC-04).
+ * (exact for polynomials of degree `<= 2n - 1`).
  * Throws `RangeError` if `n` is not an integer `>= 1`.
  */
 function gauss_quadrature(f, a, b, n) {
@@ -10542,7 +10542,7 @@ function lagrange(X, F, value) {
 }
 /**
  * Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])`
- * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (ADR-004).
+ * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs.
  */
 function cubic_spline(X, F, value) {
     const n = X.length;
@@ -12113,7 +12113,7 @@ function buildjymatrix(mat) {
 }
 /**
  * Computes the 2D matrix product `A * B` directly on plain matrices without inner-loop
- * re-allocations (REQ-030), returning `undefined` when operands are empty or shape-incompatible.
+ * re-allocations, returning `undefined` when operands are empty or shape-incompatible.
  */
 function matrixmult(A, B) {
     if (A.length === 0 || B.length === 0 || A[0].length !== B.length) {
@@ -12230,7 +12230,7 @@ function sst(Y, yAverage) {
 /**
  * Fits OLS regression on design matrix `X` (`n x p`) and response column `Y` (`n x 1`),
  * returning fitted values, ANOVA table, coefficients, and per-coefficient t-test statistics
- * using residual degrees of freedom `df = n - p` (REQ-030 / AC-05).
+ * using residual degrees of freedom `df = n - p`.
  */
 function regresst(X, Y, sides) {
     const covar = xtranspxinv(X);

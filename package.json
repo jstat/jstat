@@ -2,7 +2,7 @@
   "name": "jstat",
   "version": "2.0.0",
   "description": "Statistical Library for JavaScript",
-  "homepage": "http://github.com/jstat/jstat",
+  "homepage": "https://github.com/jstat/jstat",
   "main": "./dist/jstat.js",
   "module": "./dist/jstat.esm.mjs",
   "types": "./dist/jstat.d.ts",
@@ -26,20 +26,18 @@
     "README.md"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": ">=14"
+  },
   "author": {
     "name": "Trevor Norris",
     "email": "trev.norris@gmail.com",
     "url": "http://trevorjnorris.com"
   },
-  "licenses": [
-    {
-      "type": "MIT",
-      "url": "http://www.opensource.org/licenses/mit-license.php"
-    }
-  ],
+  "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "http://github.com/jstat/jstat.git"
+    "url": "https://github.com/jstat/jstat.git"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

@@ -10,7 +10,7 @@ type ReadonlyMatrix = readonly ReadonlyVector[];
 type NumericData = Vector | Matrix;
 /** Read-only vector or matrix numeric input. */
 type ReadonlyNumericData = ReadonlyVector | ReadonlyMatrix;
-/** Pure uniform PRNG contract returning samples in [0, 1) (REQ-036 / ADR-006). */
+/** Pure uniform PRNG contract returning samples in [0, 1). */
 type Rng = () => number;
 /** Matrix dimensions returned by `dimensions()`. */
 interface Dimensions {
@@ -70,7 +70,7 @@ interface OlsResult {
     readonly f: OlsFTestResult;
     readonly adjust_R2: number;
 }
-/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized for M04 core / M05 facade). */
+/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized by matrix container type). */
 interface RegressionAnovaResult<TMatrix = Matrix> {
     readonly residuals: TMatrix;
     readonly ssr: number;
@@ -109,7 +109,7 @@ interface JStatUtils {
 interface JStatModels {
     ols(endog: ReadonlyVector, exog: ReadonlyMatrix): OlsResult;
 }
-/** Structural contract for hosts exposing dynamic `_random_fn` PRNG state (`AC-06`). */
+/** Structural contract for hosts exposing dynamic `_random_fn` PRNG state. */
 interface JStatRandomHost {
     _random_fn: Rng;
 }
@@ -506,7 +506,7 @@ type TriangularDistributionInstance<TInstance> = DistributionInstance<TInstance,
 type TukeyDistributionInstance<TInstance> = DistributionInstance<TInstance>;
 type UniformDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type WeibullDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
-/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined` per `ADR-011`). */
+/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined`). */
 interface ArcsineDistributionConstructor<TInstance> {
     (a: number, b: number): ArcsineDistributionInstance<TInstance>;
     new (a: number, b: number): ArcsineDistributionInstance<TInstance>;
@@ -650,7 +650,7 @@ interface InvgammaDistributionConstructor<TInstance> {
     sample(shape: number, scale: number): number;
     variance(shape: number, scale: number): number | undefined;
 }
-/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance` per `ADR-001`). */
+/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance`). */
 interface KumaraswamyDistributionConstructor<TInstance> {
     (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
     new (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
@@ -928,7 +928,7 @@ interface JStatDistributionPrototype<TInstance> {
 type ScalarIntegrand = (x: number) => number;
 /** Pure binary ODE derivative `f(t, u) = du/dt` used by `rungekutta()`. */
 type OdeDerivative = (t: number, u: number) => number;
-/** Options object accepted by pure-core `rungekutta()` (ADR-006). */
+/** Options object accepted by pure-core `rungekutta()`. */
 interface RungeKuttaOptions {
     readonly f: OdeDerivative;
     readonly h: number;
@@ -939,8 +939,8 @@ interface RungeKuttaOptions {
 }
 /**
  * Solves the initial-value ODE `u'(t) = f(t, u)` starting at `(t0, u0)` with step `h`
- * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`
- * (ADR-006). Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
+ * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`.
+ * Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
  */
 declare function rungekutta(options: RungeKuttaOptions): number;
 /**
@@ -960,7 +960,7 @@ declare function romberg(f: ScalarIntegrand, a: number, b: number, order: number
 declare function richardson(X: ReadonlyVector, f: ReadonlyVector, x: number, h: number): Vector;
 /**
  * Integrates `f(x)` over `[a, b]` using `n`-point Gauss-Legendre numerical quadrature
- * (exact for polynomials of degree `<= 2n - 1`; REQ-029 / AC-04).
+ * (exact for polynomials of degree `<= 2n - 1`).
  * Throws `RangeError` if `n` is not an integer `>= 1`.
  */
 declare function gauss_quadrature(f: ScalarIntegrand, a: number, b: number, n: number): number;
@@ -976,7 +976,7 @@ declare function hermite(X: ReadonlyVector, F: ReadonlyVector, dF: ReadonlyVecto
 declare function lagrange(X: ReadonlyVector, F: ReadonlyVector, value: number): number;
 /**
  * Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])`
- * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (ADR-004).
+ * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs.
  */
 declare function cubic_spline(X: ReadonlyVector, F: ReadonlyVector, value: number): number;
 
@@ -1314,8 +1314,7 @@ interface JStatStatic extends JStatConstructorSignature<JStatInstance>, JStatCor
 declare const jStat: JStatStatic;
 
 /**
- * Target semantic version for the jStat v2 clean-room TypeScript core.
- * Serves as the initial pure-core anchor for Setsumei strict gating during M01.
+ * Semantic version for the jStat v2 TypeScript core.
  */
 declare const JSTAT_V2_VERSION = "2.0.0";
 
@@ -1424,7 +1423,7 @@ declare function clear(arr: NumericData): NumericData;
 declare function rows(arr: ReadonlyNumericData): number;
 /**
  * Returns the column count of a matrix, guarding empty arrays and non-array first elements
- * to return fallback `1` without throwing `TypeError` (REQ-027 / `V2-MAT-COLS-EMPTY`).
+ * to return fallback `1` without throwing `TypeError`.
  */
 declare function cols(arr: ReadonlyNumericData): number;
 /**
@@ -1455,7 +1454,7 @@ declare function cola(arr: ReadonlyMatrix, i: number): Vector;
 declare function diag(arr: ReadonlyMatrix): Matrix;
 /**
  * Extracts the anti-diagonal as an `nrow x 1` column matrix (`[[arr[i][nrow - 1 - i]], ...]`),
- * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation (REQ-027).
+ * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation.
  */
 declare function antidiag(arr: ReadonlyMatrix): Matrix;
 /**
@@ -1545,7 +1544,7 @@ declare function meansqerr(arr: ReadonlyVector): number;
 /**
  * Returns the geometric mean computed in log space (`Math.exp(mean(logs))`) using
  * compensated summation and log-extrema clamping to avoid intermediate overflow,
- * underflow, and summation drift (REQ-020).
+ * underflow, and summation drift.
  */
 declare function geomean(arr: ReadonlyVector): number;
 /**
@@ -1623,12 +1622,12 @@ declare function meddev(arr: ReadonlyVector): number;
 declare function mode(arr: ReadonlyVector): number | Vector | undefined;
 /**
  * Returns unique values in first-seen order using `Set<T>` so distinct types and
- * `Object.prototype` property names never collide (REQ-026).
+ * `Object.prototype` property names never collide.
  */
 declare function unique<T>(arr: readonly T[]): T[];
 /**
  * Returns 1-based average ranks using `Map<T, number>` so `Object.prototype` keys work cleanly
- * while numeric inputs sort numerically via `(a, b) => a - b` (REQ-026).
+ * while numeric inputs sort numerically via `(a, b) => a - b`.
  */
 declare function rank<T extends number | string>(arr: readonly T[]): number[];
 /**
@@ -1638,13 +1637,13 @@ declare function rank<T extends number | string>(arr: readonly T[]): number[];
 declare function quartiles(arr: ReadonlyVector): [number | undefined, number | undefined, number | undefined];
 /**
  * Computes SciPy-compatible quantiles with default `alphap = 3 / 8` and `betap = 3 / 8`.
- * Returns `[]` for an empty `quantilesArray` without mutating inputs (REQ-024).
+ * Returns `[]` for an empty `quantilesArray` and returns the sole observation for length-1 arrays without mutating inputs.
  */
 declare function quantiles(arr: ReadonlyVector, quantilesArray: ReadonlyVector, alphap?: number, betap?: number): Vector;
 /**
  * Returns the `k`-th percentile (`k` in `[0, 1]`) with optional exclusive endpoint ranking.
  * Clamps out-of-range ranks to array min/max and interpolates all interior intervals including
- * the top interval `(n - 1, n)` without mutating the input (REQ-025 / ADR-004 / ADR-005).
+ * the top interval `(n - 1, n)` without mutating the input.
  */
 declare function percentile(arr: ReadonlyVector, k: number, exclusive?: boolean): number | undefined;
 /**
@@ -1770,12 +1769,12 @@ declare function erfcinv(p: number): number;
 
 /**
  * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
- * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
+ * ratio-of-uniforms algorithm and an explicit deterministic PRNG.
  */
 declare function randn<TArgs extends readonly [rng: Rng] | readonly [n: number, rng: Rng] | readonly [n: number, m: number | undefined, rng: Rng]>(...args: TArgs): TArgs extends readonly [Rng] ? number : Matrix;
 /**
  * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
- * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
+ * method and an explicit deterministic PRNG.
  * Falsy or `undefined` `shape` defaults to `1`.
  */
 declare function randg<TArgs extends readonly [rng: Rng] | readonly [shape: number | undefined, rng: Rng] | readonly [shape: number | undefined, n: number, rng: Rng] | readonly [shape: number | undefined, n: number, m: number | undefined, rng: Rng]>(...args: TArgs): TArgs extends readonly [Rng] | readonly [number | undefined, Rng] ? number : Matrix;
@@ -2174,8 +2173,8 @@ declare const poisson: PoissonDistribution;
  */
 declare function add(arr: ReadonlyNumericData, arg: number | ReadonlyNumericData): NumericData;
 /**
- * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs
- * (REQ-023 / AC-02). Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
+ * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs.
+ * Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
  * shape-mismatched entries without 1.x's `|| 0` coercion.
  */
 declare function subtract(arr: ReadonlyNumericData, arg: number | ReadonlyNumericData): NumericData;
@@ -2244,13 +2243,13 @@ declare function gauss_jordan(a: ReadonlyMatrix, b: ReadonlyMatrix): Matrix;
 declare function inv(a: ReadonlyMatrix): Matrix;
 /**
  * Computes the determinant of a square matrix in O(n^3) time via Gaussian elimination
- * with `Math.abs` partial pivoting (REQ-021 / AC-02), normalizing `-0` to `0` without
+ * with `Math.abs` partial pivoting, normalizing `-0` to `0` without
  * mutating the input.
  */
 declare function det(a: ReadonlyMatrix): number;
 /**
  * Solves `a * x = b` via Gaussian elimination with absolute-value partial pivoting
- * (REQ-022 / AC-02) and back-substitution without mutating inputs.
+ * and back-substitution without mutating inputs.
  */
 declare function gauss_elimination(a: ReadonlyMatrix, b: ReadonlyMatrix): Vector;
 
@@ -2359,7 +2358,7 @@ declare function buildymatrix(array: ReadonlyVector): Matrix;
 declare function buildjymatrix(mat: ReadonlyNumericData): Matrix;
 /**
  * Computes the 2D matrix product `A * B` directly on plain matrices without inner-loop
- * re-allocations (REQ-030), returning `undefined` when operands are empty or shape-incompatible.
+ * re-allocations, returning `undefined` when operands are empty or shape-incompatible.
  */
 declare function matrixmult(A: ReadonlyMatrix, B: ReadonlyMatrix): Matrix | undefined;
 /**
@@ -2404,7 +2403,7 @@ declare function sst(Y: ReadonlyMatrix | ReadonlyVector, yAverage: number | Read
 /**
  * Fits OLS regression on design matrix `X` (`n x p`) and response column `Y` (`n x 1`),
  * returning fitted values, ANOVA table, coefficients, and per-coefficient t-test statistics
- * using residual degrees of freedom `df = n - p` (REQ-030 / AC-05).
+ * using residual degrees of freedom `df = n - p`.
  */
 declare function regresst(X: ReadonlyMatrix, Y: ReadonlyMatrix, sides?: number): RegressTResult<Matrix>;
 

@@ -7,7 +7,7 @@ export type ScalarIntegrand = (x: number) => number;
 /** Pure binary ODE derivative `f(t, u) = du/dt` used by `rungekutta()`. */
 export type OdeDerivative = (t: number, u: number) => number;
 
-/** Options object accepted by pure-core `rungekutta()` (ADR-006). */
+/** Options object accepted by pure-core `rungekutta()`. */
 export interface RungeKuttaOptions {
   readonly f: OdeDerivative;
   readonly h: number;
@@ -70,8 +70,8 @@ function evalLegendre(n: number, z: number): LegendreEvaluation {
 
 /**
  * Solves the initial-value ODE `u'(t) = f(t, u)` starting at `(t0, u0)` with step `h`
- * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`
- * (ADR-006). Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
+ * using 2nd-order (Heun/RK2) or 4th-order (classical RK4) Runge-Kutta stepping while `t <= p`.
+ * Throws `RangeError` if `h` is not finite and positive or cannot advance `t`.
  */
 export function rungekutta(options: RungeKuttaOptions): number {
   const { f, h, p, t0, u0, order } = options;
@@ -194,7 +194,7 @@ export function richardson(X: ReadonlyVector, f: ReadonlyVector, x: number, h: n
 
 /**
  * Integrates `f(x)` over `[a, b]` using `n`-point Gauss-Legendre numerical quadrature
- * (exact for polynomials of degree `<= 2n - 1`; REQ-029 / AC-04).
+ * (exact for polynomials of degree `<= 2n - 1`).
  * Throws `RangeError` if `n` is not an integer `>= 1`.
  */
 export function gauss_quadrature(f: ScalarIntegrand, a: number, b: number, n: number): number {
@@ -299,7 +299,7 @@ export function lagrange(X: ReadonlyVector, F: ReadonlyVector, value: number): n
 
 /**
  * Evaluates the natural cubic spline (`c_0 = c_{n-1} = 0`) through ascending knots `(X[i], F[i])`
- * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs (ADR-004).
+ * at `value` using an `O(n)` Thomas tridiagonal solve without mutating inputs.
  */
 export function cubic_spline(X: ReadonlyVector, F: ReadonlyVector, value: number): number {
   const n = X.length;

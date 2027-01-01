@@ -66,8 +66,8 @@ export function add(arr: ReadonlyNumericData, arg: number | ReadonlyNumericData)
 }
 
 /**
- * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs
- * (REQ-023 / AC-02). Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
+ * Subtracts a scalar or element-wise vector/matrix operand from `arr` without mutating inputs.
+ * Preserves `NaN` for `NaN` operands, `Infinity - Infinity`, and missing or
  * shape-mismatched entries without 1.x's `|| 0` coercion.
  */
 export function subtract(arr: ReadonlyNumericData, arg: number | ReadonlyNumericData): NumericData {

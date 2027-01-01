@@ -363,19 +363,48 @@ If `col` is omitted then it will default to value `row`.
 
 **ones( row[, col] )**
 
-    jStat.zeros( 2 );
-    // returns [[0,0],[0,0]]
+    jStat.ones( 2 );
+    // returns [[1,1],[1,1]]
 
 **fn.ones( row[, col] )**
 
 Use this technique to create matrices in jStat instances.
 
     jStat().ones( 2 );
-    // returns jStat([[0,0],[0,0]])
+    // returns jStat([[1,1],[1,1]])
+
+### setRandom()
+
+Sets the random number generator function used by facade sampling methods (`jStat.rand`, `jStat.randn`, `jStat.randg`, and all `jStat.<dist>.sample` methods via `jStat._random_fn`, defaulting to `Math.random`).
+
+**setRandom( fn )**
+
+`fn` must be a function returning uniformly distributed numbers in `[0, 1)`. Passing a non-function (such as a numeric seed) directly throws a `TypeError` (`fn is not a function`).
+
+To generate repeatable samples on the facade without leaving global state mutated, wrap calls in `try ... finally` and restore `Math.random`:
+
+    // Deterministic seeded generator returning numbers in [0, 1)
+    function makeLcg( seed ) {
+        var state = seed >>> 0;
+        return function() {
+            state = ( 1664525 * state + 1013904223 ) >>> 0;
+            return state / 4294967296;
+        };
+    }
+
+    try {
+        jStat.setRandom( makeLcg( 42 ) );
+        jStat.rand( 2 );
+        jStat.normal.sample( 0, 1 );
+    } finally {
+        jStat.setRandom( Math.random );
+    }
+
+Note: `jStat.setRandom( fn )` affects all sampling calls on the `jStat` facade, whereas pure-core ESM named exports (`import { rand, normal } from 'jstat'`) are side-effect-free and take an explicit `rng` parameter.
 
 ### rand()
 
-Creates a matrix of normally distributed random numbers.
+Creates a matrix of uniformly distributed random numbers in [0, 1) (using the generator configured via setRandom, defaulting to Math.random).
 If `col` is omitted then it will default to value `row`.
 
 **rand( row[, col] )**

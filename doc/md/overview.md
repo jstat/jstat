@@ -69,7 +69,7 @@ jStat 2.0 ships ES2020 bundles (modern browsers and Node.js 14+ runtime floor) w
 
 **Browser UMD / CDN (`window.jStat`) and AMD `define`** (no shim required):
 
-    <script src="//cdn.jsdelivr.net/npm/jstat@latest/dist/jstat.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jstat@latest/dist/jstat.min.js"></script>
 
     define(['jstat'], function( jStat ) {
         return jStat.mean([1, 2, 3]);
@@ -81,7 +81,7 @@ jStat 2.0 ships ES2020 bundles (modern browsers and Node.js 14+ runtime floor) w
 
 ### Pure Core Named Exports
 
-The 189 pure-core named exports in `src/index.ts` never mutate global state or read `Math.random` implicitly (`ADR-006`):
+The 189 pure-core named exports in `src/index.ts` never mutate global state or read `Math.random` implicitly:
 
 * **Explicit `rng` on samplers:** All 23 pure-core samplers (`rand`, `randn`, `randg`, and all 20 distribution sampler methods across 18 distributions including `normal.sample`, `skewnormal.sample`, `noncentralF.sample`, `poisson.sample`, `poisson.sampleSmall`, and `poisson.sampleLarge`) accept an explicit `rng: () => number` parameter and throw `TypeError` if omitted. The `jStat` facade keeps exact 1.x signatures and reads `jStat._random_fn` (configurable via `jStat.setRandom(fn)`).
 * **Options object on `rungekutta`:** Named `rungekutta` takes `{ f, h, p, t0, u0, order }` (`RungeKuttaOptions`, with `order` equal to `2` or `4`), while `jStat.rungekutta( f, h, p, t_j, u_j, order )` keeps the 1.x 6-argument signature.
@@ -105,8 +105,8 @@ Example using pure-core named exports:
 
 Key behavioral improvements and fixes in jStat 2.0:
 
-* **Vector and matrix fixes:** `geomean` uses log-space compensated summation; `quantiles(arr, [])` returns `[]`; `percentile` clamps exclusive endpoints to min/max and linearly interpolates the top interval; `unique` and `rank` use `Set`/`Map` for type and `Object.prototype` safety; `antidiag`, `cols([])`, `transpose([])`, and own-property-only `extend` (`Object.prototype.hasOwnProperty.call`) are guarded.
+* **Vector and matrix fixes:** `geomean` uses log-space compensated summation; `quantiles(arr, [])` returns `[]` and single-observation inputs return the sole observation; `percentile` clamps exclusive endpoints to min/max and linearly interpolates the top interval; `unique` and `rank` use `Set`/`Map` for type and `Object.prototype` safety; `antidiag`, `cols([])`, `transpose([])`, and own-property-only `extend` (`Object.prototype.hasOwnProperty.call`) are guarded.
 * **Full-matrix flattening:** Passing `true` (`fullbool === true`) to non-cumulative `jStat.fn` vector methods flattens the entire matrix first (e.g. `jStat([[1, 2], [3, 4]]).sumsqrd(true) === 30` and `sumsqerr(true) === 5`), while `cumsum(true)` and `cumprod(true)` stay row-wise.
-* **Distributions:** `kumaraswamy.variance` and `uniform.mode` are implemented; `uniform.median`, `pareto.mean`, and `pareto.median` are corrected; `arcsine.mode` returns `undefined`; `invgamma.variance` is preserved and tested; `poisson.sampleLarge` honors `jStat.setRandom`.
-* **Linear algebra, numerical, and special functions:** `det` runs in O(n^3) time with `det([[5]]) === 5`; `gauss_elimination` uses `Math.abs` partial pivoting; `subtract` propagates `NaN`; `householder` performs symmetric tridiagonalization; `gauss_quadrature(f, a, b, n)` is implemented; `cubic_spline` and `randg(shape, n, m)` matrix overloads are fixed.
-* **Inference, packaging, and tooling:** `regresst` uses `n - p` residual degrees of freedom and `matrixmult` avoids inner-loop re-allocation; `jStat.fn.anovaftest` is added as an enumerable alias alongside `jStat.fn.anovaftes`; legacy concatenated `src/*.js` files are removed in favor of ES2020 Rollup bundles and safe `make clean`.
+* **Distributions and statistical precision:** Adds `skewnormal` (10 methods), `noncentralF` (8 methods), `uppRegGamma`, cancellation-free survival functions (`sf`) across all 25 distributions, direct log-space `logpdf` across all 24 distributions with `pdf`, and `binomial.inv`, `noncentralt.inv`, and `laplace.inv`; implements `kumaraswamy.variance` and `uniform.mode`; fixes `uniform.median`, `pareto.mean`, `pareto.median`, overflow-safe `triangular.variance`, `arcsine.mode` (`undefined`), and `poisson.sampleLarge` (`jStat.setRandom`).
+* **Linear algebra, numerical, and special functions:** Adds 1D bounded `optimize` (Brent's method); scales Euclidean `norm` (`p = 2`) to prevent overflow and underflow; `det` runs in O(n^3) time with `det([[5]]) === 5`; `gauss_elimination` uses `Math.abs` partial pivoting; `subtract` propagates `NaN`; `householder` performs symmetric tridiagonalization; `gauss_quadrature(f, a, b, n)` is implemented; `cubic_spline` and `randg(shape, n, m)` matrix overloads are fixed.
+* **Inference, packaging, and tooling:** Adds `welchDof`, `welchttest`, and `ttest2`; eliminates `1 - R^2` and `1 - cdf` cancellation in `models.ols`; accepts `[0, 1]` inclusive sample proportions in `oneSidedDifferenceOfProportions` and `twoSidedDifferenceOfProportions`; `regresst` uses `n - p` residual degrees of freedom and `matrixmult` avoids inner-loop re-allocation; `jStat.fn.anovaftest` is added as an enumerable alias alongside `jStat.fn.anovaftes`; legacy concatenated `src/*.js` files are removed in favor of ES2020 Rollup bundles and safe `make clean`.

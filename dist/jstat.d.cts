@@ -10,7 +10,7 @@ type ReadonlyMatrix = readonly ReadonlyVector[];
 type NumericData = Vector | Matrix;
 /** Read-only vector or matrix numeric input. */
 type ReadonlyNumericData = ReadonlyVector | ReadonlyMatrix;
-/** Pure uniform PRNG contract returning samples in [0, 1) (REQ-036 / ADR-006). */
+/** Pure uniform PRNG contract returning samples in [0, 1). */
 type Rng = () => number;
 /** Matrix dimensions returned by `dimensions()`. */
 interface Dimensions {
@@ -70,7 +70,7 @@ interface OlsResult {
     readonly f: OlsFTestResult;
     readonly adjust_R2: number;
 }
-/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized for M04 core / M05 facade). */
+/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized by matrix container type). */
 interface RegressionAnovaResult<TMatrix = Matrix> {
     readonly residuals: TMatrix;
     readonly ssr: number;
@@ -502,7 +502,7 @@ type TriangularDistributionInstance<TInstance> = DistributionInstance<TInstance,
 type TukeyDistributionInstance<TInstance> = DistributionInstance<TInstance>;
 type UniformDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
 type WeibullDistributionInstance<TInstance> = DistributionInstance<TInstance, number, number, number, number>;
-/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined` per `ADR-011`). */
+/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined`). */
 interface ArcsineDistributionConstructor<TInstance> {
     (a: number, b: number): ArcsineDistributionInstance<TInstance>;
     new (a: number, b: number): ArcsineDistributionInstance<TInstance>;
@@ -646,7 +646,7 @@ interface InvgammaDistributionConstructor<TInstance> {
     sample(shape: number, scale: number): number;
     variance(shape: number, scale: number): number | undefined;
 }
-/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance` per `ADR-001`). */
+/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance`). */
 interface KumaraswamyDistributionConstructor<TInstance> {
     (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
     new (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;

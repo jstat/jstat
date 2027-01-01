@@ -16,7 +16,7 @@ export type NumericData = Vector | Matrix;
 /** Read-only vector or matrix numeric input. */
 export type ReadonlyNumericData = ReadonlyVector | ReadonlyMatrix;
 
-/** Pure uniform PRNG contract returning samples in [0, 1) (REQ-036 / ADR-006). */
+/** Pure uniform PRNG contract returning samples in [0, 1). */
 export type Rng = () => number;
 
 /** Matrix dimensions returned by `dimensions()`. */
@@ -88,7 +88,7 @@ export interface OlsResult {
   readonly adjust_R2: number;
 }
 
-/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized for M04 core / M05 facade). */
+/** ANOVA table returned under `RegressTResult.anova` (12 exact keys; parameterized by matrix container type). */
 export interface RegressionAnovaResult<TMatrix = Matrix> {
   readonly residuals: TMatrix;
   readonly ssr: number;

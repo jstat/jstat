@@ -6,7 +6,7 @@ import { randg } from '../../special/samplers.ts';
 import { binomialPdf } from '../discrete/binomial-negbin-hypgeom.ts';
 
 /**
- * Direct pure-core central F PDF matching `centralF.pdf` for Setsumei-analyzable
+ * Direct pure-core central F PDF matching `centralF.pdf` for direct
  * monomorphic delegation when `ncp === 0`.
  */
 export function centralFPdfDirect(x: number, df1: number, df2: number): number {

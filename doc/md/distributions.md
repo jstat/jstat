@@ -4,7 +4,7 @@
 
 On the `jStat` facade, every distribution sampler (including `jStat.poisson.sampleLarge`) reads `jStat._random_fn` dynamically at call time, which defaults to `Math.random` and can be overridden with `jStat.setRandom( fn )`.
 
-When importing tree-shakeable distribution namespaces as ESM named exports (`import { normal, poisson } from 'jstat'`), pure-core samplers never call `Math.random` implicitly; instead, pass an explicit `rng: () => number` as the trailing argument (`ADR-006`):
+When importing tree-shakeable distribution namespaces as ESM named exports (`import { normal, poisson } from 'jstat'`), pure-core samplers never call `Math.random` implicitly; instead, pass an explicit `rng: () => number` as the trailing argument:
 
     import { normal, poisson } from 'jstat';
 
@@ -140,7 +140,7 @@ Returns the variance of the (Central) F distribution.
 
 The non-central F distribution generalizes the central F distribution with parameter order `(df1, df2, ncp)`: numerator degrees of freedom `df1 > 0`, denominator degrees of freedom `df2 > 0`, and noncentrality parameter `ncp >= 0` (all finite), defined continuously on `[0, infinity)`. When `ncp === 0`, every method reduces to `jStat.centralF( df1, df2 )`. Invalid parameters (`df1 <= 0`, `df2 <= 0`, `ncp < 0`, or non-finite values) return `NaN` across all 8 methods.
 
-Because the non-central F distribution has no closed-form median or mode, `noncentralF` defines 8 methods (`pdf`, `logpdf`, `cdf`, `sf`, `inv`, `mean`, `sample`, `variance`) and intentionally omits `median` and `mode` (calling `jStat.noncentralF( df1, df2, ncp ).median()` or `.mode()` throws a `TypeError`). Parameterized (`jStat.noncentralF( df1, df2, ncp )`) and data-bound chained (`jStat( data ).noncentralF( df1, df2, ncp )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { noncentralF } from 'jstat'`), `noncentralF.sample( df1, df2, ncp, rng )` requires an explicit trailing `rng: () => number` argument (`ADR-006`) and throws a `TypeError` if omitted.
+Because the non-central F distribution has no closed-form median or mode, `noncentralF` defines 8 methods (`pdf`, `logpdf`, `cdf`, `sf`, `inv`, `mean`, `sample`, `variance`) and intentionally omits `median` and `mode` (calling `jStat.noncentralF( df1, df2, ncp ).median()` or `.mode()` throws a `TypeError`). Parameterized (`jStat.noncentralF( df1, df2, ncp )`) and data-bound chained (`jStat( data ).noncentralF( df1, df2, ncp )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { noncentralF } from 'jstat'`), `noncentralF.sample( df1, df2, ncp, rng )` requires an explicit trailing `rng: () => number` argument and throws a `TypeError` if omitted.
 
     // Static, parameterized, and chained facade usage
     jStat.noncentralF.pdf( 2, 5, 10, 4 ); // 0.2634629108215919
@@ -431,7 +431,7 @@ Returns the value of the mode of the Kumaraswamy distribution with parameters `a
 
 #### jStat.kumaraswamy.variance( alpha, beta )
 
-Returns the value of the variance of the Kumaraswamy distribution with parameters `alpha` and `beta`, implemented in jStat 2.0 (`ADR-001`) as `beta * betafn(1 + 2 / alpha, beta) - mean^2` (returning `NaN` when `alpha <= 0` or `beta <= 0`). For example, `jStat.kumaraswamy.variance(1, 1)` returns `1 / 12` (`// ≈ 0.0833`).
+Returns the value of the variance of the Kumaraswamy distribution with parameters `alpha` and `beta`, implemented in jStat 2.0 as `beta * betafn(1 + 2 / alpha, beta) - mean^2` (returning `NaN` when `alpha <= 0` or `beta <= 0`). For example, `jStat.kumaraswamy.variance(1, 1)` returns `1 / 12` (`// ≈ 0.0833`).
 
 ### jStat.laplace( mu, b )
 
@@ -442,6 +442,24 @@ Returns the log probability density `ln f(x) = -ln(2 * b) - |x - mu| / b` of the
 #### jStat.laplace.sf( x, mu, b )
 
 Returns the cancellation-free survival function `P(X > x)` of the Laplace distribution at `x` with location `mu` and scale `b` (`0.5 * exp(-(x - mu) / b)` for `x > mu`, `1 - 0.5 * exp((x - mu) / b)` for `x <= mu`). Returns `0` when `b <= 0` and `NaN` for `NaN` inputs.
+
+#### jStat.laplace.inv( p, mu, b )
+
+Returns the quantile `x` for cumulative probability `p` in `[0, 1]` of the Laplace distribution with location `mu` and scale `b`, evaluated without `1 - 2 * |p - 0.5|` cancellation in extreme tails: `mu + b * ln(2 * p)` for `p < 0.5`, `mu - b * ln(2 * (1 - p))` for `p > 0.5`, and `mu` at `p === 0.5` (with overflow-safe scaling when `b * z` overflows while `mu + b * z` remains finite).
+
+Returns `-Infinity` at `p === 0`, `Infinity` at `p === 1`, and `NaN` for invalid parameters or probabilities (`b <= 0`, non-finite `mu` or `b`, `p < 0`, `p > 1`, or `NaN` inputs).
+
+    jStat.laplace.inv( 0.01, 0, 1 ); // -3.912023005428146
+    jStat.laplace.inv( 0.5, 0, 1 ); // 0
+    jStat.laplace.inv( 0.95, -1, 2 ); // 3.605170185988091
+
+    // Parameterized instance call
+    jStat.laplace( -1, 2 ).inv( 0.95 ); // 3.605170185988091
+
+    // Pure-core ESM named export
+    import { laplace } from 'jstat';
+
+    laplace.inv( 0.99, -1, 3 ); // 10.736069016284438
 
 ### jStat.lognormal( mu, sigma )
 
@@ -533,7 +551,7 @@ Returns the value of the variance for the Normal distribution with parameters `m
 
 The Azzalini skew-normal distribution extends the Normal distribution with parameter order `(location, scale, alpha)`: finite location `location`, finite positive scale `scale > 0`, and finite shape (skewness) parameter `alpha`. When `alpha === 0` (including `-0`), methods reduce to `jStat.normal( location, scale )` (with `skewnormal.inv` matching `normal.inv` on interior probabilities `0 < p < 1`, while returning `-Infinity` at `p === 0` and `Infinity` at `p === 1` instead of legacy `normal.inv` finite bounds). Invalid parameters (`scale <= 0` or any non-finite parameter) return `NaN` across all 10 methods.
 
-Parameterized (`jStat.skewnormal( location, scale, alpha )` or `new jStat.skewnormal( location, scale, alpha )`) and data-bound chained (`jStat( data ).skewnormal( location, scale, alpha )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { skewnormal } from 'jstat'`), `skewnormal.sample( location, scale, alpha, rng )` requires an explicit trailing `rng: () => number` argument (`ADR-006`) and throws a `TypeError` if omitted.
+Parameterized (`jStat.skewnormal( location, scale, alpha )` or `new jStat.skewnormal( location, scale, alpha )`) and data-bound chained (`jStat( data ).skewnormal( location, scale, alpha )`) forms map element-wise over arrays, matrices, and `jStat` instances. When importing the pure-core ESM named export (`import { skewnormal } from 'jstat'`), `skewnormal.sample( location, scale, alpha, rng )` requires an explicit trailing `rng: () => number` argument and throws a `TypeError` if omitted.
 
     // Static, parameterized, and chained facade usage
     jStat.skewnormal.pdf( 1, 0, 1, 4 ); // 0.48392612201162116
@@ -972,7 +990,7 @@ Returns the value of the median of the arcsine distribution from `a` to `b`.
 
 #### jStat.arcsine.mode( a, b )
 
-Returns `undefined` without throwing in jStat 2.0 (`ADR-011`), as the arcsine distribution has no single interior mode.
+Returns `undefined` without throwing in jStat 2.0, as the arcsine distribution has no single interior mode.
 
 #### jStat.arcsine.sample( a, b )
 

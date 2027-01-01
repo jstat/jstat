@@ -113,7 +113,7 @@ function dispatchRandg(
 
 /**
  * Draws a standard normal deviate `N(0, 1)` or an `n x m` matrix of deviates using Leva's
- * ratio-of-uniforms algorithm and an explicit deterministic PRNG (`REQ-036` / `ADR-006`).
+ * ratio-of-uniforms algorithm and an explicit deterministic PRNG.
  */
 export function randn<
   TArgs extends
@@ -129,7 +129,7 @@ export function randn<
 
 /**
  * Draws a `Gamma(shape, 1)` deviate or an `n x m` matrix of deviates using Marsaglia-Tsang's
- * method and an explicit deterministic PRNG (`REQ-036` / `ADR-006` / `ADR-004`).
+ * method and an explicit deterministic PRNG.
  * Falsy or `undefined` `shape` defaults to `1`.
  */
 export function randg<

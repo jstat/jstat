@@ -794,9 +794,11 @@ If callback is passed then will pass result as first argument.
 
 Like quartiles, but calculate and return arbitrary quantiles of the `dataArray` vector
 or matrix (column-by-column). Passing an empty `quantilesArray` returns an empty array `[]`.
+For single-observation inputs (`dataArray.length === 1`), returns `sorted[0]` for every requested finite quantile probability `p` (and `NaN` for a `NaN` probability).
 
     jStat.quantiles([1, 2, 3, 4, 5, 6], [0.25, 0.5, 0.75]) // => [1.9375, 3.5, 5.0625]
     jStat.quantiles([1, 2, 3], []) // => []
+    jStat.quantiles([7], [0, 0.5, 1]) // => [7, 7, 7]
 
 Optional parameters alphap and betap govern the quantile estimation method.
 For more details see the Wikipedia page on quantiles or scipy.stats.mstats.mquantiles
@@ -807,7 +809,7 @@ documentation.
 **percentile( dataArray, k, [exclusive] )**
 
 Returns the `k`-th percentile of values in `dataArray`, where `k` is in `[0, 1]`.
-Passing `true` for `exclusive` uses exclusive endpoint ranking (`k * (n + 1)`) and clamps out-of-range ranks at or below the minimum or at or above the maximum to `min(dataArray)` and `max(dataArray)` respectively (`ADR-005`). All interior intervals, including the top interval `(n - 1, n)`, are linearly interpolated (`ADR-004`).
+Passing `true` for `exclusive` uses exclusive endpoint ranking (`k * (n + 1)`) and clamps out-of-range ranks at or below the minimum or at or above the maximum to `min(dataArray)` and `max(dataArray)` respectively. All interior intervals, including the top interval `(n - 1, n)`, are linearly interpolated.
 
     jStat.percentile([1, 2, 3, 4], 0.3) === 1.9
     jStat.percentile([1, 2, 3, 4], 0.3, true) === 1.5

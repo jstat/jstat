@@ -58,9 +58,42 @@ const M09_TEST_ANCHORS = ['jStat.welchDof', 'jStat.welchttest', 'jStat.ttest2'];
 
 const M09_LINALG_ANCHORS = ['optimize'];
 
+const M11_DISTRIBUTION_ANCHORS = ['jStat.laplace.inv'];
+
+const M11_CORE_ANCHORS = ['setRandom', 'rand'];
+
+function assertDifferenceOfProportionsBullet(bullet) {
+  assert.match(bullet, /`oneSidedDifferenceOfProportions`[\s\S]*`twoSidedDifferenceOfProportions`/);
+  assert.match(bullet, /`\[0, 1\]` inclusive/);
+  assert.match(
+    bullet,
+    /return `NaN` when both proportions are `0` or both are `1` \(zero pooled standard error\)/i
+  );
+  assert.match(bullet, /`< 0`[\s\S]*`> 1`/);
+  assert.match(bullet, /Error\('Proportions should be between 0 and 1, inclusive'\)/);
+}
+
 function assertAnchorPair(html, fileName, anchor) {
   assert.equal(html.includes(`id="${anchor}"`), true, `${fileName} must render id="${anchor}"`);
   assert.equal(html.includes(`href="#${anchor}"`), true, `${fileName} must render #${anchor} TOC`);
+}
+
+function verifyCoreRenderedPage(html, fileName) {
+  for (const anchor of M11_CORE_ANCHORS) {
+    assertAnchorPair(html, fileName, anchor);
+  }
+  const codeBlocks = Array.from(
+    html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g),
+    (m) => m[1]
+  );
+  assert.equal(
+    codeBlocks.some(
+      (block) =>
+        block.includes('jStat.setRandom(') && block.includes('jStat.setRandom( Math.random )')
+    ),
+    true,
+    `${fileName} must render setRandom example inside a <pre><code> block`
+  );
 }
 
 const STALE_DOC_RULES = [
@@ -77,6 +110,12 @@ const STALE_DOC_RULES = [
   { label: 'legacy Node.js 0.2 reference', pattern: /Node\.js\s+0\.2\b/i },
   { label: 'removed make jstat target', pattern: /\bmake\s+jstat\b/ },
   { label: 'ES2022 Object.hasOwn reference', pattern: /\bObject\.hasOwn\b/ },
+  { label: 'internal ADR reference', pattern: /\bADR-\d+\b/ },
+  { label: 'internal AC reference', pattern: /\bAC-\d+\b/ },
+  { label: 'internal REQ reference', pattern: /\bREQ-\d+\b/ },
+  { label: 'internal Setsumei reference', pattern: /\bsetsumei\b/i },
+  { label: 'internal code factory reference', pattern: /\bcode[_ ]factory\b/i },
+  { label: 'internal .factory path reference', pattern: /\.factory\b/ },
 ];
 
 function readDoc(relPath) {
@@ -220,7 +259,7 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
     assert.match(readme, /\b189 pure-core\b/);
     assert.match(readme, /\b23 samplers\b/);
     assert.match(readme, /\b20 methods across 18 distributions\b/);
-    assert.match(readme, /\b210 static distribution methods\b/);
+    assert.match(readme, /\b211 static distribution methods\b/);
 
     // M08 APIs and contracts
     assert.match(readme, /\buppRegGamma\b/);
@@ -232,7 +271,7 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
     assert.match(readme, /\blogpdf\b/);
     assert.match(readme, /1 - tukey\.cdf/);
     assert.match(readme, /tukey[\s\S]*omits[\s\S]*logpdf/i);
-    assert.match(readme, /supersed(?:es|ing)\s+`ADR-009`/i);
+    assert.match(readme, /retaining every 1\.x distribution method plus the additive/i);
 
     // M09 APIs and contracts
     assert.match(readme, /\bskewnormal\b/);
@@ -257,6 +296,76 @@ describe('README.md v2.0.0 documentation and migration guide', () => {
     assert.doesNotMatch(readme, /\b21 samplers\b/);
     assert.doesNotMatch(readme, /\b18 methods across 16 distributions\b/);
     assert.doesNotMatch(readme, /\b192 static distribution methods\b/);
+    assert.doesNotMatch(readme, /\b210 static distribution methods\b/);
+  });
+
+  test('documents M11 laplace.inv and community PR backport fixes', () => {
+    const quantileSection = sliceSection(
+      readme,
+      '#### Upper-Tail Survival, Log-Densities, Quantiles & Regularized Gamma',
+      '#### Skew-Normal, Non-Central F, Welch t-Test & 1D Bounded Optimization'
+    );
+    assert.match(quantileSection, /\blaplace\.inv\(p, mu, b\)/);
+    assert.match(quantileSection, /laplace\.inv\(0\.95, -1, 2\)/);
+
+    const migrationSection = sliceSection(
+      readme,
+      '## Migration Guide (1.x to 2.0)',
+      '## Contributing'
+    );
+    assert.match(migrationSection, /`laplace\.inv`[\s\S]*211 static distribution methods/);
+    assert.match(migrationSection, /Distribution method set:\*\*[\s\S]*`laplace\.inv`/);
+    assert.match(migrationSection, /`models\.ols\(endog, exog\)`[\s\S]*NIST StRD Filip/i);
+    assert.match(migrationSection, /`norm\(arr, p\)`[\s\S]*p = 2[\s\S]*overflow and underflow/i);
+    assert.match(migrationSection, /`triangular\.variance\(a, b, c\)`[\s\S]*`6`[\s\S]*overflow/i);
+    assert.match(
+      migrationSection,
+      /single-observation[\s\S]*`sorted\[0\]`[\s\S]*quantiles\(\[7\], \[0, 0\.5, 1\]\)/i
+    );
+    const hypothesisSection = sliceSection(
+      migrationSection,
+      '### Hypothesis Tests & Regression',
+      '### Packaging, Architecture & Tooling'
+    );
+    const diffPropBulletMatch =
+      /^- \*\*`oneSidedDifferenceOfProportions`[\s\S]*?(?=\n- |\n*$)/m.exec(hypothesisSection);
+    assert.ok(
+      diffPropBulletMatch,
+      'README.md must include differenceOfProportions migration bullet'
+    );
+    const diffPropBullet = diffPropBulletMatch[0];
+    assertDifferenceOfProportionsBullet(diffPropBullet);
+
+    // Regression checks: dropping either identical endpoint, pooled SE, or broadening to all inputs must fail
+    assert.throws(() =>
+      assertDifferenceOfProportionsBullet(
+        diffPropBullet.replace(
+          'when both proportions are `0` or both are `1`',
+          'when both proportions are `1`'
+        )
+      )
+    );
+    assert.throws(() =>
+      assertDifferenceOfProportionsBullet(
+        diffPropBullet.replace(
+          'when both proportions are `0` or both are `1`',
+          'when both proportions are `0`'
+        )
+      )
+    );
+    assert.throws(() =>
+      assertDifferenceOfProportionsBullet(
+        diffPropBullet.replace(
+          'when both proportions are `0` or both are `1` (zero pooled standard error)',
+          'for all inputs'
+        )
+      )
+    );
+    assert.throws(() =>
+      assertDifferenceOfProportionsBullet(
+        diffPropBullet.replace(' (zero pooled standard error)', '')
+      )
+    );
   });
 });
 
@@ -284,7 +393,7 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
     assert.match(distributions, /jStat\.uniform\.mode/);
     assert.match(distributions, /jStat\.uniform\.median/);
     assert.match(distributions, /jStat\.arcsine\.mode[\s\S]*undefined/);
-    assert.match(distributions, /jStat\.kumaraswamy\.variance[\s\S]*ADR-001/);
+    assert.match(distributions, /jStat\.kumaraswamy\.variance[\s\S]*beta \* betafn/);
     assert.match(distributions, /jStat\.invgamma\.variance[\s\S]*shape > 2/);
     assert.match(distributions, /jStat\.pareto\.mean[\s\S]*shape \* scale \/ \(shape - 1\)/);
     assert.match(distributions, /jStat\.pareto\.median[\s\S]*Math\.pow\(2, 1 \/ shape\)/);
@@ -554,13 +663,16 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
       olsSection,
       /`2 \* studentt\.sf\(Math\.abs\(t\), df_resid\)`[\s\S]*`1 - cdf` cancellation/i
     );
-    assert.match(olsSection, /Non-finite `t`[\s\S]*`NaN`[\s\S]*`ADR-019`/i);
+    assert.match(olsSection, /Non-finite `t`[\s\S]*`NaN`[\s\S]*exact zero-residual fits/i);
 
-    // Overall F-test (SSE / SSR ratio, centralF.sf, ADR-019 non-finite NaN parity)
+    // Overall F-test (SSE / SSR ratio, centralF.sf, non-finite NaN parity)
     assert.match(olsSection, /`f\.F_statistic`[\s\S]*`\(SSE \/ df_model\) \/ \(SSR \/ df_resid\)`/);
     assert.match(olsSection, /`f\.pvalue`[\s\S]*`centralF\.sf\(F_statistic, df_model, df_resid\)`/);
     assert.match(olsSection, /`1 - R2` cancellation[\s\S]*`1 - betaCdf` cancellation/i);
-    assert.match(olsSection, /Non-finite `F_statistic`[\s\S]*`NaN`[\s\S]*`ADR-019`/i);
+    assert.match(
+      olsSection,
+      /Non-finite `F_statistic`[\s\S]*`NaN`[\s\S]*exact zero-residual fits/i
+    );
 
     // Adjusted R^2 (SSR / SST Wherry/Ezekiel formula matching R summary.lm)
     assert.match(
@@ -574,6 +686,103 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
     );
   });
 
+  test('documents M11 core.md (#329), distributions.md (laplace.inv), vector.md (#322), and test.md (#306) updates', () => {
+    // core.md: ones() typo fixes, setRandom() immediately before rand(), and uniform rand()
+    const coreDoc = readDoc('doc/md/core.md');
+    const onesIdx = coreDoc.indexOf('### ones()');
+    const setRandomIdx = coreDoc.indexOf('### setRandom()');
+    const randIdx = coreDoc.indexOf('### rand()');
+    const copyIdx = coreDoc.indexOf('### copy()');
+    assert.ok(
+      onesIdx >= 0 && setRandomIdx > onesIdx && randIdx > setRandomIdx && copyIdx > randIdx
+    );
+
+    const onesSection = sliceSection(coreDoc, '### ones()', '### setRandom()');
+    assert.match(onesSection, /jStat\.ones\(\s*2\s*\);/);
+    assert.match(onesSection, /\/\/ returns \[\[1,1\],\[1,1\]\]/);
+    assert.match(onesSection, /\/\/ returns jStat\(\[\[1,1\],\[1,1\]\]\)/);
+    assert.doesNotMatch(onesSection, /jStat\.zeros/);
+    assert.doesNotMatch(onesSection, /\[\[0,0\],\[0,0\]\]/);
+
+    const setRandomSection = sliceSection(coreDoc, '### setRandom()', '### rand()');
+    assert.doesNotMatch(
+      setRandomSection.slice('### setRandom()'.length),
+      /^#{1,6}\s/m,
+      '### setRandom() must appear immediately before ### rand()'
+    );
+    assert.match(setRandomSection, /^### setRandom\(\)$/m);
+    assert.match(setRandomSection, /jStat\.setRandom\(\s*fn\s*\)/);
+    assert.match(setRandomSection, /uniformly distributed[\s\S]*\[0, 1\)/i);
+    assert.match(setRandomSection, /\bTypeError\b/);
+    assert.match(setRandomSection, /non-function[\s\S]*numeric seed/i);
+    assert.match(
+      setRandomSection,
+      /try\s*\{[\s\S]*jStat\.setRandom\([\s\S]*\}\s*finally\s*\{[\s\S]*jStat\.setRandom\(\s*Math\.random\s*\)/
+    );
+    assert.match(setRandomSection, /side-effect-free[\s\S]*explicit `rng` parameter/i);
+    assert.match(setRandomSection, /\brng\b/);
+
+    const randSection = sliceSection(coreDoc, '### rand()', '### copy()');
+    assert.match(
+      randSection,
+      /Creates a matrix of uniformly distributed random numbers in \[0, 1\) \(using the generator configured via setRandom, defaulting to Math\.random\)\./
+    );
+    assert.doesNotMatch(randSection, /normally distributed/i);
+
+    // distributions.md: jStat.laplace.inv( p, mu, b )
+    const distributions = readDoc('doc/md/distributions.md');
+    const laplaceSection = sliceSection(
+      distributions,
+      '### jStat.laplace( mu, b )',
+      '### jStat.lognormal( mu, sigma )'
+    );
+    assert.match(laplaceSection, /^#### jStat\.laplace\.inv\( p, mu, b \)$/m);
+    const laplaceInvSection = sliceSection(
+      laplaceSection,
+      '#### jStat.laplace.inv( p, mu, b )',
+      null
+    );
+    assert.match(laplaceInvSection, /`mu \+ b \* ln\(2 \* p\)`[\s\S]*`p < 0\.5`/);
+    assert.match(laplaceInvSection, /`mu - b \* ln\(2 \* \(1 - p\)\)`[\s\S]*`p > 0\.5`/);
+    assert.match(laplaceInvSection, /`mu` at `p === 0\.5`/);
+    assert.match(laplaceInvSection, /`1 - 2 \* \|p - 0\.5\|` cancellation/i);
+    assert.match(laplaceInvSection, /`-Infinity` at `p === 0`/);
+    assert.match(laplaceInvSection, /`Infinity` at `p === 1`/);
+    assert.match(
+      laplaceInvSection,
+      /`b <= 0`[\s\S]*non-finite `mu` or `b`[\s\S]*`p < 0`[\s\S]*`p > 1`[\s\S]*`NaN`/
+    );
+    assert.match(laplaceInvSection, /jStat\.laplace\.inv\(\s*0\.01,\s*0,\s*1\s*\)/);
+    assert.match(laplaceInvSection, /jStat\.laplace\(\s*-1,\s*2\s*\)\.inv\(\s*0\.95\s*\)/);
+    assert.match(laplaceInvSection, /import \{\s*laplace\s*\} from 'jstat'/);
+    assert.match(laplaceInvSection, /laplace\.inv\(\s*0\.99,\s*-1,\s*3\s*\)/);
+
+    // vector.md: quantiles() single-observation handling
+    const vector = readDoc('doc/md/vector.md');
+    const quantilesSection = sliceSection(vector, '### quantiles()', '### percentile()');
+    assert.match(quantilesSection, /dataArray\.length === 1/);
+    assert.match(quantilesSection, /`sorted\[0\]`/);
+    assert.match(quantilesSection, /`NaN`/);
+    assert.match(quantilesSection, /jStat\.quantiles\(\[1, 2, 3\], \[\]\)/);
+    assert.match(quantilesSection, /jStat\.quantiles\(\[7\], \[0, 0\.5, 1\]\)/);
+
+    // test.md: differenceOfProportions [0, 1] inclusive bounds & (0, 0)/(1, 1) NaN
+    const testDoc = readDoc('doc/md/test.md');
+    const diffPropSection = sliceSection(
+      testDoc,
+      '### jStat.fn.twoSidedDifferenceOfProportions( p1, n1, p2, n2 )',
+      '## Critical Values and Correlation p-Values'
+    );
+    assert.match(
+      diffPropSection,
+      /`oneSidedDifferenceOfProportions`[\s\S]*`twoSidedDifferenceOfProportions`/
+    );
+    assert.match(diffPropSection, /`\[0, 1\]` inclusive/);
+    assert.match(diffPropSection, /`0`[\s\S]*`1`[\s\S]*pooled standard error[\s\S]*`NaN`/i);
+    assert.match(diffPropSection, /`< 0`[\s\S]*`> 1`/);
+    assert.match(diffPropSection, /Error\('Proportions should be between 0 and 1, inclusive'\)/);
+  });
+
   test('README.md and doc/md/*.md contain zero stale references or fences in doc/md', () => {
     const mdFiles = fs
       .readdirSync(DOC_MD_DIR)
@@ -581,7 +790,13 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
       .sort();
     assert.equal(mdFiles.length, 11);
 
-    const allDocPaths = ['README.md', ...mdFiles.map((name) => path.join('doc', 'md', name))];
+    const allDocPaths = [
+      'README.md',
+      ...mdFiles.map((name) => path.join('doc', 'md', name)),
+      'dist/jstat.d.ts',
+      'dist/jstat.d.mts',
+      'dist/jstat.d.cts',
+    ];
     const staleViolations = [];
     for (const relPath of allDocPaths) {
       const content = readDoc(relPath);
@@ -592,6 +807,13 @@ describe('doc/md/*.md v2 API documentation updates and hygiene', () => {
       [],
       `Unexpected stale doc tokens: ${JSON.stringify(staleViolations)}`
     );
+
+    const pkg = JSON.parse(readDoc('package.json'));
+    assert.equal(pkg.license, 'MIT');
+    assert.equal(Object.hasOwn(pkg, 'licenses'), false);
+    assert.deepEqual(pkg.engines, { node: '>=14' });
+    assert.equal(pkg.homepage, 'https://github.com/jstat/jstat');
+    assert.equal(pkg.repository.url, 'https://github.com/jstat/jstat.git');
 
     for (const name of mdFiles) {
       const relPath = path.join('doc', 'md', name);
@@ -674,8 +896,16 @@ describe('build/doctool.js isolated HTML rendering verification', () => {
           );
         }
 
+        if (baseName === 'core' || baseName === 'all') {
+          verifyCoreRenderedPage(html, fileName);
+        }
+
         if (baseName === 'distributions' || baseName === 'all') {
-          for (const anchor of [...M08_DISTRIBUTION_ANCHORS, ...M09_DISTRIBUTION_ANCHORS]) {
+          for (const anchor of [
+            ...M08_DISTRIBUTION_ANCHORS,
+            ...M09_DISTRIBUTION_ANCHORS,
+            ...M11_DISTRIBUTION_ANCHORS,
+          ]) {
             assertAnchorPair(html, fileName, anchor);
           }
           assert.equal(
@@ -801,7 +1031,6 @@ describe('build/doctool.js isolated HTML rendering verification', () => {
             '<code>centralF.sf(F_statistic, df_model, df_resid)</code>',
             '<code>1 - (SSR / SST) * ((nobs - 1) / df_resid)</code>',
             '<code>adjust_R2</code>',
-            '<code>ADR-019</code>',
           ]) {
             assert.equal(
               html.includes(expectedSnippet),

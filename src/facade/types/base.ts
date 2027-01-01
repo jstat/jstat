@@ -35,7 +35,7 @@ export interface JStatModels {
   ols(endog: ReadonlyVector, exog: ReadonlyMatrix): OlsResult;
 }
 
-/** Structural contract for hosts exposing dynamic `_random_fn` PRNG state (`AC-06`). */
+/** Structural contract for hosts exposing dynamic `_random_fn` PRNG state. */
 export interface JStatRandomHost {
   _random_fn: Rng;
 }

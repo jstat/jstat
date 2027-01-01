@@ -270,6 +270,8 @@ the first sample, whereas `p2` is the sample proportion for
 the second sample. Similiarly, `n1` is the sample size of the
 first sample and `n2` is the sample size for the second sample.
 
+Both `oneSidedDifferenceOfProportions` and `twoSidedDifferenceOfProportions` accept sample proportions `p1` and `p2` in `[0, 1]` inclusive. When both proportions are `0` or both are `1`, the pooled standard error is zero and both methods return `NaN`. Passing either proportion `< 0` or `> 1` throws `Error('Proportions should be between 0 and 1, inclusive')`.
+
 ## Critical Values and Correlation p-Values
 
 To look up critical values (inverse CDF / quantile functions, matching R's `qnorm`/`qt`/`qf` and Excel's `NORM.S.INV`/`T.INV`/`F.INV`), call `.inv(...)` on the distribution:

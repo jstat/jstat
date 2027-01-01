@@ -83,7 +83,7 @@ export function mode(arr: ReadonlyVector): number | Vector | undefined {
 
 /**
  * Returns unique values in first-seen order using `Set<T>` so distinct types and
- * `Object.prototype` property names never collide (REQ-026).
+ * `Object.prototype` property names never collide.
  */
 export function unique<T>(arr: readonly T[]): T[] {
   const seen = new Set<T>();
@@ -100,7 +100,7 @@ export function unique<T>(arr: readonly T[]): T[] {
 
 /**
  * Returns 1-based average ranks using `Map<T, number>` so `Object.prototype` keys work cleanly
- * while numeric inputs sort numerically via `(a, b) => a - b` (REQ-026).
+ * while numeric inputs sort numerically via `(a, b) => a - b`.
  */
 export function rank<T extends number | string>(arr: readonly T[]): number[] {
   const len = arr.length;
@@ -158,7 +158,7 @@ export function quartiles(
 
 /**
  * Computes SciPy-compatible quantiles with default `alphap = 3 / 8` and `betap = 3 / 8`.
- * Returns `[]` for an empty `quantilesArray` without mutating inputs (REQ-024).
+ * Returns `[]` for an empty `quantilesArray` and returns the sole observation for length-1 arrays without mutating inputs.
  */
 export function quantiles(
   arr: ReadonlyVector,
@@ -189,7 +189,7 @@ export function quantiles(
 /**
  * Returns the `k`-th percentile (`k` in `[0, 1]`) with optional exclusive endpoint ranking.
  * Clamps out-of-range ranks to array min/max and interpolates all interior intervals including
- * the top interval `(n - 1, n)` without mutating the input (REQ-025 / ADR-004 / ADR-005).
+ * the top interval `(n - 1, n)` without mutating the input.
  */
 export function percentile(arr: ReadonlyVector, k: number, exclusive = false): number | undefined {
   const n = arr.length;

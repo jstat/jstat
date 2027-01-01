@@ -8,7 +8,7 @@ What's the `endog`, `exog`?
 
 Please see:
 
-http://statsmodels.sourceforge.net/stable/endog_exog.html
+https://www.statsmodels.org/stable/endog_exog.html
 
 `ols` uses the ordinary least squares (OLS) method to estimate a linear model and returns
 a `model` object.
@@ -56,6 +56,6 @@ as the adjusted R^2 value provided by R's `summary.lm` method on a linear model.
 Cancellation-free numerical evaluation:
 
 * **Coefficient standard errors** (`t.se`): Computed directly as `sigmaHat / Math.sqrt(sub.SSR)` from each auxiliary predictor regression's residual sum of squares `sub.SSR` (where `sigmaHat = Math.sqrt(SSR / df_resid)`), eliminating `1 - sub.R2` catastrophic cancellation on ill-conditioned designs (such as the NIST StRD Filip degree-10 polynomial benchmark). When `sub.SSR === 0` under exact collinearity (with positive `sigmaHat`), `t.se` returns `Infinity` cleanly.
-* **Two-sided coefficient t-test p-values** (`t.p`): Computed directly via `2 * studentt.sf(Math.abs(t), df_resid)` without `1 - cdf` cancellation. Non-finite `t` statistics return `NaN`, preserving 1.x parity on exact zero-residual fits (`ADR-019`).
-* **Overall F-test** (`f.F_statistic`, `f.pvalue`): Computes `f.F_statistic` directly as `(SSE / df_model) / (SSR / df_resid)` without `1 - R2` cancellation and evaluates `f.pvalue` via `centralF.sf(F_statistic, df_model, df_resid)` without `1 - betaCdf` cancellation. Non-finite `F_statistic` values return `NaN`, preserving 1.x parity on exact zero-residual fits (`ADR-019`).
+* **Two-sided coefficient t-test p-values** (`t.p`): Computed directly via `2 * studentt.sf(Math.abs(t), df_resid)` without `1 - cdf` cancellation. Non-finite `t` statistics return `NaN`, preserving 1.x parity on exact zero-residual fits.
+* **Overall F-test** (`f.F_statistic`, `f.pvalue`): Computes `f.F_statistic` directly as `(SSE / df_model) / (SSR / df_resid)` without `1 - R2` cancellation and evaluates `f.pvalue` via `centralF.sf(F_statistic, df_model, df_resid)` without `1 - betaCdf` cancellation. Non-finite `F_statistic` values return `NaN`, preserving 1.x parity on exact zero-residual fits.
 * **Adjusted R^2** (`adjust_R2`): Computed directly as `1 - (SSR / SST) * ((nobs - 1) / df_resid)` without `1 - R2` cancellation, preserving the Wherry / Ezekiel formula matching R's `summary.lm`.

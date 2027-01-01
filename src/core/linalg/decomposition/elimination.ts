@@ -120,7 +120,7 @@ export function inv(a: ReadonlyMatrix): Matrix {
 
 /**
  * Computes the determinant of a square matrix in O(n^3) time via Gaussian elimination
- * with `Math.abs` partial pivoting (REQ-021 / AC-02), normalizing `-0` to `0` without
+ * with `Math.abs` partial pivoting, normalizing `-0` to `0` without
  * mutating the input.
  */
 export function det(a: ReadonlyMatrix): number {
@@ -170,7 +170,7 @@ export function det(a: ReadonlyMatrix): number {
 
 /**
  * Solves `a * x = b` via Gaussian elimination with absolute-value partial pivoting
- * (REQ-022 / AC-02) and back-substitution without mutating inputs.
+ * and back-substitution without mutating inputs.
  */
 export function gauss_elimination(a: ReadonlyMatrix, b: ReadonlyMatrix): Vector {
   const n = a.length;

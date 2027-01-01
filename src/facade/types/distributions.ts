@@ -183,7 +183,7 @@ export type WeibullDistributionInstance<TInstance> = DistributionInstance<
   number
 >;
 
-/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined` per `ADR-011`). */
+/** `jStat.arcsine` constructor and 10 static methods (`mode` returns `undefined`). */
 export interface ArcsineDistributionConstructor<TInstance> {
   (a: number, b: number): ArcsineDistributionInstance<TInstance>;
   new (a: number, b: number): ArcsineDistributionInstance<TInstance>;
@@ -337,7 +337,7 @@ export interface InvgammaDistributionConstructor<TInstance> {
   variance(shape: number, scale: number): number | undefined;
 }
 
-/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance` per `ADR-001`). */
+/** `jStat.kumaraswamy` constructor and 9 static methods (omits `sample`; implements `variance`). */
 export interface KumaraswamyDistributionConstructor<TInstance> {
   (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;
   new (alpha: number, beta: number): KumaraswamyDistributionInstance<TInstance>;

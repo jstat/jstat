@@ -71,7 +71,7 @@ export function rows(arr: ReadonlyNumericData): number {
 
 /**
  * Returns the column count of a matrix, guarding empty arrays and non-array first elements
- * to return fallback `1` without throwing `TypeError` (REQ-027 / `V2-MAT-COLS-EMPTY`).
+ * to return fallback `1` without throwing `TypeError`.
  */
 export function cols(arr: ReadonlyNumericData): number {
   if (!isReadonlyMatrix(arr)) {
@@ -170,7 +170,7 @@ export function diag(arr: ReadonlyMatrix): Matrix {
 
 /**
  * Extracts the anti-diagonal as an `nrow x 1` column matrix (`[[arr[i][nrow - 1 - i]], ...]`),
- * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation (REQ-027).
+ * guarding empty `[]` safely and avoiding 1.x's `rows - 1` off-by-one allocation.
  */
 export function antidiag(arr: ReadonlyMatrix): Matrix {
   const nrow = arr.length;
